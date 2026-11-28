@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pnr-app-static-v5';
+const CACHE_NAME = 'pnr-app-static-v6';
 const APP_ASSETS = [
   '/index.html',
   '/requisition.html',
@@ -11,7 +11,7 @@ const APP_ASSETS = [
   '/pwa.js',
   '/manifest.webmanifest',
   '/app-icon.svg',
-  '/irlogo.png',
+  '/irlogo.png?v=865ca9d',
 ];
 
 self.addEventListener('install', event => {
@@ -59,15 +59,15 @@ self.addEventListener('fetch', event => {
   }
 
   event.respondWith(
-    caches.match(request).then(cached => {
-      if (cached) return cached;
-      return fetch(request).then(async response => {
-        if (response.ok) {
-          const cache = await caches.open(CACHE_NAME);
-          await cache.put(request, response.clone());
-        }
-        return response;
-      });
+    fetch(request).then(async response => {
+      if (response.ok) {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(request, response.clone());
+      }
+      return response;
+    }).catch(async () => {
+      const cached = await caches.match(request);
+      return cached || Response.error();
     })
   );
 });

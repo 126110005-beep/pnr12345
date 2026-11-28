@@ -463,7 +463,7 @@ async function downloadImage() {
   x.fillStyle = GOLD; x.fillText('EMERGENCY QUOTA', W / 2, 108);
 
   // logo
-  const logo = await loadImage('irlogo.png');
+  const logo = await loadImage('irlogo.png?v=865ca9d');
   if (logo) { const h = 170, w = logo.width * h / logo.height; x.drawImage(logo, (W - w) / 2, HEAD + (LOGO - h) / 2, w, h); }
   let y = HEAD + LOGO;
 
