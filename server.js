@@ -188,6 +188,24 @@ app.get('/api/pnr/:pnr', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`PNR app running at http://localhost:${PORT}  (mock mode: ${USE_MOCK})`);
-});
+let activePort = Number(PORT) || 3000;
+
+function startServer() {
+  const server = app.listen(activePort);
+
+  server.once('listening', () => {
+    console.log(`PNR app running at http://localhost:${activePort}  (mock mode: ${USE_MOCK})`);
+  });
+
+  server.once('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.warn(`Port ${activePort} is already in use. Trying port ${activePort + 1}...`);
+      activePort += 1;
+      startServer();
+      return;
+    }
+    throw err;
+  });
+}
+
+startServer();
