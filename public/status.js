@@ -132,7 +132,11 @@ async function copySafeSummary() {
 }
 
 async function shareSafeSummary() {
-  if (!lastResult || !navigator.share) return;
+  if (!lastResult) return;
+  if (typeof navigator.share !== 'function') {
+    await copySafeSummary();
+    return;
+  }
   try {
     await navigator.share({ title: 'Train journey status', text: shareText(lastResult) });
   } catch (error) {
@@ -189,7 +193,7 @@ function show(d) {
   $('result').hidden = false;
   $('resultActions').hidden = false;
   $('lastChecked').textContent = d.cached ? 'Checked just now (cached)' : 'Checked just now';
-  $('shareSummary').hidden = typeof navigator.share !== 'function';
+  $('shareSummary').hidden = false;
   $('resultAnnouncement').textContent = `PNR status loaded${d.trainName ? ` for ${d.trainName}` : ''}.`;
 }
 
