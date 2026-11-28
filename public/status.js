@@ -152,6 +152,35 @@ function renderJourneyTimeline(d) {
   $('timelineChart').textContent = d.chartStatus || 'Unknown';
 }
 
+function renderQuotaStatus(passengers) {
+  const list = $('quotaStatus');
+  list.innerHTML = '';
+  passengers.forEach((passenger, index) => {
+    const number = passenger.number || index + 1;
+    const quota = String(passenger.quota || '').trim().toUpperCase();
+    const currentStatus = String(passenger.currentStatus || '').trim();
+    const confirmed = /^\s*(?:CNF|CONFIRMED)(?:\b|\/)/i.test(currentStatus);
+    let message;
+
+    if (!quota) {
+      message = `Passenger ${number}: quota information unavailable`;
+    } else if (quota === 'HO' && confirmed) {
+      message = `Passenger ${number}: confirmed in HO quota`;
+    } else if (quota === 'HO' && currentStatus) {
+      message = `Passenger ${number}: HO quota; current status ${currentStatus} (not confirmed)`;
+    } else if (quota === 'HO') {
+      message = `Passenger ${number}: HO quota; current status unavailable`;
+    } else {
+      message = `Passenger ${number}: ${quota} quota (not HO)`;
+    }
+
+    const item = document.createElement('li');
+    item.textContent = message;
+    list.appendChild(item);
+  });
+  if (!passengers.length) list.textContent = 'Passenger quota information is unavailable.';
+}
+
 function show(d) {
   lastResult = d;
   $('rTrain').textContent = [d.trainNumber, d.trainName].filter(Boolean).join(' ') || 'Train details not available';
@@ -169,6 +198,7 @@ function show(d) {
   $('journeyCountdown').textContent = countdown;
   $('journeyCountdown').hidden = !countdown;
   renderJourneyTimeline(d);
+  renderQuotaStatus(d.passengers || []);
   renderStatusHistory(d.pnr);
 
   const body = $('rRows');
@@ -181,6 +211,9 @@ function show(d) {
     const booking = document.createElement('td');
     renderStatusCell(booking, p.bookingStatus);
     tr.appendChild(booking);
+    const quota = document.createElement('td');
+    renderStatusCell(quota, p.quota);
+    tr.appendChild(quota);
     const current = document.createElement('td');
     renderStatusCell(current, p.currentStatus);
     tr.appendChild(current);

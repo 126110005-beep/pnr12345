@@ -113,6 +113,7 @@ function normalize(pnr, raw) {
     chartStatus,
     passengers: list.map((p, i) => ({
       number: p.Number || p.PassengerNumber || p.passengerSerialNumber || p.number || i + 1,
+      quota: p.PassengerQuota || p.passengerQuota || p.Quota || p.quota || '',
       bookingStatus: p.BookingStatus || p.bookingStatusDetails || p.bookingStatus || '',
       currentStatus: p.CurrentStatus || p.currentStatusDetails || p.currentStatus || '',
     })),

@@ -87,6 +87,9 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: 
 .journey-timeline li span, .journey-timeline li strong { display: block; }
 .journey-timeline li span { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; }
 .journey-timeline li strong { margin-top: 3px; color: var(--navy); font-size: 13px; overflow-wrap: anywhere; }
+.quota-status { margin: 0 20px 16px; padding: 10px 12px; color: var(--ink); background: #fff4d6; border-left: 4px solid var(--brass); border-radius: 8px; }
+.quota-status h2 { margin: 0 0 3px; color: var(--navy); font-size: 13px; }
+.quota-status ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
 .status-explanation { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .status-guide { padding: 0 20px 14px; color: var(--ink); }
 .status-guide summary { color: var(--navy); font-size: 13px; font-weight: 700; cursor: pointer; }

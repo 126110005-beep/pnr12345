@@ -73,9 +73,13 @@
           <li><span>Chart status</span><strong id="timelineChart"></strong></li>
         </ol>
       </section>
+      <section class="quota-status" aria-labelledby="quotaStatusTitle">
+        <h2 id="quotaStatusTitle">HO quota confirmation</h2>
+        <ul id="quotaStatus"></ul>
+      </section>
       <table>
-        <caption class="sr-only">Booking and current status for each passenger</caption>
-        <thead><tr><th scope="col">#</th><th scope="col">Booking status</th><th scope="col">Current status</th></tr></thead>
+        <caption class="sr-only">Booking, quota, and current status for each passenger</caption>
+        <thead><tr><th scope="col">#</th><th scope="col">Booking status</th><th scope="col">Quota</th><th scope="col">Current status</th></tr></thead>
         <tbody id="rRows"></tbody>
       </table>
       <details class="status-guide">
