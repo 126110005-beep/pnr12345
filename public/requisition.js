@@ -142,6 +142,34 @@ async function loadStations(query) {
   }
 }
 
+async function loadTrains(query) {
+  const list = $('trainList');
+  if (!query || query.trim().length < 2) {
+    list.innerHTML = '';
+    return;
+  }
+  if (!navigator.onLine) {
+    say('Train suggestions need internet. Enter the train manually.', true);
+    return;
+  }
+  try {
+    const res = await fetch('/api/trains?q=' + encodeURIComponent(query.trim()));
+    if (!res.ok) {
+      say('Train suggestions could not be loaded. Enter the train manually.', true);
+      return;
+    }
+    const trains = await res.json();
+    list.innerHTML = '';
+    trains.forEach(({ number, name }) => {
+      const option = document.createElement('option');
+      option.value = `${number} - ${name}`;
+      list.appendChild(option);
+    });
+  } catch (e) {
+    say('Train suggestions could not be loaded. Enter the train manually.', true);
+  }
+}
+
 const rowOf = id => form.querySelector(`.row[data-f="${id}"]`);
 
 /* ---------- Validation, draft, status ---------- */
@@ -538,6 +566,7 @@ $('printForm').addEventListener('click', () => {
 buildRows();
 loadDraft();
 ['from', 'to'].forEach(id => $(id).setAttribute('list', 'stationList'));
+$('train').setAttribute('list', 'trainList');
 loadStations();
 try { const s = localStorage.getItem(SIG_KEY); if (s) setSignature(s); } catch (e) {}
 
@@ -567,6 +596,11 @@ let stationTimer;
     loadStations(query);
   }, 150);
 }));
+let trainTimer;
+$('train').addEventListener('input', e => {
+  clearTimeout(trainTimer);
+  trainTimer = setTimeout(() => loadTrains(e.target.value), 200);
+});
 FIELDS.forEach(id => {
   const el = $(id);
   el.addEventListener('input', saveDraft);

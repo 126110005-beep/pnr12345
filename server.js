@@ -70,6 +70,50 @@ app.get('/api/stations', async (req, res) => {
   }
 });
 
+app.get('/api/trains', async (req, res) => {
+  const query = String(req.query.q || '').trim();
+  if (query.length < 2) return res.json([]);
+
+  if (!process.env.RAPIDAPI_KEY || !process.env.RAPIDAPI_HOST) {
+    console.error('RapidAPI configuration is incomplete for train autocomplete.');
+    return res.status(502).json({ error: 'Train suggestions are temporarily unavailable.' });
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const url = `https://${process.env.RAPIDAPI_HOST}/autocomplete/train/${encodeURIComponent(query)}?limit=20`;
+    const response = await fetch(url, {
+      headers: {
+        'x-rapidapi-key': process.env.RAPIDAPI_KEY,
+        'x-rapidapi-host': process.env.RAPIDAPI_HOST,
+      },
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Train autocomplete API responded with status ${response.status}`);
+    }
+
+    const raw = await response.json();
+    if (raw.success === false) {
+      throw new Error(raw.message || 'Train autocomplete API reported a failure');
+    }
+
+    const results = raw.data && Array.isArray(raw.data.results) ? raw.data.results : [];
+    res.json(results.map(train => ({
+      number: train.train_no || '',
+      name: train.train_name || '',
+    })).filter(train => train.number && train.name));
+  } catch (err) {
+    console.error('Train autocomplete error:', err.message);
+    res.status(502).json({ error: 'Train suggestions could not be loaded. Enter the train manually.' });
+  } finally {
+    clearTimeout(timeout);
+  }
+});
+
 // Simple in-memory cache: the same PNR checked again within 10 minutes
 // is answered from memory instead of calling the API again.
 const cache = new Map();
