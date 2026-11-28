@@ -26,20 +26,48 @@ app.get('/health', (req, res) => {
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-app.get('/api/stations', (req, res) => {
-  const query = String(req.query.q || '').trim().toUpperCase();
-  const entries = Object.entries(stationNames);
-  const matches = entries
-    .filter(([code, name]) => !query || code.includes(query) || name.toUpperCase().includes(query))
-    .sort(([a, an], [b, bn]) => {
-      if (!query) return an.localeCompare(bn);
-      const ac = a.startsWith(query) ? 0 : 1;
-      const bc = b.startsWith(query) ? 0 : 1;
-      return ac - bc || an.localeCompare(bn);
-    })
-    .slice(0, 20)
-    .map(([code, name]) => ({ code, name }));
-  res.json(matches);
+app.get('/api/stations', async (req, res) => {
+  const query = String(req.query.q || '').trim();
+  if (query.length < 2) return res.json([]);
+
+  if (!process.env.RAPIDAPI_KEY || !process.env.RAPIDAPI_HOST) {
+    console.error('RapidAPI configuration is incomplete for station autocomplete.');
+    return res.status(502).json({ error: 'Station suggestions are temporarily unavailable.' });
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const url = `https://${process.env.RAPIDAPI_HOST}/autocomplete/station/${encodeURIComponent(query)}?limit=20`;
+    const response = await fetch(url, {
+      headers: {
+        'x-rapidapi-key': process.env.RAPIDAPI_KEY,
+        'x-rapidapi-host': process.env.RAPIDAPI_HOST,
+      },
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Station autocomplete API responded with status ${response.status}`);
+    }
+
+    const raw = await response.json();
+    if (raw.success === false) {
+      throw new Error(raw.message || 'Station autocomplete API reported a failure');
+    }
+
+    const results = raw.data && Array.isArray(raw.data.results) ? raw.data.results : [];
+    res.json(results.map(station => ({
+      code: station.station_code || '',
+      name: station.station_name || '',
+    })).filter(station => station.code && station.name));
+  } catch (err) {
+    console.error('Station autocomplete error:', err.message);
+    res.status(502).json({ error: 'Station suggestions could not be loaded. Enter the station manually.' });
+  } finally {
+    clearTimeout(timeout);
+  }
 });
 
 // Simple in-memory cache: the same PNR checked again within 10 minutes
