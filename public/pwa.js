@@ -8,7 +8,7 @@
     const online = navigator.onLine;
     connectionStatus.textContent = online
       ? 'Browser reports online. PNR lookups may still be unavailable if the service is unreachable.'
-      : 'Browser reports offline. Saved requisition drafts are available; PNR lookups need internet.';
+      : 'Browser reports offline. PNR lookups need internet; requisition forms can still be filled and printed.';
     connectionStatus.classList.toggle('offline', !online);
   }
 

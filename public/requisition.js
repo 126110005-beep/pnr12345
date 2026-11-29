@@ -307,10 +307,13 @@ window.addEventListener('pnr-backup-message', e => say(e.detail.message, e.detai
 // Bring back everything saved for a PNR
 function loadPnr(pnr) {
   const e = PnrHistory.get(pnr);
+  const requestOf = $('requestOf').value;
+  const hasSavedForm = !!(e && e.form);
   $('pnr').value = pnr;
   lastPnr = pnr;
-  // start clean so nothing from the previous PNR carries over
+  // Restore saved form details, or keep the current requestor for status-only entries.
   PER_PNR.forEach(id => { if (id !== 'pnr') $(id).value = (e && e.form && e.form[id]) || ''; });
+  if (!hasSavedForm) $('requestOf').value = requestOf;
   if (e && e.form && e.form.date) $('date').value = toDisplayDate(e.form.date) || e.form.date;
   if (e && e.form) {
     if (e.api) applyApi(e.api);
