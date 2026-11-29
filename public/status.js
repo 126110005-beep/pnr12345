@@ -116,14 +116,20 @@ async function copyJourneySummary() {
       await navigator.clipboard.writeText(text);
     } else {
       const field = document.createElement('textarea');
+      const returnFocus = document.activeElement;
       field.value = text;
       field.setAttribute('readonly', '');
       field.style.position = 'fixed';
       field.style.opacity = '0';
       document.body.appendChild(field);
       field.select();
-      const copied = document.execCommand('copy');
-      field.remove();
+      let copied;
+      try {
+        copied = document.execCommand('copy');
+      } finally {
+        field.remove();
+        if (returnFocus && returnFocus.isConnected) returnFocus.focus();
+      }
       if (!copied) throw new Error('Clipboard access is unavailable.');
     }
     setMsg('Journey summary copied.');
@@ -316,11 +322,14 @@ async function pollSavedPnrs() {
 
 async function check(pnr, force) {
   if (!/^\d{10}$/.test(pnr)) {
+    $('pnr').setAttribute('aria-invalid', 'true');
+    $('pnr').focus();
     setMsg('PNR must be exactly 10 digits.', true);
     $('result').hidden = true;
     $('resultActions').hidden = true;
     return;
   }
+  $('pnr').removeAttribute('aria-invalid');
   const btn = $('go');
   btn.disabled = true; AppIcons.setLabel(btn, 'Checking...');
   setMsg('');
@@ -356,7 +365,10 @@ function historyUpdated() {
   }
 }
 
-$('pnr').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); });
+$('pnr').addEventListener('input', e => {
+  e.target.value = e.target.value.replace(/\D/g, '');
+  e.target.removeAttribute('aria-invalid');
+});
 $('pnrForm').addEventListener('submit', e => { e.preventDefault(); check($('pnr').value.trim()); });
 $('refresh').addEventListener('click', refreshStatus);
 $('notify').addEventListener('click', toggleAlerts);

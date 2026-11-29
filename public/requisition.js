@@ -114,6 +114,8 @@ function buildRows() {
 
     const hint = document.createElement('p');
     hint.className = 'hint';
+    hint.id = `${r.id}Hint`;
+    el.setAttribute('aria-describedby', hint.id);
 
     if (r.fetch) {
       const wrap = document.createElement('div');
@@ -200,6 +202,7 @@ function check(id) {
   else if (v && RULES[id]) { const r = RULES[id](v); if (r !== true) msg = r; }
   const row = rowOf(id);
   row.classList.toggle('bad', !!msg);
+  $(id).setAttribute('aria-invalid', String(!!msg));
   row.querySelector('.hint').textContent = msg;
   row.querySelector('.hint').classList.remove('ok');
   return !msg;
@@ -348,6 +351,8 @@ const FONTS = ['Dancing Script', 'Great Vibes', 'Caveat'];
 const dlg = $('sigDialog');
 const pad = $('pad'), pctx = pad.getContext('2d');
 let tab = 'draw', inked = false, drawing = false, upSource = null, font = FONTS[0];
+let keyboardPenDown = false, keyboardPoint = null;
+const padCursor = $('padCursor');
 
 function setSignature(url) {
   const box = $('sigImg');
@@ -368,15 +373,73 @@ function sizePad() {
   pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   pctx.lineWidth = 2.6; pctx.lineCap = 'round'; pctx.lineJoin = 'round'; pctx.strokeStyle = NAVY;
   inked = false;
+  keyboardPenDown = false;
+  keyboardPoint = { x: r.width / 2, y: r.height / 2 };
+  updatePadCursor();
 }
 const pos = e => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+function updatePadCursor() {
+  if (!keyboardPoint) return;
+  padCursor.style.left = `${keyboardPoint.x}px`;
+  padCursor.style.top = `${keyboardPoint.y}px`;
+  padCursor.classList.toggle('pen-down', keyboardPenDown);
+  padCursor.hidden = document.activeElement !== pad;
+}
+function moveKeyboardPen(dx, dy) {
+  const previous = keyboardPoint;
+  const next = {
+    x: Math.max(0, Math.min(pad.clientWidth, previous.x + dx)),
+    y: Math.max(0, Math.min(pad.clientHeight, previous.y + dy)),
+  };
+  if (keyboardPenDown && (next.x !== previous.x || next.y !== previous.y)) {
+    pctx.beginPath();
+    pctx.moveTo(previous.x, previous.y);
+    pctx.lineTo(next.x, next.y);
+    pctx.stroke();
+    inked = true;
+  }
+  keyboardPoint = next;
+  updatePadCursor();
+}
+pad.addEventListener('focus', updatePadCursor);
+pad.addEventListener('blur', () => { padCursor.hidden = true; });
+pad.addEventListener('keydown', event => {
+  const step = event.shiftKey ? 12 : 4;
+  const movement = {
+    ArrowUp: [0, -step],
+    ArrowDown: [0, step],
+    ArrowLeft: [-step, 0],
+    ArrowRight: [step, 0],
+  }[event.key];
+  if (movement) {
+    event.preventDefault();
+    moveKeyboardPen(movement[0], movement[1]);
+  } else if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) {
+    event.preventDefault();
+    keyboardPenDown = !keyboardPenDown;
+    if (keyboardPenDown) {
+      pctx.beginPath();
+      pctx.moveTo(keyboardPoint.x, keyboardPoint.y);
+      pctx.lineTo(keyboardPoint.x + 0.01, keyboardPoint.y + 0.01);
+      pctx.stroke();
+      inked = true;
+    }
+    $('padState').textContent = keyboardPenDown ? 'Pen down.' : 'Pen up.';
+    updatePadCursor();
+  }
+});
 pad.addEventListener('pointerdown', e => {
+  keyboardPenDown = false;
+  updatePadCursor();
   drawing = true; pad.setPointerCapture(e.pointerId);
   const [x, y] = pos(e); pctx.beginPath(); pctx.moveTo(x, y); pctx.lineTo(x + 0.01, y + 0.01); pctx.stroke(); inked = true;
 });
 pad.addEventListener('pointermove', e => { if (!drawing) return; const [x, y] = pos(e); pctx.lineTo(x, y); pctx.stroke(); });
 ['pointerup', 'pointercancel'].forEach(t => pad.addEventListener(t, () => { drawing = false; }));
-$('padClear').addEventListener('click', sizePad);
+$('padClear').addEventListener('click', () => {
+  sizePad();
+  $('padState').textContent = 'Canvas cleared. Pen up.';
+});
 
 // Crop empty margins so the signature fits the cell neatly
 function trim(canvas) {
@@ -393,15 +456,44 @@ function trim(canvas) {
 }
 
 function buildFonts() {
-  const list = $('fontList'); list.innerHTML = '';
-  FONTS.forEach(f => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'font-opt' + (f === font ? ' on' : '');
-    b.style.fontFamily = `"${f}", cursive`;
-    b.textContent = $('typeText').value.trim() || 'Your name';
-    b.addEventListener('click', () => { font = f; buildFonts(); });
-    list.appendChild(b);
+  const list = $('fontList');
+  if (!list.children.length) {
+    FONTS.forEach(f => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'font-opt';
+      button.setAttribute('role', 'radio');
+      button.addEventListener('click', () => { font = f; buildFonts(); });
+      button.addEventListener('keydown', handleFontKeydown);
+      list.appendChild(button);
+    });
+  }
+  const preview = $('typeText').value.trim() || 'Your name';
+  [...list.children].forEach((button, index) => {
+    const selected = FONTS[index] === font;
+    button.style.fontFamily = `"${FONTS[index]}", cursive`;
+    button.textContent = preview;
+    button.setAttribute('aria-label', `Use ${FONTS[index]} font`);
+    button.setAttribute('aria-checked', String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    button.classList.toggle('on', selected);
   });
+}
+function handleFontKeydown(event) {
+  const index = FONTS.indexOf(font);
+  const nextIndex = {
+    ArrowRight: (index + 1) % FONTS.length,
+    ArrowDown: (index + 1) % FONTS.length,
+    ArrowLeft: (index - 1 + FONTS.length) % FONTS.length,
+    ArrowUp: (index - 1 + FONTS.length) % FONTS.length,
+    Home: 0,
+    End: FONTS.length - 1,
+  }[event.key];
+  if (nextIndex === undefined) return;
+  event.preventDefault();
+  font = FONTS[nextIndex];
+  buildFonts();
+  $('fontList').children[nextIndex].focus();
 }
 $('typeText').addEventListener('input', buildFonts);
 
@@ -569,7 +661,10 @@ async function downloadImage() {
 form.addEventListener('submit', e => { e.preventDefault(); if (validateAll()) { rememberNow(); downloadImage(); } });
 
 $('reset').addEventListener('click', () => {
-  FIELDS.forEach(id => { if (SIGNER[id] === undefined) $(id).value = ''; });
+  FIELDS.forEach(id => {
+    if (SIGNER[id] === undefined) $(id).value = '';
+    $(id).removeAttribute('aria-invalid');
+  });
   form.querySelectorAll('.row').forEach(r => { r.classList.remove('bad'); const h = r.querySelector('.hint'); if (h) { h.textContent = ''; h.classList.remove('ok'); } });
   lastPnr = '';
   say('Form cleared. Signer block and signature kept.');
@@ -628,19 +723,28 @@ FIELDS.forEach(id => {
 $('fetchPnr').addEventListener('click', fetchPnr);
 $('pnr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fetchPnr(); } });
 
-$('sigOpen').addEventListener('click', () => { dlg.showModal(); switchTab('draw'); });
+$('sigOpen').addEventListener('click', () => { dlg.showModal(); switchTab('draw'); $('tabDraw').focus(); });
 $('sigRemove').addEventListener('click', () => setSignature(''));
 $('sigClose').addEventListener('click', () => dlg.close());
 $('sigCancel').addEventListener('click', () => dlg.close());
+dlg.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    dlg.close();
+  }
+});
 $('sigApply').addEventListener('click', applySignature);
 document.querySelectorAll('.tab').forEach((button, index, tabs) => {
   button.addEventListener('click', () => switchTab(button.dataset.tab));
   button.addEventListener('keydown', event => {
-    const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1
-      : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
-    if (!direction) return;
+    const targetIndex = event.key === 'Home' ? 0
+      : event.key === 'End' ? tabs.length - 1
+        : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? (index + 1) % tabs.length
+          : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? (index - 1 + tabs.length) % tabs.length
+            : -1;
+    if (targetIndex < 0) return;
     event.preventDefault();
-    const next = tabs[(index + direction + tabs.length) % tabs.length];
+    const next = tabs[targetIndex];
     switchTab(next.dataset.tab);
     next.focus();
   });

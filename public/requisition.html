@@ -15,7 +15,7 @@
 </head>
 <body>
   <a class="skip-link no-print" href="#main">Skip to requisition form</a>
-  <main class="wrap" id="main">
+  <main class="wrap" id="main" tabindex="-1">
     <nav class="topnav no-print" aria-label="Main navigation">
       <a href="index.html" data-icon="arrowLeft">Back to PNR status</a>
       <button id="installApp" class="install-btn" type="button" data-icon="download" hidden>Install app</button>
@@ -48,30 +48,36 @@
     <p class="note no-print">Saved PNR history and your signature stay in this browser only. Unsaved form entries are cleared when you reopen the page; the signer block and signature remain when you clear the form.</p>
   </main>
 
-  <dialog id="sigDialog">
+  <dialog id="sigDialog" aria-labelledby="sigDialogTitle">
     <div class="dlg-head">
-      <h2>Add signature</h2>
+      <h2 id="sigDialogTitle">Add signature</h2>
       <button class="icon" type="button" id="sigClose" aria-label="Close" data-icon="x" data-icon-only></button>
     </div>
 
-    <div class="tabs" role="tablist">
-      <button type="button" role="tab" id="tabDraw" class="tab" data-tab="draw" aria-controls="panelDraw" aria-selected="true" data-icon="pen">Draw</button>
+    <div class="tabs" role="tablist" aria-label="Signature entry method">
+      <button type="button" role="tab" id="tabDraw" class="tab on" data-tab="draw" aria-controls="panelDraw" aria-selected="true" data-icon="pen">Draw</button>
       <button type="button" role="tab" id="tabType" class="tab" data-tab="type" aria-controls="panelType" aria-selected="false" tabindex="-1" data-icon="type">Type</button>
       <button type="button" role="tab" id="tabUpload" class="tab" data-tab="upload" aria-controls="panelUpload" aria-selected="false" tabindex="-1" data-icon="upload">Upload</button>
     </div>
 
     <section class="panel" id="panelDraw" role="tabpanel" aria-labelledby="tabDraw" data-panel="draw">
-      <canvas id="pad" aria-label="Signature drawing area"></canvas>
-      <p class="tip">Sign with your finger, stylus or mouse.</p>
+      <div class="pad-wrap">
+        <canvas id="pad" tabindex="0" aria-label="Signature drawing area" aria-describedby="padHelp"></canvas>
+        <span id="padCursor" class="pad-cursor" aria-hidden="true" hidden></span>
+      </div>
+      <p class="tip" id="padHelp">Sign with a mouse, touch, or keyboard. Focus the canvas, press Space to lower or lift the pen, and use the arrow keys to move or draw. Hold Shift to move farther.</p>
+      <p class="sr-only" id="padState" role="status" aria-live="polite"></p>
       <button class="btn small" type="button" id="padClear" data-icon="trash">Clear</button>
     </section>
 
     <section class="panel" id="panelType" role="tabpanel" aria-labelledby="tabType" data-panel="type" hidden>
-      <input id="typeText" type="text" placeholder="Type your name" autocomplete="off" />
-      <div id="fontList" class="fonts"></div>
+      <label class="field-label" for="typeText">Type your name</label>
+      <input id="typeText" type="text" autocomplete="off" />
+      <div id="fontList" class="fonts" role="radiogroup" aria-label="Signature font"></div>
     </section>
 
     <section class="panel" id="panelUpload" role="tabpanel" aria-labelledby="tabUpload" data-panel="upload" hidden>
+      <label class="field-label" for="upFile">Choose a signature image</label>
       <input id="upFile" type="file" accept="image/png,image/jpeg,image/webp" />
       <label class="check"><input id="upClean" type="checkbox" checked /> Remove white background</label>
       <canvas id="upView" hidden></canvas>
