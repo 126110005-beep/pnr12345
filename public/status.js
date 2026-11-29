@@ -243,12 +243,12 @@ async function refreshStatus() {
   if (!/^\d{10}$/.test(pnr)) return;
   const btn = $('refresh');
   btn.disabled = true;
-  btn.textContent = 'Refreshing...';
+  AppIcons.setLabel(btn, 'Refreshing...');
   try {
     await check(pnr, true);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Refresh status';
+    AppIcons.setLabel(btn, 'Refresh status');
   }
 }
 
@@ -280,13 +280,13 @@ async function toggleAlerts() {
   const key = 'pnr-alert-' + pnr;
   if (localStorage.getItem(key)) {
     localStorage.removeItem(key);
-    $('notify').textContent = 'Enable change alerts';
+    AppIcons.setLabel($('notify'), 'Enable change alerts');
     setMsg('Change alerts disabled for this PNR.');
   } else {
     const saved = PnrHistory.get(pnr);
     if (saved && saved.api) localStorage.setItem(key, statusSignature(saved.api));
     else localStorage.setItem(key, statusSignature({}));
-    $('notify').textContent = 'Disable change alerts';
+    AppIcons.setLabel($('notify'), 'Disable change alerts');
     setMsg('Change alerts enabled. Keep this page open.');
   }
 }
@@ -322,7 +322,7 @@ async function check(pnr, force) {
     return;
   }
   const btn = $('go');
-  btn.disabled = true; btn.textContent = 'Checking...';
+  btn.disabled = true; AppIcons.setLabel(btn, 'Checking...');
   setMsg('');
   $('result').hidden = true;
   $('resultActions').hidden = true;
@@ -336,11 +336,11 @@ async function check(pnr, force) {
     renderStatusHistory(pnr);
     showHistory();
     const alertKey = 'pnr-alert-' + pnr;
-    $('notify').textContent = localStorage.getItem(alertKey) ? 'Disable change alerts' : 'Enable change alerts';
+    AppIcons.setLabel($('notify'), localStorage.getItem(alertKey) ? 'Disable change alerts' : 'Enable change alerts');
   } catch (err) {
     setMsg(err.message, true);
   } finally {
-    btn.disabled = false; btn.textContent = 'Check status';
+    btn.disabled = false; AppIcons.setLabel(btn, 'Check status');
   }
 }
 
@@ -352,7 +352,7 @@ function historyUpdated() {
   showHistory();
   const pnr = $('pnr').value.trim();
   if (/^\d{10}$/.test(pnr)) {
-    $('notify').textContent = localStorage.getItem('pnr-alert-' + pnr) ? 'Disable change alerts' : 'Enable change alerts';
+    AppIcons.setLabel($('notify'), localStorage.getItem('pnr-alert-' + pnr) ? 'Disable change alerts' : 'Enable change alerts');
   }
 }
 

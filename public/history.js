@@ -132,15 +132,18 @@ const PnrHistory = (() => {
       const tools = document.createElement('div');
       tools.className = 'hist-tools';
       const exportButton = document.createElement('button');
-      exportButton.type = 'button'; exportButton.className = 'hist-clear'; exportButton.textContent = 'Export';
+      exportButton.type = 'button'; exportButton.className = 'hist-clear';
+      AppIcons.setButton(exportButton, 'download', 'Export');
       exportButton.disabled = list.length === 0;
       exportButton.addEventListener('click', () => window.dispatchEvent(new Event('pnr-export')));
       const importButton = document.createElement('button');
-      importButton.type = 'button'; importButton.className = 'hist-clear'; importButton.textContent = 'Import';
+      importButton.type = 'button'; importButton.className = 'hist-clear';
+      AppIcons.setButton(importButton, 'upload', 'Import');
       importButton.addEventListener('click', () => window.dispatchEvent(new Event('pnr-import')));
       tools.append(exportButton, importButton);
       const clear = document.createElement('button');
-      clear.type = 'button'; clear.className = 'hist-clear'; clear.textContent = 'Clear all';
+      clear.type = 'button'; clear.className = 'hist-clear';
+      AppIcons.setButton(clear, 'trash', 'Clear all');
       clear.disabled = list.length === 0;
       clear.addEventListener('click', () => {
         if (confirm('Remove all saved PNRs from this browser?')) this.clear();
@@ -161,8 +164,9 @@ const PnrHistory = (() => {
         pick.addEventListener('click', () => onPick(e.pnr));
 
         const del = document.createElement('button');
-        del.type = 'button'; del.className = 'hist-del'; del.innerHTML = '&times;';
+        del.type = 'button'; del.className = 'hist-del'; del.setAttribute('data-icon-only', '');
         del.setAttribute('aria-label', `Remove PNR ${e.pnr}`);
+        AppIcons.setButton(del, 'x', '');
         del.addEventListener('click', () => this.remove(e.pnr));
 
         item.append(pick, del);

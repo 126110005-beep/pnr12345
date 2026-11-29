@@ -16,6 +16,7 @@
 .hist-empty { margin: 0; color: #b9c3d8; font-size: 13px; }
 .hist-clear:disabled { opacity: 0.45; cursor: default; }
 .hist-clear { min-height: 44px; }
+.hist-clear .ui-icon { width: 1em; height: 1em; }
 .privacy-hint { margin: -12px 2px 18px; color: #98a5bf; font-size: 12px; }
 .hist-clear {
   font: inherit;
@@ -66,6 +67,7 @@
   border-left: 1px solid rgba(255, 255, 255, 0.12);
   cursor: pointer;
 }
+.hist-del .ui-icon { width: 18px; height: 18px; margin: auto; }
 .hist-del:hover { color: #ffb4ab; background: rgba(255, 255, 255, 0.06); }
 .hist-pick:focus-visible, .hist-del:focus-visible, .hist-clear:focus-visible { outline: 2px solid #b58a3c; outline-offset: -2px; }
 @media print { .history { display: none !important; } }

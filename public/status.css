@@ -23,6 +23,9 @@ body {
 .connection-status { min-height: 20px; margin: -8px 2px 12px; color: #c9d5ea; font-size: 12px; }
 .connection-status.offline { color: #ffe08a; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.has-ui-icon { display: inline-flex; align-items: center; justify-content: center; gap: 0.55em; }
+.ui-icon { display: block; flex: none; width: 1.15em; height: 1.15em; }
+.arrow .ui-icon { width: 28px; height: 28px; }
 .hero { text-align: center; margin: 28px 0 28px; }
 .hero h1 { margin: 0; font: 600 38px 'Fraunces', Georgia, serif; text-transform: uppercase; letter-spacing: 0.055em; }
 .hero h1 span { color: #e0bd79; }

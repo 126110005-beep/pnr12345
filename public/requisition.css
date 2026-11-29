@@ -40,6 +40,9 @@ body {
 .install-hint { color: #b9c3d8; font-size: 12px; }
 .connection-status { min-height: 20px; margin: -8px 2px 12px; color: #c9d5ea; font-size: 12px; }
 .connection-status.offline { color: #ffe08a; }
+.has-ui-icon { display: inline-flex; align-items: center; justify-content: center; gap: 0.55em; }
+.ui-icon { display: block; flex: none; width: 1.15em; height: 1.15em; }
+.icon .ui-icon { width: 18px; height: 18px; }
 
 /* Sheet */
 .sheet {

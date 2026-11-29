@@ -17,8 +17,8 @@
   <a class="skip-link no-print" href="#main">Skip to requisition form</a>
   <main class="wrap" id="main">
     <nav class="topnav no-print" aria-label="Main navigation">
-      <a href="index.html">Back to PNR status</a>
-      <button id="installApp" class="install-btn" type="button" hidden>Install app</button>
+      <a href="index.html" data-icon="arrowLeft">Back to PNR status</a>
+      <button id="installApp" class="install-btn" type="button" data-icon="download" hidden>Install app</button>
       <span class="install-hint">Install from your browser menu or choose Add to Home Screen.</span>
     </nav>
     <p id="connectionStatus" class="connection-status no-print" role="status" aria-live="polite"></p>
@@ -40,9 +40,9 @@
     <div class="print-signature-space" aria-hidden="true"></div>
 
     <div class="actions no-print">
-      <button class="btn primary" type="submit" form="form">Download image</button>
-      <button class="btn" type="button" id="printForm">Print / Save PDF</button>
-      <button class="btn" type="button" id="reset">Clear form</button>
+      <button class="btn primary" type="submit" form="form" data-icon="download">Download image</button>
+      <button class="btn" type="button" id="printForm" data-icon="printer">Print / Save PDF</button>
+      <button class="btn" type="button" id="reset" data-icon="trash">Clear form</button>
     </div>
     <p class="status no-print" id="status" role="status" aria-live="polite"></p>
     <p class="note no-print">Saved PNR history and your signature stay in this browser only. Unsaved form entries are cleared when you reopen the page; the signer block and signature remain when you clear the form.</p>
@@ -51,19 +51,19 @@
   <dialog id="sigDialog">
     <div class="dlg-head">
       <h2>Add signature</h2>
-      <button class="icon" type="button" id="sigClose" aria-label="Close">&times;</button>
+      <button class="icon" type="button" id="sigClose" aria-label="Close" data-icon="x" data-icon-only></button>
     </div>
 
     <div class="tabs" role="tablist">
-      <button type="button" role="tab" id="tabDraw" class="tab on" data-tab="draw" aria-controls="panelDraw" aria-selected="true">Draw</button>
-      <button type="button" role="tab" id="tabType" class="tab" data-tab="type" aria-controls="panelType" aria-selected="false" tabindex="-1">Type</button>
-      <button type="button" role="tab" id="tabUpload" class="tab" data-tab="upload" aria-controls="panelUpload" aria-selected="false" tabindex="-1">Upload</button>
+      <button type="button" role="tab" id="tabDraw" class="tab" data-tab="draw" aria-controls="panelDraw" aria-selected="true" data-icon="pen">Draw</button>
+      <button type="button" role="tab" id="tabType" class="tab" data-tab="type" aria-controls="panelType" aria-selected="false" tabindex="-1" data-icon="type">Type</button>
+      <button type="button" role="tab" id="tabUpload" class="tab" data-tab="upload" aria-controls="panelUpload" aria-selected="false" tabindex="-1" data-icon="upload">Upload</button>
     </div>
 
     <section class="panel" id="panelDraw" role="tabpanel" aria-labelledby="tabDraw" data-panel="draw">
       <canvas id="pad" aria-label="Signature drawing area"></canvas>
       <p class="tip">Sign with your finger, stylus or mouse.</p>
-      <button class="btn small" type="button" id="padClear">Clear</button>
+      <button class="btn small" type="button" id="padClear" data-icon="trash">Clear</button>
     </section>
 
     <section class="panel" id="panelType" role="tabpanel" aria-labelledby="tabType" data-panel="type" hidden>
@@ -80,11 +80,12 @@
 
     <p class="dlg-msg" id="sigMsg" role="status"></p>
     <div class="dlg-actions">
-      <button class="btn" type="button" id="sigCancel">Cancel</button>
-      <button class="btn primary" type="button" id="sigApply">Use this signature</button>
+      <button class="btn" type="button" id="sigCancel" data-icon="x">Cancel</button>
+      <button class="btn primary" type="button" id="sigApply" data-icon="check">Use this signature</button>
     </div>
   </dialog>
 
+  <script src="icons.js"></script>
   <script src="pwa.js"></script>
   <script src="history.js"></script>
   <script src="requisition.js"></script>

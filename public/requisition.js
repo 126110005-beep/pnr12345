@@ -76,10 +76,12 @@ function buildRows() {
         <div class="cell sig-cell">
           <div class="sig-img" id="sigImg"><span class="sig-empty">No signature added</span></div>
           <div class="sig-btns no-print">
-            <button class="btn small" type="button" id="sigOpen">Add signature</button>
-            <button class="btn small" type="button" id="sigRemove" hidden>Remove</button>
+            <button class="btn small" type="button" id="sigOpen" data-icon="pen">Add signature</button>
+            <button class="btn small" type="button" id="sigRemove" data-icon="trash" hidden>Remove</button>
           </div>
         </div>`;
+      const signatureButtons = row.querySelectorAll('[data-icon]');
+      signatureButtons.forEach(button => AppIcons.setButton(button, button.dataset.icon, button.textContent.trim()));
       host.appendChild(row);
       return;
     }
@@ -117,7 +119,8 @@ function buildRows() {
       const wrap = document.createElement('div');
       wrap.className = 'with-btn';
       const b = document.createElement('button');
-      b.type = 'button'; b.id = 'fetchPnr'; b.className = 'fetch'; b.textContent = 'Fetch details';
+      b.type = 'button'; b.id = 'fetchPnr'; b.className = 'fetch';
+      AppIcons.setButton(b, 'search', 'Fetch details');
       wrap.append(el, b);
       cell.append(wrap, hint);
     } else {
@@ -269,7 +272,7 @@ async function fetchPnr() {
   const pnr = $('pnr').value.trim();
   if (!check('pnr') || !pnr) return;
   const btn = $('fetchPnr');
-  btn.disabled = true; btn.textContent = 'Fetching...';
+  btn.disabled = true; AppIcons.setLabel(btn, 'Fetching...');
   try {
     const res = await fetch('/api/pnr/' + pnr);
     const d = await res.json();
@@ -289,7 +292,7 @@ async function fetchPnr() {
     pnrHint(err.message, false);
     rowOf('pnr').classList.add('bad');
   } finally {
-    btn.disabled = false; btn.textContent = 'Fetch details';
+    btn.disabled = false; AppIcons.setLabel(btn, 'Fetch details');
   }
 }
 
@@ -354,7 +357,7 @@ function setSignature(url) {
   } else {
     box.innerHTML = '<span class="sig-empty">No signature added</span>';
   }
-  $('sigOpen').textContent = url ? 'Change' : 'Add signature';
+  AppIcons.setLabel($('sigOpen'), url ? 'Change' : 'Add signature');
   $('sigRemove').hidden = !url;
   try { url ? localStorage.setItem(SIG_KEY, url) : localStorage.removeItem(SIG_KEY); } catch (e) {}
 }

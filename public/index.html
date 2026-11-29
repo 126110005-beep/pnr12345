@@ -17,8 +17,8 @@
   <a class="skip-link" href="#main">Skip to PNR lookup</a>
   <main class="wrap" id="main">
     <nav class="topnav" aria-label="Main navigation">
-      <a href="requisition.html">Open emergency quota requisition form</a>
-      <button id="installApp" class="install-btn" type="button" hidden>Install app</button>
+      <a href="requisition.html" data-icon="clipboard">Open emergency quota requisition form</a>
+      <button id="installApp" class="install-btn" type="button" data-icon="download" hidden>Install app</button>
       <span class="install-hint">Install from your browser menu or choose Add to Home Screen.</span>
     </nav>
     <p id="connectionStatus" class="connection-status" role="status" aria-live="polite"></p>
@@ -34,7 +34,7 @@
 
     <form id="pnrForm" class="search" novalidate>
       <input id="pnr" type="text" inputmode="numeric" maxlength="10" placeholder="10-digit PNR" autocomplete="off" list="pnrList" aria-label="PNR number" />
-      <button id="go" class="go" type="submit">Check status</button>
+      <button id="go" class="go" type="submit" data-icon="search">Check status</button>
     </form>
     <p id="msg" class="msg" role="status" aria-live="polite"></p>
     <div id="resultActions" class="result-actions" hidden>
@@ -46,10 +46,10 @@
           <input id="shareMobileNumber" type="tel" inputmode="tel" autocomplete="off" />
         </label>
       </div>
-      <button id="refresh" class="mini-btn" type="button">Refresh status</button>
-      <button id="notify" class="mini-btn" type="button">Enable change alerts</button>
-      <button id="copySummary" class="mini-btn" type="button">Copy journey summary</button>
-      <button id="shareSummary" class="mini-btn" type="button">Share</button>
+      <button id="refresh" class="mini-btn" type="button" data-icon="refresh">Refresh status</button>
+      <button id="notify" class="mini-btn" type="button" data-icon="bell">Enable change alerts</button>
+      <button id="copySummary" class="mini-btn" type="button" data-icon="copy">Copy journey summary</button>
+      <button id="shareSummary" class="mini-btn" type="button" data-icon="share">Share</button>
       <span id="lastChecked" class="last-checked"></span>
     </div>
 
@@ -63,7 +63,7 @@
       </div>
       <div class="route">
         <div><b id="rFrom"></b><small id="rFromName">From</small></div>
-        <div class="arrow">&rarr;</div>
+        <div class="arrow" data-icon="arrowRight" data-icon-only aria-hidden="true"></div>
         <div><b id="rTo"></b><small id="rToName">To</small></div>
       </div>
       <dl class="meta">
@@ -113,6 +113,7 @@
   </main>
 
   <p id="resultAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+  <script src="icons.js"></script>
   <script src="pwa.js"></script>
   <script src="history.js"></script>
   <script src="status.js"></script>
