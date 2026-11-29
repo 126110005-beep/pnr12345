@@ -38,7 +38,7 @@ const SIGNER = {
   signMobile: '9724045398', officeAddress: 'AREA MANAGER OFFICE GANDHIDHAM KUTCH',
 };
 const LABEL = Object.fromEntries(ROWS.filter(r => r.id).map(r => [r.id, r.label]));
-const DRAFT_KEY = 'ns871a-draft';
+const LEGACY_DRAFT_KEY = 'ns871a-draft';
 const SIG_KEY = 'ns871a-signature';
 
 const RULES = {
@@ -198,20 +198,15 @@ function validateAll() {
   return !first;
 }
 
-const saveDraft = () => {
-  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(Object.fromEntries(FIELDS.map(id => [id, $(id).value])))); } catch (e) {}
-};
-function loadDraft() {
+function initializeForm() {
   FIELDS.forEach(id => {
-    $(id).value = '';
-    if (SIGNER[id] !== undefined) $(id).value = SIGNER[id];
+    $(id).value = SIGNER[id] !== undefined ? SIGNER[id] : '';
   });
   try {
-    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-    if (d) FIELDS.forEach(id => {
-      if (SIGNER[id] === undefined && d[id] != null) $(id).value = d[id];
-    });
-  } catch (e) {}
+    localStorage.removeItem(LEGACY_DRAFT_KEY);
+  } catch (error) {
+    say('Could not clear the previous form draft from this browser.', true);
+  }
 }
 
 /* ---------- Fill from the PNR API ---------- */
@@ -267,7 +262,6 @@ async function fetchPnr() {
 
     applyApi(d);
     FIELDS.forEach(id => { if ($(id).value && rowOf(id).classList.contains('bad')) check(id); });
-    saveDraft();
 
     const { cached, ...api } = d;
     PnrHistory.save(pnr, { api, form: snapshot() });
@@ -311,7 +305,6 @@ function loadPnr(pnr) {
   }
   form.querySelectorAll('.row').forEach(r => r.classList.remove('bad'));
   PnrHistory.save(pnr);   // moves it to the top
-  saveDraft();
   showHistory();
 }
 
@@ -557,7 +550,7 @@ $('reset').addEventListener('click', () => {
   FIELDS.forEach(id => { if (SIGNER[id] === undefined) $(id).value = ''; });
   form.querySelectorAll('.row').forEach(r => { r.classList.remove('bad'); const h = r.querySelector('.hint'); if (h) { h.textContent = ''; h.classList.remove('ok'); } });
   lastPnr = '';
-  saveDraft(); say('Form cleared. Signer block and signature kept.');
+  say('Form cleared. Signer block and signature kept.');
 });
 
 $('printForm').addEventListener('click', () => {
@@ -566,7 +559,7 @@ $('printForm').addEventListener('click', () => {
 
 /* ---------- Start ---------- */
 buildRows();
-loadDraft();
+initializeForm();
 ['from', 'to'].forEach(id => $(id).setAttribute('list', 'stationList'));
 $('train').setAttribute('list', 'trainList');
 loadStations();
@@ -587,7 +580,6 @@ $('pnr').addEventListener('input', e => {
   lastPnr = v;
   if (PnrHistory.get(v)) loadPnr(v);
   else { PnrHistory.save(v, { form: snapshot() }); showHistory(); }
-  saveDraft();
 });
 let stationTimer;
 ['from', 'to'].forEach(id => $(id).addEventListener('input', e => {
@@ -605,8 +597,6 @@ $('train').addEventListener('input', e => {
 });
 FIELDS.forEach(id => {
   const el = $(id);
-  el.addEventListener('input', saveDraft);
-  el.addEventListener('change', saveDraft);
   if (id !== 'pnr' && SIGNER[id] === undefined) {
     el.addEventListener('input', rememberSoon);
     el.addEventListener('change', rememberSoon);
