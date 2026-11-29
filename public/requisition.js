@@ -522,11 +522,13 @@ async function downloadImage() {
     if (r.type === 'signature') {
       if (sigImg && sigImg.naturalWidth) {
         const k = Math.min((SIG - 24) / sigImg.naturalHeight, (W - LW - 60) / sigImg.naturalWidth);
-        x.drawImage(sigImg, LW + 24, y + (SIG - sigImg.naturalHeight * k) / 2, sigImg.naturalWidth * k, sigImg.naturalHeight * k);
+        const width = sigImg.naturalWidth * k;
+        x.drawImage(sigImg, LW + (W - LW - width) / 2, y + (SIG - sigImg.naturalHeight * k) / 2, width, sigImg.naturalHeight * k);
       }
     } else {
       x.fillStyle = '#1b2438'; fit(shown(r.id), W - LW - 44, 22, 500);
-      x.fillText(shown(r.id), LW + 22, y + h / 2 + 1);
+      x.textAlign = 'center';
+      x.fillText(shown(r.id), LW + (W - LW) / 2, y + h / 2 + 1);
     }
     y += h;
   }
