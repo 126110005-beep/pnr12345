@@ -280,6 +280,8 @@ dialog::backdrop { background: rgba(8, 14, 28, 0.65); }
   .row > label, .row > .lab { padding: 6px 8px; font-size: 10px; line-height: 1.2; }
   .cell { padding: 4px 8px; }
   .cell input, .cell select { min-height: 0; height: 30px; padding: 2px 4px; font-size: 12px; line-height: 1.2; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+  .cell input[type="date"]::-webkit-date-and-time-value,
+  .cell input[type="date"]::-webkit-datetime-edit { text-align: center; }
   .cell select { background-image: none; padding-right: 6px; }
   .sig-cell { min-height: 0; }
   .sig-img { height: 50px; }
