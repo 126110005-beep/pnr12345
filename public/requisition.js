@@ -14,7 +14,7 @@ const CLASSES = [
 const ROWS = [
   { id: 'requestOf', label: 'Request of', y: 1 },
   { id: 'train', label: 'Train number / full name', y: 1 },
-  { id: 'date', label: 'Date of journey', type: 'date', y: 1 },
+  { id: 'date', label: 'Date of journey', type: 'text', max: 10, inputMode: 'text', placeholder: 'DD-MM-YYYY', y: 1 },
   { id: 'berths', label: 'No. of berths', type: 'number', y: 1 },
   { id: 'cls', label: 'Travel class (code / full name)', type: 'select', y: 1 },
   { id: 'from', label: 'From station (code / full name)', up: 1, y: 1 },
@@ -45,6 +45,14 @@ const RULES = {
   pnr: v => /^\d{10}$/.test(v) || 'PNR must be exactly 10 digits.',
   mobile: v => /^[6-9]\d{9}$/.test(v) || 'Enter a valid 10-digit mobile number.',
   berths: v => (+v >= 1 && +v <= 99) || 'Enter a number from 1 to 99.',
+  date: v => {
+    const m = /^(\d{2})[-/](\d{2})[-/](\d{4})$/.exec(v);
+    if (!m) return 'Enter the date as DD-MM-YYYY.';
+    const day = Number(m[1]), month = Number(m[2]), year = Number(m[3]);
+    const parsed = new Date(year, month - 1, day);
+    return parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day
+      || 'Enter a valid date.';
+  },
   from: v => /^[A-Za-z]{2,5}(?:\s*-\s*[A-Za-z][A-Za-z .'-]*)?$/.test(v) || 'Use the station code or code and full name.',
   to: v => /^[A-Za-z]{2,5}(?:\s*-\s*[A-Za-z][A-Za-z .'-]*)?$/.test(v) || 'Use the station code or code and full name.',
 };
@@ -89,9 +97,12 @@ function buildRows() {
     } else {
       el = document.createElement('input');
       el.type = r.type || 'text';
-      if (r.max) { el.maxLength = r.max; el.inputMode = 'numeric'; }
+      if (r.max) el.maxLength = r.max;
+      if (r.inputMode) el.inputMode = r.inputMode;
+      else if (r.max) el.inputMode = 'numeric';
       if (r.type === 'number') { el.min = 1; el.max = 99; el.inputMode = 'numeric'; }
       el.autocomplete = 'off';
+      if (r.placeholder) el.placeholder = r.placeholder;
     }
     el.id = r.id; el.name = r.id;
     if (SIGNER[r.id] !== undefined) {
@@ -219,6 +230,10 @@ function toISODate(s) {
   const d = new Date(s);
   return isNaN(d) ? '' : d.toISOString().slice(0, 10);
 }
+function toDisplayDate(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(toISODate(s));
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+}
 function toClassCode(s) {
   const c = String(s || '').toUpperCase().replace(/\s/g, '');
   const map = { '1AC': '1A', '2AC': '2A', '3AC': '3A', '3ECO': '3E', SLEEPER: 'SL' };
@@ -237,7 +252,7 @@ function formatStation(code, name) {
 // Puts a PNR status result into the form (used by "Fetch details" and by saved PNRs)
 function applyApi(d) {
   setApiVal('train', [d.trainNumber, d.trainName].filter(Boolean).join(' '));
-  setApiVal('date', toISODate(d.journeyDate));
+  setApiVal('date', toDisplayDate(d.journeyDate));
   setApiVal('cls', toClassCode(d.travelClass));
   setApiVal('from', formatStation(d.from, d.fromName));
   setApiVal('to', formatStation(d.to, d.toName));
@@ -296,6 +311,7 @@ function loadPnr(pnr) {
   lastPnr = pnr;
   // start clean so nothing from the previous PNR carries over
   PER_PNR.forEach(id => { if (id !== 'pnr') $(id).value = (e && e.form && e.form[id]) || ''; });
+  if (e && e.form && e.form.date) $('date').value = toDisplayDate(e.form.date) || e.form.date;
   if (e && e.form) {
     if (e.api) applyApi(e.api);
     pnrHint('Loaded the details you saved for this PNR.', true);
