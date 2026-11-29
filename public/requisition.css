@@ -256,23 +256,33 @@ dialog::backdrop { background: rgba(8, 14, 28, 0.65); }
 
 @media print {
   @page { size: A4 portrait; margin: 5mm; }
-  body { background: #fff; font-size: 10px; line-height: 1.2; }
-  .wrap { max-width: none; padding: 0; }
+  body { background: #fff; font-size: 12px; line-height: 1.25; }
+  .wrap { width: 100%; max-width: none; padding: 0; }
   .no-print, dialog, .fetch, .sig-btns, .hint { display: none !important; }
-  .sheet { border-radius: 0; box-shadow: none; break-inside: avoid; page-break-inside: avoid; }
-  .head { padding: 12px 20px; }
-  .head h1 { margin-top: 4px; font-size: 17px; line-height: 1.15; }
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 287mm;
+    border-radius: 0;
+    box-shadow: none;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .head { flex: none; padding: 14px 20px; }
+  .head h1 { margin-top: 4px; font-size: 18px; line-height: 1.15; }
   .badge { top: 7px; right: 12px; font-size: 9px; }
-  .logo { padding: 6px; }
-  .logo img { height: 66px; }
-  .row { grid-template-columns: 190px 1fr; break-inside: avoid; page-break-inside: avoid; }
-  .row > label, .row > .lab { padding: 4px 8px; font-size: 9px; line-height: 1.15; }
-  .cell { padding: 2px 6px; }
-  .cell input, .cell select { min-height: 0; height: 24px; padding: 2px 4px; font-size: 10px; line-height: 1.15; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+  .logo { flex: none; padding: 8px; }
+  .logo img { height: 76px; }
+  #rows { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+  .row { flex: 1 1 0; min-height: 0; grid-template-columns: 190px 1fr; break-inside: avoid; page-break-inside: avoid; }
+  .row > label, .row > .lab { padding: 6px 8px; font-size: 10px; line-height: 1.2; }
+  .cell { padding: 4px 8px; }
+  .cell input, .cell select { min-height: 0; height: 30px; padding: 2px 4px; font-size: 12px; line-height: 1.2; background: transparent !important; border: 0 !important; box-shadow: none !important; }
   .cell select { background-image: none; padding-right: 6px; }
-  .sig-cell { min-height: 44px; }
-  .sig-img { height: 40px; }
-  .sig-img img { max-height: 40px; }
+  .sig-cell { min-height: 0; }
+  .sig-img { height: 50px; }
+  .sig-img img { max-height: 50px; }
   .sig-empty { display: none; }
 }
 
