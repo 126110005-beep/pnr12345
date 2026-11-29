@@ -47,7 +47,7 @@
   border-radius: 12px;
   transition: border-color 0.18s, background 0.18s;
 }
-.hist-item:hover { border-color: #b58a3c; background: rgba(255, 255, 255, 0.12); }
+.hist-item:hover { border-color: #d0aa62; background: rgba(255, 255, 255, 0.12); }
 .hist-pick {
   display: flex;
   flex-direction: column;

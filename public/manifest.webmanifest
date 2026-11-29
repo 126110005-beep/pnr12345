@@ -5,8 +5,8 @@
   "start_url": "/requisition.html",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0f1f3d",
-  "theme_color": "#0f1f3d",
+  "background_color": "#091426",
+  "theme_color": "#091426",
   "icons": [
     {
       "src": "/app-icon.svg",
