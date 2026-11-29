@@ -23,7 +23,7 @@ const ROWS = [
   { id: 'passenger', label: 'Name of passenger', y: 1 },
   { id: 'mobile', label: 'Mobile number of passenger', type: 'tel', max: 10, y: 1 },
   { type: 'signature', label: 'Signature' },
-  { id: 'signName', label: 'Name' },
+  { id: 'signName', label: 'Name', y: 1 },
   { id: 'designation', label: 'Designation' },
   { id: 'contactNo', label: 'Contact number (auto-off)' },
   { id: 'signMobile', label: 'Mobile number', type: 'tel', max: 10 },
@@ -32,7 +32,7 @@ const ROWS = [
 
 const FIELDS = ROWS.filter(r => r.id).map(r => r.id);
 const REQUIRED = ['requestOf', 'train', 'date', 'berths', 'cls', 'from', 'to', 'pnr', 'passenger', 'mobile'];
-// Fixed details from the Excel sheet: pre-filled, and kept when you press Clear form
+// Default signer details: the name is editable; the other details stay preprinted
 const SIGNER = {
   signName: 'MANISH GUPTA', designation: 'CMI CT GIM', contactNo: '093-48349',
   signMobile: '9724045398', officeAddress: 'AREA MANAGER OFFICE GANDHIDHAM KUTCH',
@@ -40,6 +40,7 @@ const SIGNER = {
 const LABEL = Object.fromEntries(ROWS.filter(r => r.id).map(r => [r.id, r.label]));
 const LEGACY_DRAFT_KEY = 'ns871a-draft';
 const SIG_KEY = 'ns871a-signature';
+const SIGNER_KEY = 'ns871a-signer';
 
 const RULES = {
   pnr: v => /^\d{10}$/.test(v) || 'PNR must be exactly 10 digits.',
@@ -107,11 +108,10 @@ function buildRows() {
       if (r.placeholder) el.placeholder = r.placeholder;
     }
     el.id = r.id; el.name = r.id;
-    if (SIGNER[r.id] !== undefined) {
+    if (SIGNER[r.id] !== undefined && r.id !== 'signName') {
       el.readOnly = true;
       el.title = 'Preprinted office detail';
     }
-
     const hint = document.createElement('p');
     hint.className = 'hint';
     hint.id = `${r.id}Hint`;
@@ -216,13 +216,32 @@ function validateAll() {
 }
 
 function initializeForm() {
+  let signerName = SIGNER.signName;
+  try {
+    const saved = localStorage.getItem(SIGNER_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (typeof parsed === 'string') signerName = parsed;
+      else if (parsed && typeof parsed.signName === 'string') signerName = parsed.signName;
+    }
+  } catch (error) {
+    say('Could not load the signer name from this browser.', true);
+  }
   FIELDS.forEach(id => {
-    $(id).value = SIGNER[id] !== undefined ? SIGNER[id] : '';
+    $(id).value = id === 'signName' ? signerName : SIGNER[id] !== undefined ? SIGNER[id] : '';
   });
   try {
     localStorage.removeItem(LEGACY_DRAFT_KEY);
   } catch (error) {
     say('Could not clear the previous form draft from this browser.', true);
+  }
+}
+
+function saveSignerName() {
+  try {
+    localStorage.setItem(SIGNER_KEY, JSON.stringify($('signName').value));
+  } catch (error) {
+    say('Could not save the signer name in this browser.', true);
   }
 }
 
@@ -347,10 +366,9 @@ let lastPnr = '';
 
 /* ---------- Signature ---------- */
 const NAVY = '#14284B';
-const FONTS = ['Dancing Script', 'Great Vibes', 'Caveat'];
 const dlg = $('sigDialog');
 const pad = $('pad'), pctx = pad.getContext('2d');
-let tab = 'draw', inked = false, drawing = false, upSource = null, font = FONTS[0];
+let tab = 'draw', inked = false, drawing = false, upSource = null;
 let keyboardPenDown = false, keyboardPoint = null;
 const padCursor = $('padCursor');
 
@@ -455,48 +473,6 @@ function trim(canvas) {
   return out;
 }
 
-function buildFonts() {
-  const list = $('fontList');
-  if (!list.children.length) {
-    FONTS.forEach(f => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'font-opt';
-      button.setAttribute('role', 'radio');
-      button.addEventListener('click', () => { font = f; buildFonts(); });
-      button.addEventListener('keydown', handleFontKeydown);
-      list.appendChild(button);
-    });
-  }
-  const preview = $('typeText').value.trim() || 'Your name';
-  [...list.children].forEach((button, index) => {
-    const selected = FONTS[index] === font;
-    button.style.fontFamily = `"${FONTS[index]}", cursive`;
-    button.textContent = preview;
-    button.setAttribute('aria-label', `Use ${FONTS[index]} font`);
-    button.setAttribute('aria-checked', String(selected));
-    button.tabIndex = selected ? 0 : -1;
-    button.classList.toggle('on', selected);
-  });
-}
-function handleFontKeydown(event) {
-  const index = FONTS.indexOf(font);
-  const nextIndex = {
-    ArrowRight: (index + 1) % FONTS.length,
-    ArrowDown: (index + 1) % FONTS.length,
-    ArrowLeft: (index - 1 + FONTS.length) % FONTS.length,
-    ArrowUp: (index - 1 + FONTS.length) % FONTS.length,
-    Home: 0,
-    End: FONTS.length - 1,
-  }[event.key];
-  if (nextIndex === undefined) return;
-  event.preventDefault();
-  font = FONTS[nextIndex];
-  buildFonts();
-  $('fontList').children[nextIndex].focus();
-}
-$('typeText').addEventListener('input', buildFonts);
-
 $('upFile').addEventListener('change', () => {
   const file = $('upFile').files[0];
   if (!file) return;
@@ -533,7 +509,6 @@ function switchTab(t) {
   document.querySelectorAll('.panel').forEach(p => { p.hidden = p.dataset.panel !== t; });
   $('sigMsg').textContent = '';
   if (t === 'draw') sizePad();
-  if (t === 'type') { if (!$('typeText').value) $('typeText').value = $('signName').value; buildFonts(); }
 }
 
 async function applySignature() {
@@ -542,14 +517,6 @@ async function applySignature() {
   if (tab === 'draw') {
     if (!inked) { msg.textContent = 'Draw your signature first.'; return; }
     src = pad;
-  } else if (tab === 'type') {
-    const text = $('typeText').value.trim();
-    if (!text) { msg.textContent = 'Type your name first.'; return; }
-    try { await document.fonts.load(`80px "${font}"`, text); } catch (e) {}
-    src = document.createElement('canvas'); src.width = 1400; src.height = 260;
-    const x = src.getContext('2d');
-    x.font = `110px "${font}", cursive`; x.fillStyle = NAVY; x.textBaseline = 'middle';
-    x.fillText(text, 30, 130, 1340);
   } else {
     if (!upSource) { msg.textContent = 'Choose an image first.'; return; }
     src = $('upView');
@@ -667,7 +634,7 @@ $('reset').addEventListener('click', () => {
   });
   form.querySelectorAll('.row').forEach(r => { r.classList.remove('bad'); const h = r.querySelector('.hint'); if (h) { h.textContent = ''; h.classList.remove('ok'); } });
   lastPnr = '';
-  say('Form cleared. Signer block and signature kept.');
+  say('Form cleared. Signer settings and signature kept.');
 });
 
 $('printForm').addEventListener('click', () => {
@@ -714,7 +681,10 @@ $('train').addEventListener('input', e => {
 });
 FIELDS.forEach(id => {
   const el = $(id);
-  if (id !== 'pnr' && SIGNER[id] === undefined) {
+  if (id === 'signName') {
+    el.addEventListener('input', saveSignerName);
+    el.addEventListener('change', saveSignerName);
+  } else if (id !== 'pnr' && SIGNER[id] === undefined) {
     el.addEventListener('input', rememberSoon);
     el.addEventListener('change', rememberSoon);
   }

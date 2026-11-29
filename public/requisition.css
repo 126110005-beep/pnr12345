@@ -207,7 +207,7 @@ body {
 .btn.small:hover { background: var(--label); }
 .btn:disabled { opacity: 0.58; cursor: not-allowed; box-shadow: none; }
 .btn:focus-visible, .fetch:focus-visible, .tab:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
-.topnav a:focus-visible, .install-btn:focus-visible, .icon:focus-visible, .font-opt:focus-visible, .cell input:focus-visible, .cell select:focus-visible { outline: 3px solid #ffe08a; outline-offset: 3px; }
+.topnav a:focus-visible, .install-btn:focus-visible, .icon:focus-visible, .cell input:focus-visible, .cell select:focus-visible { outline: 3px solid #ffe08a; outline-offset: 3px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .status { min-height: 22px; margin: 12px 2px 0; color: #7fe0ae; font-size: 14px; }
 .status.err { color: #ffb4ab; }
@@ -244,36 +244,10 @@ dialog::backdrop { background: rgba(8, 14, 28, 0.65); }
 }
 #upView { display: block; max-width: 100%; margin-top: 10px; border: 1px solid var(--rule); border-radius: 10px; background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
 .tip { margin: 8px 0 10px; font-size: 13px; color: var(--muted); }
-.panel > input[type="text"] {
-  width: 100%;
-  min-height: 48px;
-  padding: 12px 14px;
-  font: inherit;
-  font-size: 17px;
-  border: 1.5px solid #cdbd9d;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: inset 0 1px 2px rgba(20, 40, 75, 0.05);
-}
-.panel > input[type="text"]:focus { border-color: var(--brass); box-shadow: 0 0 0 3px rgba(181, 138, 60, 0.2); outline: none; }
 #upFile { width: 100%; min-height: 48px; padding: 7px; color: var(--ink); background: #fff; border: 1.5px solid #cdbd9d; border-radius: 12px; }
 #upFile::file-selector-button { min-height: 32px; margin-right: 10px; padding: 5px 11px; color: #fff; font: inherit; font-weight: 700; background: var(--navy); border: 0; border-radius: 8px; cursor: pointer; }
 #upFile::file-selector-button:hover { background: #244779; }
 .field-label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 700; color: var(--navy); }
-.fonts { display: grid; gap: 8px; margin-top: 12px; }
-.font-opt {
-  display: flex;
-  align-items: center;
-  min-height: 64px;
-  padding: 6px 16px;
-  font-size: 34px;
-  color: var(--navy);
-  background: #fff;
-  border: 1.5px solid #d1c2a5;
-  border-radius: 12px;
-  cursor: pointer;
-}
-.font-opt.on { border-color: var(--brass); box-shadow: 0 0 0 3px rgba(181, 138, 60, 0.2); }
 .pad-wrap { position: relative; }
 .pad-cursor {
   position: absolute;
@@ -339,13 +313,12 @@ dialog::backdrop { background: rgba(8, 14, 28, 0.65); }
   .actions { animation: rise 0.55s 100ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
   .row { transition: background-color 180ms ease; }
   .row:focus-within { box-shadow: inset 3px 0 0 var(--brass); }
-  .install-btn, .fetch, .btn, .icon, .tab, .font-opt, #pad { transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease, border-color 180ms ease; }
-  .install-btn:hover, .fetch:hover, .btn:hover, .font-opt:hover { transform: translateY(-1px); }
+  .install-btn, .fetch, .btn, .icon, .tab, #pad { transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease, border-color 180ms ease; }
+  .install-btn:hover, .fetch:hover, .btn:hover { transform: translateY(-1px); }
   .btn.primary:hover { transform: translateY(-2px); }
-  .install-btn:active, .fetch:active, .btn:active, .icon:active, .tab:active, .font-opt:active { transform: translateY(0) scale(0.99); }
+  .install-btn:active, .fetch:active, .btn:active, .icon:active, .tab:active { transform: translateY(0) scale(0.99); }
   .tab:hover:not(.on) { background: rgba(255, 255, 255, 0.65); }
   .tab.on { transition: background-color 180ms ease, box-shadow 180ms ease, color 180ms ease; }
-  .font-opt:hover { box-shadow: 0 6px 16px rgba(20, 40, 75, 0.12); }
   #pad { transition: border-color 180ms ease, box-shadow 180ms ease; }
   .pad-cursor { transition: left 70ms linear, top 70ms linear, background-color 120ms ease; }
   .sig-img img { animation: signature-arrive 380ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
