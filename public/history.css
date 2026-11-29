@@ -39,7 +39,7 @@
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 12px;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.18s, background 0.18s;
 }
 .hist-item:hover { border-color: #b58a3c; background: rgba(255, 255, 255, 0.12); }
 .hist-pick {
@@ -70,4 +70,9 @@
 .hist-del .ui-icon { width: 18px; height: 18px; margin: auto; }
 .hist-del:hover { color: #ffb4ab; background: rgba(255, 255, 255, 0.06); }
 .hist-pick:focus-visible, .hist-del:focus-visible, .hist-clear:focus-visible { outline: 2px solid #b58a3c; outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .hist-item:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2); }
+  .hist-pick, .hist-del, .hist-clear { transition: color 160ms ease, background-color 160ms ease, transform 160ms ease; }
+  .hist-clear:hover { transform: translateY(-1px); }
+}
 @media print { .history { display: none !important; } }

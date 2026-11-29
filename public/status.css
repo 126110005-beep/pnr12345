@@ -39,8 +39,7 @@ body {
 }
 .search input:focus { border-color: var(--brass); box-shadow: 0 0 0 4px rgba(208, 170, 98, 0.23), 0 14px 32px rgba(0, 0, 0, 0.18); }
 .go { min-height: 56px; padding: 0 22px; font: inherit; font-weight: 700; color: #1c1405; background: linear-gradient(135deg, #e1c17f, #c99e52); border: 0; border-radius: 15px; cursor: pointer; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18); transition: transform 180ms ease, filter 180ms ease, box-shadow 180ms ease; }
-.go:hover { filter: brightness(1.06); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.24); transform: translateY(-2px); }
-.go:active { transform: translateY(0); }
+.go:hover { filter: brightness(1.06); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.24); }
 .go:disabled { opacity: 0.6; cursor: wait; }
 .msg { min-height: 22px; margin: 10px 2px 0; font-size: 14px; color: #7fe0ae; }
 .msg.err { color: #ffb4ab; }
@@ -121,11 +120,23 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: 
 button, a, input, summary { touch-action: manipulation; }
 :focus-visible { outline: 3px solid #ffe08a; outline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .topnav { animation: nav-arrive 480ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
   .hero { animation: hero-arrive 650ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
   .search { animation: search-arrive 650ms 90ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+  .history:not([hidden]) { animation: soft-arrive 420ms 70ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+  .privacy-hint { animation: soft-arrive 420ms 120ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+  .result-actions:not([hidden]) { animation: soft-arrive 380ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
   .card:not([hidden]) { animation: card-arrive 460ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
-  .mini-btn, .install-btn { transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease; }
+  .mini-btn, .install-btn, .meta div, .journey-timeline li { transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
   .mini-btn:hover, .install-btn:hover { transform: translateY(-1px); }
+  .mini-btn:hover { border-color: rgba(224, 189, 121, 0.65); box-shadow: 0 7px 18px rgba(0, 0, 0, 0.16); }
+  .mini-btn:active, .install-btn:active { transform: translateY(0); }
+  .go:hover { transform: translateY(-2px); }
+  .go:active { transform: translateY(0); }
+  .meta div:hover, .journey-timeline li:hover { transform: translateY(-1px); }
+  @keyframes nav-arrive { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes soft-arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
   @keyframes hero-arrive { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
   @keyframes search-arrive { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
   @keyframes card-arrive { from { opacity: 0; transform: translateY(10px) scale(0.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
