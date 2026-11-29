@@ -85,13 +85,13 @@ function renderStatusCell(cell, value) {
   }
 }
 
-function maskedPnr(pnr) {
-  return `******${String(pnr || '').slice(-4)}`;
-}
-
-function shareText(d) {
+function shareText(d, passengerName, mobileNumber) {
   const route = [d.fromName || d.from, d.toName || d.to].filter(Boolean).join(' to ');
-  const passengers = (d.passengers || []).map((p, index) =>
+  const passengers = d.passengers || [];
+  const quota = passengers.map((p, index) =>
+    `Passenger ${p.number || index + 1}: ${String(p.quota || '').trim() || 'Unavailable'}`
+  ).join('; ') || 'Unavailable';
+  const statuses = passengers.map((p, index) =>
     `Passenger ${p.number || index + 1}: ${p.currentStatus || p.bookingStatus || 'Status unavailable'}`
   );
   return [
@@ -99,17 +99,18 @@ function shareText(d) {
     route ? `Route: ${route}` : '',
     d.journeyDate ? `Journey date: ${d.journeyDate}` : '',
     d.travelClass ? `Class: ${d.travelClass}` : '',
-    `PNR: ${maskedPnr(d.pnr)}`,
+    `PNR: ${d.pnr || ''}`,
+    `Quota: ${quota}`,
+    `Passenger name: ${String(passengerName || '').trim()}`,
+    `Mobile no: ${String(mobileNumber || '').trim()}`,
     d.chartStatus ? `Chart: ${d.chartStatus}` : '',
-    ...passengers,
-    '',
-    'PNR details are masked in this shared summary.',
+    ...statuses,
   ].filter(Boolean).join('\n');
 }
 
-async function copySafeSummary() {
+async function copyJourneySummary() {
   if (!lastResult) return;
-  const text = shareText(lastResult);
+  const text = shareText(lastResult, $('sharePassengerName').value, $('shareMobileNumber').value);
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
@@ -125,20 +126,23 @@ async function copySafeSummary() {
       field.remove();
       if (!copied) throw new Error('Clipboard access is unavailable.');
     }
-    setMsg('Copied a share summary with the PNR masked.');
+    setMsg('Journey summary copied.');
   } catch (error) {
-    setMsg('Could not copy the summary. Check clipboard permissions and try again.', true);
+    setMsg('Could not copy the journey summary. Check clipboard permissions and try again.', true);
   }
 }
 
-async function shareSafeSummary() {
+async function shareJourneySummary() {
   if (!lastResult) return;
   if (typeof navigator.share !== 'function') {
-    await copySafeSummary();
+    await copyJourneySummary();
     return;
   }
   try {
-    await navigator.share({ title: 'Train journey status', text: shareText(lastResult) });
+    await navigator.share({
+      title: 'Train journey status',
+      text: shareText(lastResult, $('sharePassengerName').value, $('shareMobileNumber').value),
+    });
   } catch (error) {
     if (error.name !== 'AbortError') setMsg('Could not open the share sheet.', true);
   }
@@ -182,6 +186,10 @@ function renderQuotaStatus(passengers) {
 }
 
 function show(d) {
+  if (!lastResult || lastResult.pnr !== d.pnr) {
+    $('sharePassengerName').value = '';
+    $('shareMobileNumber').value = '';
+  }
   lastResult = d;
   $('rTrain').textContent = [d.trainNumber, d.trainName].filter(Boolean).join(' ') || 'Train details not available';
   $('rPnr').textContent = 'PNR ' + d.pnr;
@@ -352,8 +360,8 @@ $('pnr').addEventListener('input', e => { e.target.value = e.target.value.replac
 $('pnrForm').addEventListener('submit', e => { e.preventDefault(); check($('pnr').value.trim()); });
 $('refresh').addEventListener('click', refreshStatus);
 $('notify').addEventListener('click', toggleAlerts);
-$('copySummary').addEventListener('click', copySafeSummary);
-$('shareSummary').addEventListener('click', shareSafeSummary);
+$('copySummary').addEventListener('click', copyJourneySummary);
+$('shareSummary').addEventListener('click', shareJourneySummary);
 window.addEventListener('pnr-history-updated', historyUpdated);
 window.addEventListener('pnr-backup-message', e => setMsg(e.detail.message, e.detail.bad));
 setInterval(pollSavedPnrs, 5 * 60 * 1000);

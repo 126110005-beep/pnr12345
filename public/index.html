@@ -38,9 +38,17 @@
     </form>
     <p id="msg" class="msg" role="status" aria-live="polite"></p>
     <div id="resultActions" class="result-actions" hidden>
+      <div class="share-details" role="group" aria-label="Optional details to include in the share summary">
+        <label for="sharePassengerName">Passenger name
+          <input id="sharePassengerName" type="text" autocomplete="off" />
+        </label>
+        <label for="shareMobileNumber">Mobile number
+          <input id="shareMobileNumber" type="tel" inputmode="tel" autocomplete="off" />
+        </label>
+      </div>
       <button id="refresh" class="mini-btn" type="button">Refresh status</button>
       <button id="notify" class="mini-btn" type="button">Enable change alerts</button>
-      <button id="copySummary" class="mini-btn" type="button">Copy safe summary</button>
+      <button id="copySummary" class="mini-btn" type="button">Copy journey summary</button>
       <button id="shareSummary" class="mini-btn" type="button">Share</button>
       <span id="lastChecked" class="last-checked"></span>
     </div>
