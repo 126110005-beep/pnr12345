@@ -5,6 +5,7 @@
 require('dotenv').config();
 const express = require('express');
 const path = require('path');
+const { getCached, setCached } = require('./turso-cache');
 // Compact station index from the Datameet Indian Railways dataset (CC0).
 const stationNames = require('./data/stations.json');
 
@@ -14,6 +15,7 @@ const PORT = process.env.PORT || 3000;
 // While USE_MOCK is true, the app returns fake data, so you can build and
 // test without spending your limited free API calls.
 const USE_MOCK = process.env.USE_MOCK !== 'false';
+const AUTOCOMPLETE_CACHE_MS = 6 * 60 * 60 * 1000;
 
 // Serve the frontend files from public/.
 app.get('/', (req, res) => {
@@ -29,6 +31,10 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.get('/api/stations', async (req, res) => {
   const query = String(req.query.q || '').trim();
   if (query.length < 2) return res.json([]);
+
+  const cacheKey = `stations:${query.toLowerCase()}`;
+  const cached = await getCached(cacheKey);
+  if (cached !== undefined) return res.json(cached);
 
   if (!process.env.RAPIDAPI_KEY || !process.env.RAPIDAPI_HOST) {
     console.error('RapidAPI configuration is incomplete for station autocomplete.');
@@ -58,10 +64,12 @@ app.get('/api/stations', async (req, res) => {
     }
 
     const results = raw.data && Array.isArray(raw.data.results) ? raw.data.results : [];
-    res.json(results.map(station => ({
+    const stations = results.map(station => ({
       code: station.station_code || '',
       name: station.station_name || '',
-    })).filter(station => station.code && station.name));
+    })).filter(station => station.code && station.name);
+    await setCached(cacheKey, stations, AUTOCOMPLETE_CACHE_MS);
+    res.json(stations);
   } catch (err) {
     console.error('Station autocomplete error:', err.message);
     res.status(502).json({ error: 'Station suggestions could not be loaded. Enter the station manually.' });
@@ -73,6 +81,10 @@ app.get('/api/stations', async (req, res) => {
 app.get('/api/trains', async (req, res) => {
   const query = String(req.query.q || '').trim();
   if (query.length < 2) return res.json([]);
+
+  const cacheKey = `trains:${query.toLowerCase()}`;
+  const cached = await getCached(cacheKey);
+  if (cached !== undefined) return res.json(cached);
 
   if (!process.env.RAPIDAPI_KEY || !process.env.RAPIDAPI_HOST) {
     console.error('RapidAPI configuration is incomplete for train autocomplete.');
@@ -102,10 +114,12 @@ app.get('/api/trains', async (req, res) => {
     }
 
     const results = raw.data && Array.isArray(raw.data.results) ? raw.data.results : [];
-    res.json(results.map(train => ({
+    const trains = results.map(train => ({
       number: train.train_no || '',
       name: train.train_name || '',
-    })).filter(train => train.number && train.name));
+    })).filter(train => train.number && train.name);
+    await setCached(cacheKey, trains, AUTOCOMPLETE_CACHE_MS);
+    res.json(trains);
   } catch (err) {
     console.error('Train autocomplete error:', err.message);
     res.status(502).json({ error: 'Train suggestions could not be loaded. Enter the train manually.' });

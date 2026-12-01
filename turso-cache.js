@@ -1,0 +1,111 @@
+const { createClient } = require('@libsql/client');
+
+const MAX_MEMORY_ENTRIES = 500;
+const memoryCache = new Map();
+const databaseUrl = process.env.TURSO_DATABASE_URL;
+const authToken = process.env.TURSO_AUTH_TOKEN;
+let client;
+let schemaPromise;
+let writesSinceCleanup = 0;
+
+function getClient() {
+  if (!databaseUrl || !authToken) return null;
+  if (!client) client = createClient({ url: databaseUrl, authToken });
+  return client;
+}
+
+async function ensureSchema(database) {
+  if (!schemaPromise) {
+    schemaPromise = database.execute(`
+      CREATE TABLE IF NOT EXISTS autocomplete_cache (
+        cache_key TEXT PRIMARY KEY,
+        payload TEXT NOT NULL,
+        expires_at INTEGER NOT NULL
+      )
+    `).catch(error => {
+      schemaPromise = undefined;
+      throw error;
+    });
+  }
+  await schemaPromise;
+}
+
+function remember(key, value, expiresAt) {
+  if (memoryCache.size >= MAX_MEMORY_ENTRIES && !memoryCache.has(key)) {
+    memoryCache.delete(memoryCache.keys().next().value);
+  }
+  memoryCache.set(key, { value, expiresAt });
+}
+
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function getCached(key) {
+  const now = Date.now();
+  const memoryEntry = memoryCache.get(key);
+  if (memoryEntry) {
+    if (memoryEntry.expiresAt > now) return memoryEntry.value;
+    memoryCache.delete(key);
+  }
+
+  try {
+    const database = getClient();
+    if (!database) return undefined;
+    await ensureSchema(database);
+    const result = await database.execute({
+      sql: 'SELECT payload, expires_at FROM autocomplete_cache WHERE cache_key = ?',
+      args: [key],
+    });
+    const row = result.rows[0];
+    if (!row) return undefined;
+
+    const expiresAt = Number(row.expires_at);
+    if (expiresAt <= now) {
+      await database.execute({
+        sql: 'DELETE FROM autocomplete_cache WHERE cache_key = ?',
+        args: [key],
+      });
+      return undefined;
+    }
+
+    const value = JSON.parse(String(row.payload));
+    remember(key, value, expiresAt);
+    return value;
+  } catch (error) {
+    console.error('Turso autocomplete cache read failed:', errorMessage(error));
+    return undefined;
+  }
+}
+
+async function setCached(key, value, ttlMs) {
+  const expiresAt = Date.now() + ttlMs;
+  remember(key, value, expiresAt);
+
+  try {
+    const database = getClient();
+    if (!database) return;
+    await ensureSchema(database);
+    await database.execute({
+      sql: `INSERT INTO autocomplete_cache (cache_key, payload, expires_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(cache_key) DO UPDATE SET
+          payload = excluded.payload,
+          expires_at = excluded.expires_at`,
+      args: [key, JSON.stringify(value), expiresAt],
+    });
+
+    writesSinceCleanup += 1;
+    if (writesSinceCleanup >= 100) {
+      writesSinceCleanup = 0;
+      await database.execute({
+        sql: 'DELETE FROM autocomplete_cache WHERE expires_at <= ?',
+        args: [Date.now()],
+      });
+    }
+  } catch (error) {
+    console.error('Turso autocomplete cache write failed:', errorMessage(error));
+  }
+}
+
+module.exports = { getCached, setCached };
