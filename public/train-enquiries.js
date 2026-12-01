@@ -52,12 +52,17 @@
       if (!response.ok) throw new Error(payload.error || `Could not load ${label}.`);
       renderData(result, payload.data, payload);
     } catch (error) {
+      const errorText = error instanceof TypeError
+        ? `${label} could not be loaded. Try again later.`
+        : error instanceof Error && error.message
+          ? error.message
+          : `${label} could not be loaded. Try again later.`;
       result.replaceChildren();
       const message = document.createElement('p');
       message.className = 'result-error';
-      message.textContent = error.message || `${label} could not be loaded. Try again later.`;
+      message.textContent = errorText;
       result.appendChild(message);
-      showMessage('Enquiry failed. The NTES service may be unavailable or may not support this enquiry.', true);
+      showMessage(errorText, true);
     }
   }
 
