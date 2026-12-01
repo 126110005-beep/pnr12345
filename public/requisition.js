@@ -527,7 +527,7 @@ async function applySignature() {
   dlg.close();
 }
 
-/* ---------- Download as image ---------- */
+/* ---------- Share as image ---------- */
 const YELLOW = '#fff176', NAVY_BG = '#14284b', GOLD = '#d9b66a', LABEL_BG = '#f1eadb', RULE = '#d9cdb4';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -543,8 +543,8 @@ function loadImage(src) {
   return new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 }
 
-// Draws the form exactly like the Excel sheet and saves it as a PNG
-async function downloadImage() {
+// Draws the form exactly like the Excel sheet and returns it as a PNG
+async function createImageBlob() {
   const W = 900, LW = 320, S = 2, ROW = 56, SIG = 120, BAR = 50, HEAD = 130, LOGO = 210;
   const SANS = `'Manrope', system-ui, sans-serif`, SERIF = `'Fraunces', Georgia, serif`;
   try { await Promise.all([document.fonts.load(`700 18px Manrope`), document.fonts.load(`600 30px Fraunces`)]); } catch (e) {}
@@ -610,22 +610,44 @@ async function downloadImage() {
   // frame
   x.strokeStyle = NAVY_BG; x.lineWidth = 3; x.strokeRect(1.5, 1.5, W - 3, H - 3);
 
-  const name = `NS871A_${$('pnr').value.trim() || 'form'}.png`;
-  c.toBlob(blob => {
-    if (!blob) {
-      say('Could not create the image. Please try again.', true);
-      return;
-    }
-    const a = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    a.href = url; a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
-    say('Image downloaded.');
-  }, 'image/png');
+  return new Promise((resolve, reject) => {
+    c.toBlob(blob => {
+      if (blob) resolve(blob);
+      else reject(new Error('Could not create the image.'));
+    }, 'image/png');
+  });
 }
 
-form.addEventListener('submit', e => { e.preventDefault(); if (validateAll()) { rememberNow(); downloadImage(); } });
+function downloadImage(blob, name) {
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+async function shareImage() {
+  if (!validateAll()) return;
+  rememberNow();
+
+  const name = `NS871A_${$('pnr').value.trim() || 'form'}.png`;
+  try {
+    const blob = await createImageBlob();
+    const image = new File([blob], name, { type: 'image/png' });
+    if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function' || !navigator.canShare({ files: [image] })) {
+      downloadImage(blob, name);
+      say('Image sharing is not supported in this browser; image downloaded instead.');
+      return;
+    }
+
+    await navigator.share({ files: [image], title: 'NS 871(A) Emergency Quota Requisition' });
+    say('Image shared.');
+  } catch (error) {
+    if (error.name !== 'AbortError') say('Could not share the image. Please try again.', true);
+  }
+}
+
+form.addEventListener('submit', e => { e.preventDefault(); shareImage(); });
 
 $('reset').addEventListener('click', () => {
   FIELDS.forEach(id => {
