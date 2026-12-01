@@ -38,7 +38,7 @@
     $('pageMessage').classList.toggle('error', isError);
   }
 
-  async function getData(url, resultId, label) {
+  async function getData(url, resultId, label, view) {
     const result = $(resultId);
     result.replaceChildren();
     const loading = document.createElement('p');
@@ -50,7 +50,7 @@
       const response = await fetch(url);
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || `Could not load ${label}.`);
-      renderData(result, payload.data, payload);
+      renderData(result, payload.data, view);
     } catch (error) {
       const errorText = error instanceof TypeError
         ? `${label} could not be loaded. Try again later.`
@@ -66,130 +66,272 @@
     }
   }
 
-  function labelFor(key) {
-    return String(key)
-      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-      .replace(/[_-]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .replace(/\b\w/g, char => char.toUpperCase());
+  function normalizedKey(key) {
+    return String(key).replace(/[^a-z0-9]/gi, '').toLowerCase();
   }
 
-  function displayValue(value) {
-    if (value === null || value === undefined || value === '') return '';
-    if (typeof value === 'object') {
-      const serialized = JSON.stringify(value);
-      return serialized.length > 240 ? `${serialized.slice(0, 237)}...` : serialized;
+  function valueFor(row, names) {
+    if (!row || typeof row !== 'object') return '';
+    const keys = new Map(Object.keys(row).map(key => [normalizedKey(key), key]));
+    for (const name of names) {
+      const key = keys.get(normalizedKey(name));
+      const value = key ? row[key] : '';
+      if (value === null || value === undefined || value === '' || typeof value === 'object') continue;
+      return String(value).trim();
     }
-    return String(value);
+    return '';
   }
 
-  function findRows(data) {
+  function rowsFor(data, names) {
     if (Array.isArray(data)) return data;
     if (!data || typeof data !== 'object') return [];
-    const names = ['trains', 'results', 'trainList', 'schedule', 'Schedule', 'route', 'stops', 'stations', 'stationList', 'nearbyStations', 'data', 'items'];
+    const keys = new Map(Object.keys(data).map(key => [normalizedKey(key), key]));
     for (const name of names) {
-      if (Array.isArray(data[name])) return data[name];
+      const key = keys.get(normalizedKey(name));
+      if (key && Array.isArray(data[key])) return data[key];
     }
-    const values = Object.values(data).filter(Array.isArray);
-    const childArray = values.find(value => value.some(item => item && typeof item === 'object')) || values[0];
-    if (childArray) return childArray;
-    return [data];
+    for (const name of ['data', 'result', 'response']) {
+      const key = keys.get(normalizedKey(name));
+      if (key && data[key] && typeof data[key] === 'object') {
+        const rows = rowsFor(data[key], names);
+        if (rows.length) return rows;
+      }
+    }
+    return [];
   }
 
-  function primaryTitle(row, index) {
-    const trainName = row.train_name || row.trainName || row.TrainName || row.name;
-    const number = row.train_no || row.trainNo || row.trainNumber || row.TrainNo || row.TrainNumber;
-    const station = row.station_name || row.stationName || row.StationName;
-    const code = row.station_code || row.stationCode || row.StationCode;
-    if (trainName || number) return [number, trainName].filter(Boolean).join(' - ');
-    if (station || code) return [code, station].filter(Boolean).join(' - ');
-    return `Result ${index + 1}`;
+  function trainTitle(row, fallback = 'Train information') {
+    const number = valueFor(row, ['trainNo', 'trainNumber', 'train_no', 'TrainNumber', 'TN']);
+    const name = valueFor(row, ['trainName', 'train_name', 'TrainName', 'TNM', 'name']);
+    return [number, name].filter(Boolean).join(' - ') || fallback;
   }
 
-  function appendField(grid, key, value) {
-    const formatted = displayValue(value);
-    if (!formatted) return;
-    const field = document.createElement('div');
-    field.className = 'result-field';
-    const label = document.createElement('strong');
-    label.textContent = labelFor(key);
-    const content = document.createElement('span');
-    content.textContent = formatted;
-    field.append(label, content);
-    grid.appendChild(field);
+  function stationTitle(row) {
+    const name = valueFor(row, ['stationName', 'station_name', 'StationName', 'stnName', 'stationFullName', 'station', 'stn', 'name']);
+    const code = valueFor(row, ['stationCode', 'station_code', 'StationCode', 'stnCode', 'stn', 'code']);
+    if (name && code) return `${name} (${code.toUpperCase()})`;
+    if (name || code) return name || code.toUpperCase();
+    if (row && typeof row === 'object') {
+      const nested = valueFor(row, ['stationInfo', 'stationDetails']);
+      if (nested) return nested;
+      const nestedKey = Object.keys(row).find(key => ['station', 'stn'].includes(normalizedKey(key))
+        && row[key] && typeof row[key] === 'object');
+      if (nestedKey && row[nestedKey] !== row) return stationTitle(row[nestedKey]);
+    }
+    return '';
   }
 
-  function renderDataBase(container, data, metadata = {}) {
+  function appendSummary(container, row, fields) {
+    const items = fields
+      .map(([label, names]) => [label, valueFor(row, names)])
+      .filter(([, value]) => value);
+    if (!items.length) return false;
+    const summary = document.createElement('div');
+    summary.className = 'result-summary';
+    items.forEach(([label, value]) => {
+      const item = document.createElement('p');
+      item.className = 'result-item';
+      const name = document.createElement('span');
+      name.textContent = label;
+      const content = document.createElement('strong');
+      content.textContent = value;
+      item.append(name, content);
+      summary.appendChild(item);
+    });
+    container.appendChild(summary);
+    return true;
+  }
+
+  function createCard(title) {
+    const card = document.createElement('article');
+    card.className = 'result-card';
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    card.appendChild(heading);
+    return card;
+  }
+
+  const trainFields = [
+    ['From', ['sourceStationName', 'fromStationName', 'sourceStation', 'fromStation', 'fromName', 'source', 'from']],
+    ['Departure', ['sourceStationTime', 'fromStationTime', 'departureTime', 'sourceDepartureTime', 'std', 'departure']],
+    ['To', ['destinationStationName', 'toStationName', 'destinationStation', 'toStation', 'toName', 'destination', 'to']],
+    ['Arrival', ['destinationStationTime', 'toStationTime', 'arrivalTime', 'destinationArrivalTime', 'sta', 'arrival']],
+    ['Journey time', ['journeyDuration', 'duration', 'travelTime', 'timeTaken']],
+    ['Runs on', ['daysOfRun', 'dayOfRun', 'runDays', 'runsOn']],
+  ];
+
+  function appendTrainCard(container, row, index, fields) {
+    const card = createCard(trainTitle(row, `Train ${index + 1}`));
+    appendSummary(card, row, fields);
+    container.appendChild(card);
+    return card;
+  }
+
+  function appendStops(container, rows, running = false) {
+    const stops = rows.filter(row => row && typeof row === 'object');
+    if (!stops.length) return;
+    const list = document.createElement('ol');
+    list.className = 'stop-list';
+    stops.slice(0, 100).forEach((stop, index) => {
+      const item = document.createElement('li');
+      item.className = 'stop-row';
+      const title = document.createElement('strong');
+      title.textContent = stationTitle(stop) || `Stop ${index + 1}`;
+      item.appendChild(title);
+      const details = [];
+      const addDetail = (label, value) => {
+        if (value && !/^(?:source|destination|--|-|n\/?a|not available)$/i.test(value.trim())) {
+          details.push(`${label}: ${value}`);
+        }
+      };
+      if (running) {
+        const actualArrival = valueFor(stop, ['actualArrival', 'actualArrivalTime', 'ata', 'arrivalActual']);
+        const actualDeparture = valueFor(stop, ['actualDeparture', 'actualDepartureTime', 'atd', 'departureActual']);
+        addDetail(actualArrival ? 'Arrived' : 'Expected arrival', actualArrival
+          || valueFor(stop, ['expectedArrival', 'eta', 'scheduledArrival', 'sta', 'arrivalTime', 'arrival']));
+        addDetail(actualDeparture ? 'Departed' : 'Expected departure', actualDeparture
+          || valueFor(stop, ['expectedDeparture', 'etd', 'scheduledDeparture', 'std', 'departureTime', 'departure']));
+        addDetail('Delay', valueFor(stop, ['delay', 'lateBy', 'delayTime']));
+        addDetail('Platform', valueFor(stop, ['platform', 'platformNumber', 'pf']));
+      } else {
+        addDetail('Arrival', valueFor(stop, ['scheduledArrival', 'scheduleArrivalTime', 'sta', 'arrivalTime', 'arrival']));
+        addDetail('Departure', valueFor(stop, ['scheduledDeparture', 'scheduleDepartureTime', 'std', 'departureTime', 'departure']));
+        addDetail('Day', valueFor(stop, ['day', 'dayNumber', 'journeyDay']));
+        addDetail('Halt', valueFor(stop, ['halt', 'haltTime', 'stopDuration']));
+        addDetail('Distance', valueFor(stop, ['distance', 'distanceKm', 'km']));
+      }
+      if (details.length) {
+        const text = document.createElement('span');
+        text.className = 'stop-details';
+        text.textContent = details.join(' · ');
+        item.appendChild(text);
+      }
+      list.appendChild(item);
+    });
+    container.appendChild(list);
+  }
+
+  function appendEmpty(container, view) {
+    const empty = document.createElement('p');
+    empty.className = 'empty-result';
+    const messages = {
+      'station-board': 'No trains are listed for this station right now.',
+      'station-details': 'Station details are unavailable.',
+      coach: 'Coach position is not available for this train.',
+      running: 'Live running details are not available for this train.',
+      route: 'No route stops were found for this train.',
+      schedule: 'No schedule stops were found for this train.',
+      between: 'No trains were found. Check the stations and journey date.',
+    };
+    empty.textContent = messages[view] || 'No useful train information was found. Check your details and try again.';
+    container.appendChild(empty);
+  }
+
+  function renderDataBase(container, data, view) {
     container.replaceChildren();
     if (data === null || data === undefined || (Array.isArray(data) && data.length === 0)) {
-      const empty = document.createElement('p');
-      empty.className = 'empty-result';
-      empty.textContent = 'The provider returned no results for this enquiry.';
-      container.appendChild(empty);
+      appendEmpty(container, view);
       return;
     }
 
-    const meta = document.createElement('p');
-    meta.className = 'result-meta';
-    const checkedAt = metadata.fetchedAt ? `Checked ${new Date(metadata.fetchedAt).toLocaleString()}` : '';
-    meta.textContent = `${metadata.cached ? 'Recent cached result' : 'Live provider result'}${checkedAt ? ` · ${checkedAt}` : ''}`;
-    container.appendChild(meta);
+    if (view === 'coach') {
+      const card = createCard(trainTitle(data));
+      const hasCoachInfo = appendSummary(card, data, [
+        ['Coach order', ['coachPosition', 'coachOrder', 'departureCoachPosition']],
+        ['Coach type', ['coachClass', 'departureCoachClass', 'class']],
+      ]);
+      if (hasCoachInfo) container.appendChild(card);
+      else appendEmpty(container, view);
+      return;
+    }
 
-    const rawRows = findRows(data);
-    const rows = rawRows.filter(row => row && typeof row === 'object');
-    if (!rows.length) {
-      if (rawRows.length === 0 || (Array.isArray(data) && data.length === 0)) {
-        const empty = document.createElement('p');
-        empty.className = 'empty-result';
-        empty.textContent = 'The provider returned no results for this enquiry.';
-        container.appendChild(empty);
+    if (view === 'station-details') {
+      const card = createCard('Station details');
+      const hasDetails = appendSummary(card, data, [
+        ['Station code', ['stationCode', 'station_code', 'code']],
+        ['Station', ['stationName', 'station_name', 'name']],
+      ]);
+      if (hasDetails) container.appendChild(card);
+      else appendEmpty(container, view);
+      return;
+    }
+
+    if (view === 'running') {
+      const status = valueFor(data, ['currentPosition', 'currentPos', 'cpos', 'currentStatus', 'status']);
+      if (!status) {
+        appendEmpty(container, view);
         return;
       }
-      const card = document.createElement('article');
-      card.className = 'result-card';
-      card.textContent = displayValue(data);
+      const card = createCard(trainTitle(data));
+      const position = document.createElement('p');
+      position.className = 'current-position';
+      position.textContent = status;
+      card.appendChild(position);
+      const currentStation = valueFor(data, ['currentStation', 'lastStation', 'stationName']);
+      const nextStation = valueFor(data, ['nextStation', 'nextStationName']);
+      const summary = {};
+      if (currentStation && !status.toLowerCase().includes(currentStation.toLowerCase())) {
+        summary.currentStation = currentStation;
+      }
+      if (nextStation) summary.nextStation = nextStation;
+      appendSummary(card, summary, [
+        ['At station', ['currentStation']],
+        ['Next station', ['nextStation']],
+      ]);
       container.appendChild(card);
       return;
     }
 
-    rows.slice(0, 100).forEach((row, index) => {
-      const card = document.createElement('article');
-      card.className = 'result-card';
-      const heading = document.createElement('h3');
-      heading.textContent = primaryTitle(row, index);
-      card.appendChild(heading);
-      const grid = document.createElement('div');
-      grid.className = 'result-grid';
-      Object.entries(row).slice(0, 24).forEach(([key, value]) => appendField(grid, key, value));
-      if (grid.childElementCount) card.appendChild(grid);
-      container.appendChild(card);
-    });
-
-    if (rows.length > 100) {
-      const more = document.createElement('p');
-      more.className = 'result-meta';
-      more.textContent = `Showing 100 of ${rows.length} provider results.`;
-      container.appendChild(more);
+    if (view === 'schedule' || view === 'route') {
+      const stops = rowsFor(data, ['schedule', 'stations', 'stops', 'route', 'stns', 'trainSchedule']);
+      if (stops.length) {
+        const title = trainTitle(data, '');
+        if (title) container.appendChild(createCard(title));
+        appendStops(container, stops);
+      } else {
+        const card = createCard(trainTitle(data));
+        const hasDetails = appendSummary(card, data, [
+          ['Arrival', ['arrivalTime', 'sta', 'arrival']],
+          ['Departure', ['departureTime', 'std', 'departure']],
+        ]);
+        if (hasDetails) container.appendChild(card);
+        else appendEmpty(container, view);
+      }
+      return;
     }
 
-    const topLevel = data && !Array.isArray(data) && typeof data === 'object'
-      ? Object.entries(data).filter(([, value]) => !Array.isArray(value) && (value === null || typeof value !== 'object'))
-      : [];
-    if (topLevel.length) {
-      const card = document.createElement('article');
-      card.className = 'result-card';
-      const heading = document.createElement('h4');
-      heading.textContent = 'Enquiry details';
-      const grid = document.createElement('div');
-      grid.className = 'result-grid';
-      topLevel.forEach(([key, value]) => appendField(grid, key, value));
-      card.append(heading, grid);
-      container.insertBefore(card, container.children[1] || null);
+    const stationBoard = view === 'station-board';
+    const rows = rowsFor(data, ['trains', 'results', 'trainList', 'items']);
+    const objects = rows.filter(row => row && typeof row === 'object');
+    if (objects.length) {
+      objects.slice(0, 100).forEach((row, index) => {
+        appendTrainCard(container, row, index, stationBoard ? [
+          ['From', ['sourceStationName', 'fromStationName', 'origin', 'from']],
+          ['To', ['destinationStationName', 'toStationName', 'destination', 'to']],
+          ['Arrival', ['expectedArrival', 'arrivalTime', 'eta', 'sta']],
+          ['Departure', ['expectedDeparture', 'departureTime', 'etd', 'std']],
+          ['Platform', ['platform', 'platformNumber', 'pf']],
+          ['Status', ['trainStatus', 'status', 'currentStatus']],
+          ['Delay', ['delay', 'lateBy', 'delayTime']],
+        ] : trainFields);
+      });
+      if (objects.length > 100) {
+        const more = document.createElement('p');
+        more.className = 'result-meta';
+        more.textContent = `Showing 100 of ${objects.length} trains.`;
+        container.appendChild(more);
+      }
+    } else if (typeof data === 'object' && !Array.isArray(data)) {
+      const card = createCard(trainTitle(data, 'Enquiry result'));
+      appendSummary(card, data, trainFields);
+      if (card.querySelector('.result-summary')) container.appendChild(card);
+      else appendEmpty(container, view);
+    } else {
+      appendEmpty(container, view);
     }
   }
 
-  function attachForm(formId, resultId, label, buildUrl) {
+  function attachForm(formId, resultId, label, buildUrl, view) {
     $(formId).addEventListener('submit', event => {
       event.preventDefault();
       let url;
@@ -204,7 +346,7 @@
         result.appendChild(message);
         return;
       }
-      getData(url, resultId, label);
+      getData(url, resultId, label, typeof view === 'function' ? view() : view);
     });
   }
 
@@ -214,13 +356,13 @@
     if (!from || !to || from === to) throw new Error('Choose two different stations from the suggestions or enter valid station codes.');
     const query = new URLSearchParams({ from, to, date: fields.betweenDate.value });
     return `/api/trains-between?${query}`;
-  });
+  }, 'between');
 
   attachForm('scheduleForm', 'scheduleResults', 'train schedule', () => {
     const trainNo = trainNumber(fields.scheduleTrain.value);
     if (!trainNo) throw new Error('Enter a valid train number of 4 to 6 digits.');
     return `/api/train/${encodeURIComponent(trainNo)}/schedule`;
-  });
+  }, 'schedule');
 
   $('coachButton').addEventListener('click', () => {
     const trainNo = trainNumber(fields.scheduleTrain.value);
@@ -232,7 +374,7 @@
       $('scheduleResults').appendChild(error);
       return;
     }
-    getData(`/api/train/${encodeURIComponent(trainNo)}/coach-position`, 'scheduleResults', 'coach position');
+    getData(`/api/train/${encodeURIComponent(trainNo)}/coach-position`, 'scheduleResults', 'coach position', 'coach');
   });
 
   attachForm('runningForm', 'runningResults', 'running status', () => {
@@ -244,7 +386,7 @@
     const query = new URLSearchParams({ mode: 'status', date: fields.runningDate.value });
     if (from) query.set('from', from);
     return `/api/train/${encodeURIComponent(trainNo)}/live?${query}`;
-  });
+  }, 'running');
 
   $('routeStations').addEventListener('click', () => {
     const trainNo = trainNumber(fields.runningTrain.value);
@@ -257,7 +399,7 @@
       return;
     }
     const query = new URLSearchParams({ mode: 'stations' });
-    getData(`/api/train/${encodeURIComponent(trainNo)}/live?${query}`, 'runningResults', 'train route');
+    getData(`/api/train/${encodeURIComponent(trainNo)}/live?${query}`, 'runningResults', 'train route', 'route');
   });
 
   $('stationMode').addEventListener('change', () => {
@@ -269,7 +411,7 @@
     const query = new URLSearchParams({ mode: $('stationMode').value });
     if (query.get('mode') === 'nearby') query.set('km', $('stationRadius').value);
     return `/api/station/${encodeURIComponent(code)}?${query}`;
-  });
+  }, () => $('stationMode').value === 'live' ? 'station-board' : 'station-details');
 
   attachForm('fareForm', 'fareResults', 'fare', () => {
     const from = stationCode(fields.fareFrom.value);
@@ -282,7 +424,7 @@
     if (fields.fareClass.value) query.set('class', fields.fareClass.value);
     if (fields.fareQuota.value) query.set('quota', fields.fareQuota.value);
     return `/api/fare?${query}`;
-  });
+  }, 'fare');
 
   function selectTrainAndNavigate(trainNo, section) {
     if (section === 'schedule') {
@@ -310,13 +452,14 @@
     }
   });
 
-  function renderData(container, data, metadata = {}) {
-    renderDataBase(container, data, metadata);
-    if (container.id !== 'betweenResults') return;
+  function renderData(container, data, view) {
+    renderDataBase(container, data, view);
+    if (view !== 'between') return;
     const cards = Array.from(container.querySelectorAll('.result-card')).filter(card => card.querySelector('h3'));
-    const rows = findRows(data);
+    const rows = rowsFor(data, ['trains', 'results', 'trainList', 'items'])
+      .filter(row => row && typeof row === 'object');
     rows.slice(0, cards.length).forEach((row, index) => {
-      const trainNo = trainNumber(row.train_no || row.trainNo || row.trainNumber || '');
+      const trainNo = trainNumber(valueFor(row, ['trainNo', 'trainNumber', 'train_no', 'TrainNumber']));
       if (!trainNo) return;
       const actions = document.createElement('div');
       actions.className = 'result-actions';
