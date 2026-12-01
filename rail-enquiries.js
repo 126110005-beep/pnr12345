@@ -38,7 +38,7 @@ function providerDate(value) {
 }
 
 // Calls the local NTES service. Returns the raw `data` plus fetch metadata.
-async function callService(path, { cacheKey, ttl, timeoutMs = 25000 } = {}) {
+async function callService(path, { cacheKey, ttl, timeoutMs = 60000 } = {}) {
   if (!SERVICE_URL) {
     throw new RailApiError('NTES_SERVICE_URL is not configured for this deployment.', 503);
   }
