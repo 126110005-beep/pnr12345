@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Emergency Quota Officer Inbox</title>
+  <link rel="icon" href="app-icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="officer.css" />
+</head>
+<body>
+  <main class="wrap">
+    <nav><a href="requisition.html">Back to requisition form</a><a href="index.html">PNR status</a></nav>
+    <header>
+      <p class="eyebrow">NS 871(A)</p>
+      <h1>Officer Inbox</h1>
+    </header>
+    <section id="login" class="panel">
+      <label for="pin">Officer PIN</label>
+      <div class="login-row">
+        <input id="pin" type="password" autocomplete="current-password" />
+        <button id="loginButton" type="button">Open inbox</button>
+      </div>
+      <p id="loginMessage" role="status"></p>
+    </section>
+    <section id="inbox" hidden>
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Search PNR, name, train or reference" />
+        <select id="statusFilter" aria-label="Filter status">
+          <option value="">All statuses</option>
+          <option>Submitted</option>
+          <option>Received</option>
+          <option>Pending</option>
+          <option>Approved</option>
+          <option>Declined</option>
+        </select>
+      </div>
+      <p id="message" role="status"></p>
+      <div id="cards" class="cards"></div>
+    </section>
+  </main>
+  <script src="officer.js"></script>
+</body>
+</html>

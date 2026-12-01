@@ -647,7 +647,47 @@ async function shareImage() {
   }
 }
 
+async function submitToOfficer() {
+  if (!validateAll()) return;
+  const submitButton = $('submitOfficer');
+  submitButton.disabled = true;
+  AppIcons.setLabel(submitButton, 'Submitting...');
+  try {
+    const payload = {
+      pnr: $('pnr').value.trim(),
+      requestOf: $('requestOf').value.trim(),
+      train: $('train').value.trim(),
+      date: $('date').value.trim(),
+      berths: $('berths').value.trim(),
+      cls: $('cls').value.trim(),
+      from: $('from').value.trim(),
+      to: $('to').value.trim(),
+      passenger: $('passenger').value.trim(),
+      mobile: $('mobile').value.trim(),
+      signName: $('signName').value.trim(),
+      designation: $('designation').value.trim(),
+      signMobile: $('signMobile').value.trim(),
+      officeAddress: $('officeAddress').value.trim(),
+    };
+    const response = await fetch('/api/requisitions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Could not submit the requisition.');
+    rememberNow();
+    say(`Submitted. Reference: ${result.reference}`);
+  } catch (error) {
+    say(error.message || 'Could not submit the requisition.', true);
+  } finally {
+    submitButton.disabled = false;
+    AppIcons.setLabel(submitButton, 'Submit to officer');
+  }
+}
+
 form.addEventListener('submit', e => { e.preventDefault(); shareImage(); });
+$('submitOfficer').addEventListener('click', submitToOfficer);
 
 $('reset').addEventListener('click', () => {
   FIELDS.forEach(id => {

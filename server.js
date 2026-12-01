@@ -6,11 +6,13 @@ require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const { getCached, setCached } = require('./turso-cache');
+const requisitions = require('./requisition-store');
 // Compact station index from the Datameet Indian Railways dataset (CC0).
 const stationNames = require('./data/stations.json');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+app.use(express.json({ limit: '500kb' }));
 
 // While USE_MOCK is true, the app returns fake data, so you can build and
 // test without spending your limited free API calls.
@@ -27,6 +29,74 @@ app.get('/health', (req, res) => {
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
+
+function officerAuthorized(req) {
+  const configuredPin = process.env.OFFICER_PIN;
+  if (!configuredPin) return false;
+  const supplied = req.get('x-officer-pin') || String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  return supplied === configuredPin;
+}
+
+app.post('/api/requisitions', async (req, res) => {
+  try {
+    const required = ['pnr', 'requestOf', 'train', 'date', 'berths', 'cls', 'from', 'to', 'passenger', 'mobile'];
+    const missing = required.filter(key => !String(req.body[key] || '').trim());
+    if (missing.length) return res.status(400).json({ error: 'Complete all required requisition fields before submitting.' });
+    if (!/^\d{10}$/.test(String(req.body.pnr))) return res.status(400).json({ error: 'PNR must be exactly 10 digits.' });
+    if (!/^[6-9]\d{9}$/.test(String(req.body.mobile))) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number.' });
+
+    const reference = await requisitions.create(req.body);
+    res.status(201).json({
+      reference,
+      status: 'Submitted',
+      message: 'Requisition submitted to the officer inbox.',
+    });
+  } catch (error) {
+    console.error('Requisition submission failed:', error.message);
+    res.status(503).json({ error: 'The requisition could not be submitted right now.' });
+  }
+});
+
+app.get('/api/requisitions', async (req, res) => {
+  if (!officerAuthorized(req)) return res.status(401).json({ error: 'Officer authorization required.' });
+  try {
+    const list = await requisitions.list({
+      status: String(req.query.status || ''),
+      query: String(req.query.q || ''),
+    });
+    res.json(list);
+  } catch (error) {
+    console.error('Officer requisition list failed:', error.message);
+    res.status(503).json({ error: 'The officer inbox could not be loaded.' });
+  }
+});
+
+app.patch('/api/requisitions/:reference', async (req, res) => {
+  if (!officerAuthorized(req)) return res.status(401).json({ error: 'Officer authorization required.' });
+  const allowed = ['Submitted', 'Received', 'Pending', 'Approved', 'Declined'];
+  const status = String(req.body.status || '');
+  if (!allowed.includes(status)) return res.status(400).json({ error: 'Invalid requisition status.' });
+  try {
+    const updated = await requisitions.updateStatus(req.params.reference, status, String(req.body.note || '').trim());
+    if (!updated) return res.status(404).json({ error: 'Requisition not found.' });
+    res.json(updated);
+  } catch (error) {
+    console.error('Officer requisition update failed:', error.message);
+    res.status(503).json({ error: 'The requisition could not be updated.' });
+  }
+});
+
+app.delete('/api/requisitions/:reference', async (req, res) => {
+  if (!officerAuthorized(req)) return res.status(401).json({ error: 'Officer authorization required.' });
+  try {
+    const removed = await requisitions.remove(req.params.reference);
+    if (!removed) return res.status(404).json({ error: 'Requisition not found.' });
+    res.json({ removed: true });
+  } catch (error) {
+    console.error('Officer requisition delete failed:', error.message);
+    res.status(503).json({ error: 'The requisition could not be deleted.' });
+  }
+});
 
 app.get('/api/stations', async (req, res) => {
   const query = String(req.query.q || '').trim();
@@ -222,6 +292,14 @@ app.get('/api/pnr/:pnr', async (req, res) => {
     return res.json({ ...hit.data, cached: true });
   }
 
+  if (req.query.refresh !== '1') {
+    const tursoHit = await getCached(`pnr:${pnr}`);
+    if (tursoHit) {
+      cache.set(pnr, { data: tursoHit, time: Date.now() });
+      return res.json({ ...tursoHit, cached: true });
+    }
+  }
+
   try {
     let data;
 
@@ -266,6 +344,7 @@ app.get('/api/pnr/:pnr', async (req, res) => {
 
     // 4. Save to cache and send to the browser
     cache.set(pnr, { data, time: Date.now() });
+    await setCached(`pnr:${pnr}`, data, CACHE_MS);
     res.json(data);
   } catch (err) {
     console.error('Error:', err.message);

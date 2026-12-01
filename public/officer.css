@@ -1,0 +1,32 @@
+:root { --navy:#14284b; --paper:#fbfaf6; --brass:#d0aa62; --ink:#172033; --muted:#667085; --line:#d9cdb4; }
+* { box-sizing:border-box; }
+body { margin:0; min-height:100vh; font:16px/1.5 system-ui,sans-serif; color:#fff; background:#091426; }
+.wrap { max-width:960px; margin:auto; padding:24px 16px 60px; }
+nav { display:flex; gap:10px; margin-bottom:24px; }
+nav a { padding:9px 12px; color:#fff; text-decoration:none; border:1px solid #52627e; border-radius:9px; }
+header { margin-bottom:16px; }
+.eyebrow { color:#d9b66a; font-weight:800; letter-spacing:.08em; }
+h1 { margin:-8px 0 0; }
+.panel,.toolbar,.card { color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:14px; }
+.panel { max-width:480px; padding:18px; }
+.panel label { display:block; font-weight:800; margin-bottom:7px; }
+.login-row { display:flex; gap:8px; }
+.login-row input,.toolbar input,.toolbar select { min-height:44px; padding:9px 10px; border:1px solid #cdbd9d; border-radius:8px; }
+.login-row input { flex:1; }
+button { min-height:44px; border:0; border-radius:8px; padding:9px 14px; color:#fff; background:var(--navy); font-weight:800; cursor:pointer; }
+.toolbar { display:flex; gap:8px; margin-bottom:10px; padding:10px; }
+.toolbar input { flex:1; }
+.cards { display:grid; gap:10px; }
+.card { padding:14px; }
+.card-head { display:flex; justify-content:space-between; gap:10px; }
+.card h2 { margin:0; font-size:18px; }
+.reference { color:var(--muted); font-size:12px; }
+.details { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0; }
+.details div { padding:8px; background:#f5efdf; border-radius:8px; }
+.details b { display:block; color:var(--navy); font-size:12px; }
+.actions { display:flex; flex-wrap:wrap; gap:8px; }
+.actions select,.actions input { min-height:44px; padding:8px; border:1px solid #cdbd9d; border-radius:8px; }
+.actions input { flex:1; min-width:220px; }
+.actions button { background:#244779; }
+#message,#loginMessage { min-height:22px; }
+@media(max-width:620px) { .login-row,.toolbar { flex-direction:column; } .details { grid-template-columns:1fr; } }
