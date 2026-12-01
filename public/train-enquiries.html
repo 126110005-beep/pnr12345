@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#091426" />
+  <title>Train Enquiries | PNR Status</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="app-icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="journey-tools.css" />
+  <link rel="stylesheet" href="train-enquiries.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to train enquiries</a>
+  <main class="wrap" id="main">
+    <nav class="topnav" aria-label="Main navigation">
+      <a href="index.html">PNR status</a>
+      <a href="journey-tools.html">Journey tools</a>
+      <a href="requisition.html">Emergency quota form</a>
+    </nav>
+    <header class="hero">
+      <p class="eyebrow">Live enquiries through the configured rail API</p>
+      <h1>Train <span>Enquiries</span></h1>
+      <p>Find trains, fares, schedules, coach position, running details and station information.</p>
+    </header>
+    <p class="privacy" role="note">Enquiries are sent securely through this app's backend; API credentials are not exposed in your browser. Provider results can be delayed or incomplete. Confirm time-sensitive information with official railway channels.</p>
+    <p id="pageMessage" class="message" role="status" aria-live="polite"></p>
+
+    <nav class="feature-nav" aria-label="Train enquiry tools">
+      <a href="#between">Trains between</a>
+      <a href="#schedule">Schedule &amp; coach</a>
+      <a href="#running">Running status</a>
+      <a href="#station">Station board</a>
+      <a href="#fare">Fare enquiry</a>
+    </nav>
+
+    <section class="panel" id="between" aria-labelledby="betweenTitle">
+      <div class="section-head"><div><p class="eyebrow">Route search</p><h2 id="betweenTitle">Trains between stations</h2></div></div>
+      <form id="betweenForm" class="form-grid" novalidate>
+        <label>From station code or name
+          <input id="betweenFrom" list="stationList" autocomplete="off" placeholder="e.g. NDLS" required />
+        </label>
+        <label>To station code or name
+          <input id="betweenTo" list="stationList" autocomplete="off" placeholder="e.g. BCT" required />
+        </label>
+        <label>Journey date <input id="betweenDate" type="date" required /></label>
+        <button class="button secondary wide" type="submit">Search trains</button>
+      </form>
+      <div id="betweenResults" class="result-area" role="region" aria-label="Trains between stations" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" id="schedule" aria-labelledby="scheduleTitle">
+      <div class="section-head"><div><p class="eyebrow">Train information</p><h2 id="scheduleTitle">Schedule and coach position</h2></div></div>
+      <form id="scheduleForm" class="inline-form" novalidate>
+        <label>Train number
+          <input id="scheduleTrain" list="trainList" inputmode="numeric" placeholder="e.g. 12951" required />
+        </label>
+        <button class="button secondary" type="submit">Get schedule</button>
+        <button class="button secondary" id="coachButton" type="button">Coach position</button>
+      </form>
+      <div id="scheduleResults" class="result-area" role="region" aria-label="Train schedule and coach position" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" id="running" aria-labelledby="runningTitle">
+      <div class="section-head"><div><p class="eyebrow">Date-specific enquiry</p><h2 id="runningTitle">Live train running status</h2></div></div>
+      <form id="runningForm" class="form-grid" novalidate>
+        <label>Train number
+          <input id="runningTrain" list="trainList" inputmode="numeric" placeholder="e.g. 12951" required />
+        </label>
+        <label>Journey date <input id="runningDate" type="date" required /></label>
+        <label>Optional station code
+          <input id="runningFrom" list="stationList" placeholder="e.g. NDLS" />
+        </label>
+        <button class="button secondary" type="submit">Check running status</button>
+        <button class="button secondary" id="routeStations" type="button">Show train route</button>
+      </form>
+      <div id="runningResults" class="result-area" role="region" aria-label="Train running status" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" id="station" aria-labelledby="stationTitle">
+      <div class="section-head"><div><p class="eyebrow">Station information</p><h2 id="stationTitle">Station board and nearby stations</h2></div></div>
+      <form id="stationForm" class="inline-form" novalidate>
+        <label>Station code
+          <input id="stationCode" list="stationList" placeholder="e.g. NDLS" required />
+        </label>
+        <label>Enquiry
+          <select id="stationMode">
+            <option value="live">Live station board</option>
+            <option value="trains">Trains at station</option>
+            <option value="details">Station details</option>
+            <option value="nearby">Nearby stations</option>
+          </select>
+        </label>
+        <label id="radiusField" hidden>Nearby radius
+          <select id="stationRadius"><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option><option value="200">200 km</option></select>
+        </label>
+        <button class="button secondary" type="submit">Check station</button>
+      </form>
+      <div id="stationResults" class="result-area" role="region" aria-label="Station information results" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" id="fare" aria-labelledby="fareTitle">
+      <div class="section-head"><div><p class="eyebrow">Ticket planning</p><h2 id="fareTitle">Fare enquiry</h2></div></div>
+      <form id="fareForm" class="form-grid" novalidate>
+        <label>From station code or name
+          <input id="fareFrom" list="stationList" placeholder="e.g. NDLS" required />
+        </label>
+        <label>To station code or name
+          <input id="fareTo" list="stationList" placeholder="e.g. BCT" required />
+        </label>
+        <label>Train number (optional)
+          <input id="fareTrain" list="trainList" inputmode="numeric" placeholder="Optional" />
+        </label>
+        <label>Class
+          <select id="fareClass">
+            <option value="">All / provider default</option>
+            <option value="1A">1A - First AC</option><option value="2A">2A - AC 2 Tier</option>
+            <option value="3A">3A - AC 3 Tier</option><option value="3E">3E - AC 3 Economy</option>
+            <option value="SL">SL - Sleeper</option><option value="CC">CC - Chair Car</option>
+            <option value="EC">EC - Executive Chair Car</option><option value="2S">2S - Second Sitting</option>
+          </select>
+        </label>
+        <label>Quota
+          <select id="fareQuota">
+            <option value="">Provider default</option><option value="GN">General</option>
+            <option value="TQ">Tatkal</option><option value="PT">Premium Tatkal</option>
+            <option value="LD">Ladies</option><option value="SS">Senior Citizen</option>
+          </select>
+        </label>
+        <label>Journey date <input id="fareDate" type="date" required /></label>
+        <button class="button secondary wide" type="submit">Check fare</button>
+      </form>
+      <div id="fareResults" class="result-area" role="region" aria-label="Fare enquiry results" aria-live="polite"></div>
+      <p class="subtext">Seat availability is shown only when the configured provider includes it in its response. This API account does not currently expose the separate multi-day availability calendar.</p>
+    </section>
+    <p class="api-note">Results are supplied by the existing RapidAPI railway service, cached briefly to reduce repeat calls, and may be limited by its plan or availability.</p>
+    <datalist id="stationList"></datalist>
+    <datalist id="trainList"></datalist>
+  </main>
+  <script src="pwa.js"></script>
+  <script src="train-enquiries.js"></script>
+</body>
+</html>

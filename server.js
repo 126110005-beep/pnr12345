@@ -7,6 +7,7 @@ const express = require('express');
 const path = require('path');
 const { getCached, setCached } = require('./turso-cache');
 const requisitions = require('./requisition-store');
+const railEnquiries = require('./rail-enquiries');
 // Compact station index from the Datameet Indian Railways dataset (CC0).
 const stationNames = require('./data/stations.json');
 
@@ -196,6 +197,99 @@ app.get('/api/trains', async (req, res) => {
   } finally {
     clearTimeout(timeout);
   }
+});
+
+function validStationCode(value) {
+  return /^[A-Z0-9]{2,6}$/.test(String(value || '').trim().toUpperCase());
+}
+
+function validTrainNumber(value) {
+  return /^\d{4,6}$/.test(String(value || '').trim());
+}
+
+async function sendRailResult(res, operation) {
+  try {
+    return res.json(await operation());
+  } catch (error) {
+    const status = Number.isInteger(error.statusCode) ? error.statusCode : 502;
+    console.error('Rail enquiry failed:', error.message);
+    return res.status(status).json({ error: error.message || 'Train enquiry failed.' });
+  }
+}
+
+app.get('/api/trains-between', (req, res) => {
+  const from = String(req.query.from || '').trim().toUpperCase();
+  const to = String(req.query.to || '').trim().toUpperCase();
+  if (!validStationCode(from) || !validStationCode(to) || from === to) {
+    return res.status(400).json({ error: 'Enter two different valid station codes.' });
+  }
+  if (!req.query.date) return res.status(400).json({ error: 'Journey date is required.' });
+  return sendRailResult(res, () => railEnquiries.trainsBetween(from, to, String(req.query.date)));
+});
+
+app.get('/api/train/:trainNo/schedule', (req, res) => {
+  const trainNo = String(req.params.trainNo || '').trim();
+  if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
+  return sendRailResult(res, () => railEnquiries.trainSchedule(trainNo));
+});
+
+app.get('/api/train/:trainNo/coach-position', (req, res) => {
+  const trainNo = String(req.params.trainNo || '').trim();
+  if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
+  return sendRailResult(res, () => railEnquiries.coachPosition(trainNo));
+});
+
+app.get('/api/train/:trainNo/details', (req, res) => {
+  const trainNo = String(req.params.trainNo || '').trim();
+  if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
+  return sendRailResult(res, () => railEnquiries.trainDetails(trainNo));
+});
+
+app.get('/api/train/:trainNo/live', (req, res) => {
+  const trainNo = String(req.params.trainNo || '').trim();
+  if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
+  const mode = String(req.query.mode || 'status');
+  if (!['status', 'stations'].includes(mode)) return res.status(400).json({ error: 'Mode must be status or stations.' });
+  const from = String(req.query.from || '').trim().toUpperCase();
+  if (from && !validStationCode(from)) return res.status(400).json({ error: 'Enter a valid station code.' });
+  const date = String(req.query.date || '');
+  if (mode === 'status' && !date) return res.status(400).json({ error: 'Journey date is required for running status.' });
+  if (mode === 'stations') return sendRailResult(res, () => railEnquiries.liveTrainStations(trainNo));
+  return sendRailResult(res, () => railEnquiries.liveTrainStatus({ trainNo, from, date }));
+});
+
+app.get('/api/station/:code', (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  const mode = String(req.query.mode || 'details');
+  const distance = Number(req.query.km || 50);
+  if (!validStationCode(code)) return res.status(400).json({ error: 'Enter a valid station code.' });
+  if (!['details', 'live', 'nearby', 'trains'].includes(mode)) {
+    return res.status(400).json({ error: 'Station mode must be details, live, nearby or trains.' });
+  }
+  if (mode === 'nearby' && (!Number.isInteger(distance) || distance < 1 || distance > 200)) {
+    return res.status(400).json({ error: 'Nearby station radius must be from 1 to 200 km.' });
+  }
+  return sendRailResult(res, () => railEnquiries.stationInfo(code, mode, distance));
+});
+
+app.get('/api/fare', (req, res) => {
+  const from = String(req.query.from || '').trim().toUpperCase();
+  const to = String(req.query.to || '').trim().toUpperCase();
+  const trainNo = String(req.query.trainNo || '').trim();
+  const travelClass = String(req.query.class || '').trim().toUpperCase();
+  const quota = String(req.query.quota || '').trim().toUpperCase();
+  const date = String(req.query.date || '');
+  if (!validStationCode(from) || !validStationCode(to) || from === to) {
+    return res.status(400).json({ error: 'Enter two different valid station codes.' });
+  }
+  if (trainNo && !validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
+  if (travelClass && !['1A', '2A', '3A', '3E', 'SL', 'CC', 'EC', '2S'].includes(travelClass)) {
+    return res.status(400).json({ error: 'Select a supported travel class.' });
+  }
+  if (quota && !['GN', 'TQ', 'PT', 'LD', 'SS', 'DF', 'HP', 'PH'].includes(quota)) {
+    return res.status(400).json({ error: 'Select a supported quota code.' });
+  }
+  return sendRailResult(res, () => railEnquiries.fare({ from, to, trainNo, travelClass, quota, date }));
 });
 
 // Simple in-memory cache: the same PNR checked again within 10 minutes

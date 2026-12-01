@@ -1,0 +1,26 @@
+.feature-nav { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 14px; }
+.feature-nav a { padding:8px 11px; color:#fff; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.24); border-radius:999px; font-size:12px; font-weight:800; text-decoration:none; }
+.feature-nav a:hover { border-color:#e0bd79; background:rgba(255,255,255,.13); }
+.panel { scroll-margin-top:12px; }
+.inline-form { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
+.inline-form label { flex:1 1 190px; }
+.inline-form .button { flex:0 0 auto; }
+.result-area { display:grid; gap:10px; margin-top:14px; }
+.result-area:empty { display:none; }
+.result-meta { margin:2px 0 0; color:var(--muted); font-size:12px; }
+.result-card { padding:13px; background:#f3efe6; border:1px solid #e4dac7; border-radius:11px; }
+.result-card h3 { margin:0 0 8px; color:var(--navy); font-size:16px; }
+.result-card h4 { margin:0 0 7px; color:var(--navy); font-size:14px; }
+.result-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.result-field { min-width:0; padding:7px 8px; background:#fff; border-radius:7px; overflow-wrap:anywhere; }
+.result-field strong { display:block; color:var(--muted); font-size:10px; letter-spacing:.04em; text-transform:uppercase; }
+.result-field span { display:block; font-size:13px; }
+.result-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+.result-actions button { min-height:36px; padding:6px 9px; color:#fff; background:var(--navy); border:0; border-radius:7px; font:inherit; font-size:12px; font-weight:800; cursor:pointer; }
+.result-actions button:hover { background:#244779; }
+.api-note { padding:8px; color:#c4cede; text-align:center; font-size:12px; }
+.loading { padding:13px; color:var(--navy); background:#f3efe6; border-radius:9px; }
+.result-error { padding:11px 13px; color:#7a1b13; background:#fff0ee; border:1px solid #e6aaa3; border-radius:9px; }
+.empty-result { padding:13px; color:var(--muted); background:#f3efe6; border-radius:9px; }
+@media(max-width:700px) { .result-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:480px) { .result-grid { grid-template-columns:1fr; } .inline-form .button { flex:1 1 auto; } }
