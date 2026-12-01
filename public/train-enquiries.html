@@ -19,11 +19,11 @@
       <a href="requisition.html">Emergency quota form</a>
     </nav>
     <header class="hero">
-      <p class="eyebrow">Live enquiries through the configured rail API</p>
+      <p class="eyebrow">Live enquiries through the NTES service</p>
       <h1>Train <span>Enquiries</span></h1>
       <p>Find trains, fares, schedules, coach position, running details and station information.</p>
     </header>
-    <p class="privacy" role="note">Enquiries are sent securely through this app's backend; API credentials are not exposed in your browser. Provider results can be delayed or incomplete. Confirm time-sensitive information with official railway channels.</p>
+    <p class="privacy" role="note">Live enquiries use the NTES service through this app's backend. Results can be delayed, incomplete, or unavailable. Confirm time-sensitive information with official railway channels.</p>
     <p id="pageMessage" class="message" role="status" aria-live="polite"></p>
 
     <nav class="feature-nav" aria-label="Train enquiry tools">
@@ -131,9 +131,9 @@
         <button class="button secondary wide" type="submit">Check fare</button>
       </form>
       <div id="fareResults" class="result-area" role="region" aria-label="Fare enquiry results" aria-live="polite"></div>
-      <p class="subtext">Seat availability is shown only when the configured provider includes it in its response. This API account does not currently expose the separate multi-day availability calendar.</p>
+      <p class="subtext">The NTES service does not provide fare quotes or a multi-day availability calendar. Confirm fares and availability with official railway channels.</p>
     </section>
-    <p class="api-note">Results are supplied by the existing RapidAPI railway service, cached briefly to reduce repeat calls, and may be limited by its plan or availability.</p>
+    <p class="api-note">Station search and station details use bundled data. Live rail enquiries depend on the NTES service; fare, nearby-station, and trains-at-station queries are not available from this source.</p>
     <datalist id="stationList"></datalist>
     <datalist id="trainList"></datalist>
   </main>

@@ -57,7 +57,7 @@
       message.className = 'result-error';
       message.textContent = error.message || `${label} could not be loaded. Try again later.`;
       result.appendChild(message);
-      showMessage('Enquiry failed. You can retry; repeated requests may count against the provider quota.', true);
+      showMessage('Enquiry failed. The NTES service may be unavailable or may not support this enquiry.', true);
     }
   }
 

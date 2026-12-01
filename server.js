@@ -15,10 +15,8 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 app.use(express.json({ limit: '500kb' }));
 
-// While USE_MOCK is true, the app returns fake data, so you can build and
-// test without spending your limited free API calls.
+// While USE_MOCK is true, the app returns fake data without calling NTES.
 const USE_MOCK = process.env.USE_MOCK !== 'false';
-const AUTOCOMPLETE_CACHE_MS = 6 * 60 * 60 * 1000;
 
 // Serve the frontend files from public/.
 app.get('/', (req, res) => {
@@ -99,103 +97,20 @@ app.delete('/api/requisitions/:reference', async (req, res) => {
   }
 });
 
-app.get('/api/stations', async (req, res) => {
-  const query = String(req.query.q || '').trim();
-  if (query.length < 2) return res.json([]);
-
-  const cacheKey = `stations:${query.toLowerCase()}`;
-  const cached = await getCached(cacheKey);
-  if (cached !== undefined) return res.json(cached);
-
-  if (!process.env.RAPIDAPI_KEY || !process.env.RAPIDAPI_HOST) {
-    console.error('RapidAPI configuration is incomplete for station autocomplete.');
-    return res.status(502).json({ error: 'Station suggestions are temporarily unavailable.' });
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
-
-  try {
-    const url = `https://${process.env.RAPIDAPI_HOST}/autocomplete/station/${encodeURIComponent(query)}?limit=20`;
-    const response = await fetch(url, {
-      headers: {
-        'x-rapidapi-key': process.env.RAPIDAPI_KEY,
-        'x-rapidapi-host': process.env.RAPIDAPI_HOST,
-      },
-      signal: controller.signal,
-    });
-
-    if (!response.ok) {
-      throw new Error(`Station autocomplete API responded with status ${response.status}`);
-    }
-
-    const raw = await response.json();
-    if (raw.success === false) {
-      throw new Error(raw.message || 'Station autocomplete API reported a failure');
-    }
-
-    const results = raw.data && Array.isArray(raw.data.results) ? raw.data.results : [];
-    const stations = results.map(station => ({
-      code: station.station_code || '',
-      name: station.station_name || '',
-    })).filter(station => station.code && station.name);
-    await setCached(cacheKey, stations, AUTOCOMPLETE_CACHE_MS);
-    res.json(stations);
-  } catch (err) {
-    console.error('Station autocomplete error:', err.message);
-    res.status(502).json({ error: 'Station suggestions could not be loaded. Enter the station manually.' });
-  } finally {
-    clearTimeout(timeout);
-  }
+app.get('/api/stations', (req, res) => {
+  // Runs on the bundled data/stations.json: no external API.
+  res.json(railEnquiries.searchStations(String(req.query.q || '')));
 });
 
 app.get('/api/trains', async (req, res) => {
   const query = String(req.query.q || '').trim();
   if (query.length < 2) return res.json([]);
-
-  const cacheKey = `trains:${query.toLowerCase()}`;
-  const cached = await getCached(cacheKey);
-  if (cached !== undefined) return res.json(cached);
-
-  if (!process.env.RAPIDAPI_KEY || !process.env.RAPIDAPI_HOST) {
-    console.error('RapidAPI configuration is incomplete for train autocomplete.');
-    return res.status(502).json({ error: 'Train suggestions are temporarily unavailable.' });
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
-
   try {
-    const url = `https://${process.env.RAPIDAPI_HOST}/autocomplete/train/${encodeURIComponent(query)}?limit=20`;
-    const response = await fetch(url, {
-      headers: {
-        'x-rapidapi-key': process.env.RAPIDAPI_KEY,
-        'x-rapidapi-host': process.env.RAPIDAPI_HOST,
-      },
-      signal: controller.signal,
-    });
-
-    if (!response.ok) {
-      throw new Error(`Train autocomplete API responded with status ${response.status}`);
-    }
-
-    const raw = await response.json();
-    if (raw.success === false) {
-      throw new Error(raw.message || 'Train autocomplete API reported a failure');
-    }
-
-    const results = raw.data && Array.isArray(raw.data.results) ? raw.data.results : [];
-    const trains = results.map(train => ({
-      number: train.train_no || '',
-      name: train.train_name || '',
-    })).filter(train => train.number && train.name);
-    await setCached(cacheKey, trains, AUTOCOMPLETE_CACHE_MS);
-    res.json(trains);
+    res.json(await railEnquiries.searchTrains(query));
   } catch (err) {
     console.error('Train autocomplete error:', err.message);
-    res.status(502).json({ error: 'Train suggestions could not be loaded. Enter the train manually.' });
-  } finally {
-    clearTimeout(timeout);
+    const status = Number.isInteger(err.statusCode) ? err.statusCode : 502;
+    res.status(status).json({ error: err.message || 'Train suggestions could not be loaded. Enter the train manually.' });
   }
 });
 
@@ -321,6 +236,17 @@ function mockPnr(pnr) {
   };
 }
 
+// NTES returns dates like "Nov 27, 2026 8:45:00 PM"; the pages expect DD-MM-YYYY.
+function formatJourneyDate(value) {
+  const text = String(value || '').trim();
+  if (!text || /^\d{1,2}-\d{1,2}-\d{4}$/.test(text)) return text;
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return text;
+  const dd = String(parsed.getDate()).padStart(2, '0');
+  const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+  return `${dd}-${mm}-${parsed.getFullYear()}`;
+}
+
 // ---------- Convert the API's answer into OUR format ----------
 // Every API names its fields differently. When you switch to the real API,
 // look at the response printed in your terminal and fix the field names here.
@@ -358,7 +284,7 @@ function normalize(pnr, raw) {
     fromName: d.FromName || d.SourceStationName || d.sourceStationName || d.FromStationName || fullStationName(from),
     toName: d.ToName || d.DestinationStationName || d.destinationStationName || d.ToStationName || fullStationName(to),
     boardingName: d.BoardingPointName || d.BoardingStationName || d.boardingPointName || d.boardingStationName || fullStationName(boarding),
-    journeyDate: d.Doj || d.DOJ || d.dateOfJourney || d.journeyDate || '',
+    journeyDate: formatJourneyDate(d.Doj || d.DOJ || d.dateOfJourney || d.journeyDate || ''),
     travelClass: d.Class || d.class || d.journeyClass || d.travelClass || '',
     chartStatus,
     passengers: list.map((p, i) => ({
@@ -400,39 +326,8 @@ app.get('/api/pnr/:pnr', async (req, res) => {
     if (USE_MOCK) {
       data = mockPnr(pnr);
     } else {
-      // 3. Call the real API (needs Node 18+ for built-in fetch)
-      if (!process.env.PNR_API_URL || !process.env.RAPIDAPI_KEY || !process.env.RAPIDAPI_HOST) {
-        throw new Error('PNR API configuration is incomplete');
-      }
-
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15000);
-      const response = await fetch(process.env.PNR_API_URL + encodeURIComponent(pnr), {
-        headers: {
-          'x-rapidapi-key': process.env.RAPIDAPI_KEY,
-          'x-rapidapi-host': process.env.RAPIDAPI_HOST,
-        },
-        signal: controller.signal,
-      }).finally(() => clearTimeout(timeout));
-
-      if (response.status === 429) {
-        console.warn('PNR provider rate-limited the request (HTTP 429).');
-        return res.status(429).json({
-          error: 'The PNR service is rate-limited right now. Please wait before trying again.',
-        });
-      }
-
-      if (!response.ok) {
-        throw new Error(`API responded with status ${response.status}`);
-      }
-
-      const raw = await response.json();
-      // Print the real response so you can adjust normalize() if needed
-      if (raw.success === false) {
-        return res.status(404).json({
-          error: raw.message || 'PNR status is unavailable.',
-        });
-      }
+      // 3. Ask the free NTES service (ntes_service/app.py)
+      const raw = await railEnquiries.pnrStatus(pnr);
       data = normalize(pnr, raw);
     }
 
@@ -442,6 +337,12 @@ app.get('/api/pnr/:pnr', async (req, res) => {
     res.json(data);
   } catch (err) {
     console.error('Error:', err.message);
+    if (err.statusCode === 404) {
+      return res.status(404).json({ error: err.message });
+    }
+    if (err.statusCode === 503) {
+      return res.status(503).json({ error: err.message });
+    }
     res
       .status(502)
       .json({ error: 'Could not fetch PNR status right now. Please try again later.' });

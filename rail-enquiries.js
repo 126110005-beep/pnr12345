@@ -1,13 +1,17 @@
+// rail-enquiries.js — train data from the NTES service (ntes_service/app.py).
 const { getCached, setCached } = require('./turso-cache');
+const stationNames = require('./data/stations.json');
 
-const HOST = 'https://irctc-indian-railway-pnr-status.p.rapidapi.com';
+const SERVICE_URL = (process.env.NTES_SERVICE_URL
+  || (process.env.VERCEL ? '' : 'http://127.0.0.1:5001')).replace(/\/$/, '');
+const SERVICE_TOKEN = process.env.NTES_SERVICE_TOKEN || '';
 const CACHE_TIMES = {
   between: 5 * 60 * 1000,
-  fare: 10 * 60 * 1000,
   schedule: 24 * 60 * 60 * 1000,
   coach: 24 * 60 * 60 * 1000,
   live: 2 * 60 * 1000,
-  station: 10 * 60 * 1000,
+  station: 5 * 60 * 1000,
+  search: 6 * 60 * 60 * 1000,
 };
 
 class RailApiError extends Error {
@@ -33,109 +37,147 @@ function providerDate(value) {
   return `${String(day).padStart(2, '0')}-${String(month).padStart(2, '0')}-${year}`;
 }
 
-async function request(path, cacheKey, ttl) {
-  const cached = await getCached(cacheKey);
-  if (cached !== undefined) return { ...cached, cached: true };
-
-  const key = process.env.RAPIDAPI_KEY;
-  const configuredHost = process.env.RAPIDAPI_HOST;
-  if (!key || !configuredHost) {
-    throw new RailApiError('Train enquiry service is not configured.', 503);
+// Calls the local NTES service. Returns the raw `data` plus fetch metadata.
+async function callService(path, { cacheKey, ttl, timeoutMs = 25000 } = {}) {
+  if (!SERVICE_URL) {
+    throw new RailApiError('NTES_SERVICE_URL is not configured for this deployment.', 503);
   }
-  if (`https://${configuredHost}` !== HOST) {
-    throw new RailApiError('Configured RapidAPI host does not support these train enquiries.', 503);
+  if (process.env.VERCEL && !SERVICE_TOKEN) {
+    throw new RailApiError('NTES_SERVICE_TOKEN is not configured for this deployment.', 503);
+  }
+
+  if (cacheKey) {
+    const cached = await getCached(cacheKey);
+    if (cached !== undefined) return { ...cached, cached: true };
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response;
   try {
-    response = await fetch(`${HOST}${path}`, {
+    response = await fetch(`${SERVICE_URL}${path}`, {
       headers: {
-        'x-rapidapi-key': key,
-        'x-rapidapi-host': configuredHost,
         accept: 'application/json',
+        ...(SERVICE_TOKEN ? { 'x-ntes-service-token': SERVICE_TOKEN } : {}),
       },
       signal: controller.signal,
     });
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw new RailApiError('The train data service took too long to respond.', 504);
+    }
+    throw new RailApiError(
+      'Train data service is not running. Start it with: python ntes_service/app.py', 503);
   } finally {
-    clearTimeout(timeout);
+    clearTimeout(timer);
   }
 
-  if (response.status === 429) {
-    throw new RailApiError('The train data service is rate-limited. Please try again later.', 429);
-  }
+  let body = {};
+  try { body = await response.json(); } catch { /* non-JSON error page */ }
   if (!response.ok) {
-    throw new RailApiError(`Train data provider returned HTTP ${response.status}.`);
+    const status = [400, 404].includes(response.status) ? response.status : 502;
+    throw new RailApiError(body.error || `Train data service returned HTTP ${response.status}.`, status);
   }
 
-  const raw = await response.json();
-  if (raw && raw.success === false) {
-    throw new RailApiError(raw.message || 'The train data provider could not complete this enquiry.');
-  }
-  const result = {
-    data: raw && Object.prototype.hasOwnProperty.call(raw, 'data') ? raw.data : raw,
-    fetchedAt: new Date().toISOString(),
-  };
-  await setCached(cacheKey, result, ttl);
+  const result = { data: body.data, fetchedAt: new Date().toISOString() };
+  if (cacheKey) await setCached(cacheKey, result, ttl);
   return { ...result, cached: false };
 }
 
-function trainPath(trainNo, suffix = '') {
-  return `/${suffix}${encodeURIComponent(trainNo)}`;
-}
+const unsupported = what => new RailApiError(
+  `${what} is not available from the free NTES source.`, 501);
 
 async function trainsBetween(from, to, date) {
   const day = providerDate(date);
-  const query = new URLSearchParams({ date: day });
-  const path = `/between/${encodeURIComponent(from)}/${encodeURIComponent(to)}?${query}`;
-  return request(path, `rail:between:${from}:${to}:${day}`, CACHE_TIMES.between);
+  const query = new URLSearchParams({ from, to, date: day });
+  return callService(`/trains-between?${query}`, {
+    cacheKey: `rail:between:${from}:${to}:${day}`, ttl: CACHE_TIMES.between,
+  });
 }
 
 async function trainSchedule(trainNo) {
-  return request(trainPath(trainNo, 'schedule/'), `rail:schedule:${trainNo}`, CACHE_TIMES.schedule);
+  return callService(`/schedule/${encodeURIComponent(trainNo)}`, {
+    cacheKey: `rail:schedule:${trainNo}`, ttl: CACHE_TIMES.schedule,
+  });
 }
 
 async function coachPosition(trainNo) {
-  return request(trainPath(trainNo, 'coach-position/'), `rail:coach:${trainNo}`, CACHE_TIMES.coach);
+  return callService(`/coach/${encodeURIComponent(trainNo)}`, {
+    cacheKey: `rail:coach:${trainNo}`, ttl: CACHE_TIMES.coach,
+  });
 }
 
 async function trainDetails(trainNo) {
-  return request(trainPath(trainNo, 'train/'), `rail:train:${trainNo}`, CACHE_TIMES.schedule);
-}
-
-async function fare(params) {
-  const query = new URLSearchParams({
-    from: params.from,
-    to: params.to,
+  return callService(`/train/${encodeURIComponent(trainNo)}`, {
+    cacheKey: `rail:train:${trainNo}`, ttl: CACHE_TIMES.schedule,
   });
-  if (params.trainNo) query.set('trainNo', params.trainNo);
-  if (params.travelClass) query.set('class', params.travelClass);
-  if (params.quota) query.set('quota', params.quota);
-  if (params.date) query.set('date', providerDate(params.date));
-  const path = `/fare?${query}`;
-  return request(path, `rail:fare:${query.toString()}`, CACHE_TIMES.fare);
 }
 
+async function liveTrainStatus({ trainNo, date }) {
+  const day = date ? providerDate(date) : '';
+  const query = day ? `?date=${day}` : '';
+  return callService(`/live/${encodeURIComponent(trainNo)}${query}`, {
+    cacheKey: `rail:live:${trainNo}:${day}`, ttl: CACHE_TIMES.live,
+  });
+}
+
+// "Stations" mode used the same data as status; NTES returns both together.
 async function liveTrainStations(trainNo) {
-  return request(trainPath(trainNo, 'live-train/') + '/stations', `rail:live-stations:${trainNo}`, CACHE_TIMES.live);
+  return liveTrainStatus({ trainNo });
 }
 
-async function liveTrainStatus(params) {
-  const query = new URLSearchParams();
-  if (params.from) query.set('from', params.from);
-  if (params.date) query.set('date', providerDate(params.date));
-  const suffix = query.toString() ? `?${query}` : '';
-  const path = `${trainPath(params.trainNo, 'live-train/')}/status${suffix}`;
-  return request(path, `rail:live-status:${params.trainNo}:${query.toString()}`, CACHE_TIMES.live);
+async function stationInfo(code, mode) {
+  if (mode === 'details') {
+    const name = stationNames[code];
+    if (!name) throw new RailApiError('Station code not found.', 404);
+    return { data: { station_code: code, station_name: name }, fetchedAt: new Date().toISOString(), cached: false };
+  }
+  if (mode === 'live') {
+    return callService(`/station/${encodeURIComponent(code)}/live?hours=4`, {
+      cacheKey: `rail:station-live:${code}`, ttl: CACHE_TIMES.station,
+    });
+  }
+  throw unsupported(mode === 'nearby' ? 'Nearby stations' : 'Trains-through-station list');
 }
 
-async function stationInfo(code, mode, distance) {
-  let suffix = '';
-  if (mode === 'live' || mode === 'trains') suffix = `/${mode}`;
-  else if (mode === 'nearby') suffix = `/nearby?km=${distance}`;
-  const path = `/station/${encodeURIComponent(code)}${suffix}`;
-  return request(path, `rail:station:${code}:${mode}:${distance || ''}`, CACHE_TIMES.station);
+async function fare() {
+  throw unsupported('Fare enquiry');
+}
+
+// ---- used by server.js ----
+async function pnrStatus(pnr) {
+  // Not cached here: server.js already caches normalised PNR results.
+  const result = await callService(`/pnr/${encodeURIComponent(pnr)}`, { timeoutMs: 240000 });
+  return result.data;
+}
+
+async function searchTrains(query) {
+  const result = await callService(`/search?q=${encodeURIComponent(query)}`, {
+    cacheKey: `rail:search:${query.toLowerCase()}`, ttl: CACHE_TIMES.search,
+  });
+  const list = (result.data && result.data.Trains) || [];
+  return list
+    .map(t => ({ number: String(t.TrainNumber || ''), name: String(t.TrainName || '') }))
+    .filter(t => t.number && t.name)
+    .slice(0, 20);
+}
+
+// Station autocomplete runs on the bundled data/stations.json: no network at all.
+function searchStations(query) {
+  const q = query.trim().toUpperCase();
+  if (q.length < 2) return [];
+  const scored = [];
+  for (const [code, rawName] of Object.entries(stationNames)) {
+    const name = String(rawName).toUpperCase();
+    let rank = -1;
+    if (code === q) rank = 0;
+    else if (code.startsWith(q)) rank = 1;
+    else if (name.startsWith(q)) rank = 2;
+    else if (name.includes(q)) rank = 3;
+    if (rank >= 0) scored.push({ rank, code, name: String(rawName).toUpperCase() });
+  }
+  scored.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
+  return scored.slice(0, 20).map(({ code, name }) => ({ code, name }));
 }
 
 module.exports = {
@@ -149,4 +191,7 @@ module.exports = {
   liveTrainStatus,
   stationInfo,
   providerDate,
+  pnrStatus,
+  searchTrains,
+  searchStations,
 };
