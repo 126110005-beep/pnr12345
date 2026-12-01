@@ -38,10 +38,10 @@
       <div class="section-head"><div><p class="eyebrow">Route search</p><h2 id="betweenTitle">Trains between stations</h2></div></div>
       <form id="betweenForm" class="form-grid" novalidate>
         <label>From station code or name
-          <input id="betweenFrom" list="stationList" autocomplete="off" placeholder="e.g. NDLS" required />
+          <input id="betweenFrom" list="stationList" autocomplete="off" placeholder="Station code" required />
         </label>
         <label>To station code or name
-          <input id="betweenTo" list="stationList" autocomplete="off" placeholder="e.g. BCT" required />
+          <input id="betweenTo" list="stationList" autocomplete="off" placeholder="Station code" required />
         </label>
         <label>Journey date <input id="betweenDate" type="date" required /></label>
         <button class="button secondary wide" type="submit">Search trains</button>
@@ -53,7 +53,7 @@
       <div class="section-head"><div><p class="eyebrow">Train information</p><h2 id="scheduleTitle">Schedule and coach position</h2></div></div>
       <form id="scheduleForm" class="inline-form" novalidate>
         <label>Train number
-          <input id="scheduleTrain" list="trainList" inputmode="numeric" placeholder="e.g. 12951" required />
+          <input id="scheduleTrain" list="trainList" inputmode="numeric" placeholder="Train number" required />
         </label>
         <button class="button secondary" type="submit">Get schedule</button>
         <button class="button secondary" id="coachButton" type="button">Coach position</button>
@@ -65,11 +65,11 @@
       <div class="section-head"><div><p class="eyebrow">Date-specific enquiry</p><h2 id="runningTitle">Live train running status</h2></div></div>
       <form id="runningForm" class="form-grid" novalidate>
         <label>Train number
-          <input id="runningTrain" list="trainList" inputmode="numeric" placeholder="e.g. 12951" required />
+          <input id="runningTrain" list="trainList" inputmode="numeric" placeholder="Train number" required />
         </label>
         <label>Journey date <input id="runningDate" type="date" required /></label>
         <label>Optional station code
-          <input id="runningFrom" list="stationList" placeholder="e.g. NDLS" />
+          <input id="runningFrom" list="stationList" placeholder="Station code" />
         </label>
         <button class="button secondary" type="submit">Check running status</button>
         <button class="button secondary" id="routeStations" type="button">Show train route</button>
@@ -81,7 +81,7 @@
       <div class="section-head"><div><p class="eyebrow">Station information</p><h2 id="stationTitle">Station board and nearby stations</h2></div></div>
       <form id="stationForm" class="inline-form" novalidate>
         <label>Station code
-          <input id="stationCode" list="stationList" placeholder="e.g. NDLS" required />
+          <input id="stationCode" list="stationList" placeholder="Station code" required />
         </label>
         <label>Enquiry
           <select id="stationMode">
@@ -103,10 +103,10 @@
       <div class="section-head"><div><p class="eyebrow">Ticket planning</p><h2 id="fareTitle">Fare enquiry</h2></div></div>
       <form id="fareForm" class="form-grid" novalidate>
         <label>From station code or name
-          <input id="fareFrom" list="stationList" placeholder="e.g. NDLS" required />
+          <input id="fareFrom" list="stationList" placeholder="Station code" required />
         </label>
         <label>To station code or name
-          <input id="fareTo" list="stationList" placeholder="e.g. BCT" required />
+          <input id="fareTo" list="stationList" placeholder="Station code" required />
         </label>
         <label>Train number (optional)
           <input id="fareTrain" list="trainList" inputmode="numeric" placeholder="Optional" />
