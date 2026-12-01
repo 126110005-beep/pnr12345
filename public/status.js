@@ -378,3 +378,8 @@ window.addEventListener('pnr-history-updated', historyUpdated);
 window.addEventListener('pnr-backup-message', e => setMsg(e.detail.message, e.detail.bad));
 setInterval(pollSavedPnrs, 5 * 60 * 1000);
 showHistory();
+const initialPnr = new URLSearchParams(window.location.search).get('pnr');
+if (initialPnr && /^\d{10}$/.test(initialPnr)) {
+  $('pnr').value = initialPnr;
+  check(initialPnr);
+}

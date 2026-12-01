@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#091426" />
+  <title>Journey Tools | PNR Status</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="app-icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="journey-tools.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to journey tools</a>
+  <main class="wrap" id="main">
+    <nav class="topnav" aria-label="Main navigation">
+      <a href="index.html">PNR status</a>
+      <a href="requisition.html">Emergency quota form</a>
+      <button id="textSize" type="button" aria-pressed="false">Larger text</button>
+      <button id="contrast" type="button" aria-pressed="false">High contrast</button>
+    </nav>
+    <header class="hero">
+      <p class="eyebrow">Plan, save and organize on this device</p>
+      <h1>Journey <span>Tools</span></h1>
+      <p>Save an itinerary, prepare a reminder, track expenses and keep useful railway help close by.</p>
+    </header>
+    <p class="privacy" role="note">Your journeys, passenger profiles and expense entries stay in this browser. They are not uploaded or synced. Live train schedules, fares and seat availability are not provided by the current data connection.</p>
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+
+    <section class="panel" aria-labelledby="planTitle">
+      <div class="section-head">
+        <div><p class="eyebrow">Personal itinerary</p><h2 id="planTitle">Plan a journey</h2></div>
+        <span class="local-badge">Saved on this device</span>
+      </div>
+      <form id="tripForm" class="form-grid" novalidate>
+        <label>Train number or name
+          <input id="train" list="trainList" autocomplete="off" placeholder="Search or enter manually" required />
+        </label>
+        <label>From station
+          <input id="from" list="stationList" autocomplete="off" placeholder="Code or station name" required />
+        </label>
+        <label>To station
+          <input id="to" list="stationList" autocomplete="off" placeholder="Code or station name" required />
+        </label>
+        <label>Journey date
+          <input id="date" type="date" required />
+        </label>
+        <label>Departure time (optional)
+          <input id="departure" type="time" />
+        </label>
+        <label>Arrival time (optional)
+          <input id="arrival" type="time" />
+        </label>
+        <label>Class
+          <select id="travelClass">
+            <option value="">Not specified</option>
+            <option>1A</option><option>2A</option><option>3A</option><option>3E</option>
+            <option>SL</option><option>CC</option><option>EC</option><option>2S</option>
+          </select>
+        </label>
+        <label>Quota
+          <select id="quota">
+            <option value="">Not specified</option>
+            <option>General</option><option>Tatkal</option><option>Premium Tatkal</option>
+            <option>Senior Citizen</option><option>Other</option>
+          </select>
+        </label>
+        <label>PNR (optional)
+          <input id="pnr" type="text" inputmode="numeric" maxlength="10" placeholder="10 digits" autocomplete="off" />
+        </label>
+        <label>Passenger name (optional)
+          <input id="traveler" autocomplete="name" />
+        </label>
+        <label>Passenger mobile (optional)
+          <input id="travelerMobile" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" />
+        </label>
+        <label>Coach / berth (optional)
+          <input id="coachBerth" placeholder="e.g. S4 / 32" />
+        </label>
+        <label class="wide">Notes (optional)
+          <textarea id="notes" rows="3" maxlength="1000" placeholder="Pickup, accessibility or other personal notes"></textarea>
+        </label>
+        <div class="form-actions wide">
+          <button class="button primary" id="saveTrip" type="submit">Save journey</button>
+          <button class="button secondary" id="cancelEdit" type="button" hidden>Cancel edit</button>
+        </div>
+      </form>
+      <datalist id="stationList"></datalist>
+      <datalist id="trainList"></datalist>
+      <div class="saved-section">
+        <h3>Saved journeys</h3>
+        <div id="trips" class="trip-list"></div>
+      </div>
+    </section>
+
+    <section class="panel profiles" aria-labelledby="profileTitle">
+      <div class="section-head">
+        <div><p class="eyebrow">Private to this browser</p><h2 id="profileTitle">Passenger profiles</h2></div>
+      </div>
+      <p class="subtext">Save frequently used passenger details locally for quicker itinerary entry. Avoid this on shared devices.</p>
+      <form id="profileForm" class="profile-form" novalidate>
+        <label>Name <input id="profileName" autocomplete="name" required /></label>
+        <label>Mobile <input id="profileMobile" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" required /></label>
+        <button class="button secondary" type="submit">Save profile</button>
+      </form>
+      <div id="profilesList" class="profile-list"></div>
+    </section>
+
+    <section id="tripDetail" class="panel" aria-labelledby="detailTitle" hidden>
+      <div class="section-head">
+        <div><p class="eyebrow">Selected itinerary</p><h2 id="detailTitle"></h2></div>
+        <button id="editTrip" class="button secondary" type="button">Edit journey</button>
+      </div>
+      <div id="tripSummary" class="trip-summary"></div>
+      <div class="tool-actions">
+        <a id="checkPnr" class="button secondary" href="index.html" hidden>Check PNR status</a>
+        <button id="calendar" class="button secondary" type="button">Add calendar reminder</button>
+        <button id="shareTrip" class="button secondary" type="button">Share journey summary</button>
+      </div>
+      <p class="subtext">Calendar reminders are saved to your calendar app. This website cannot guarantee background notifications.</p>
+
+      <div class="subpanel">
+        <h3>Journey expenses</h3>
+        <form id="expenseForm" class="expense-form" novalidate>
+          <label>Item <input id="expenseName" maxlength="80" placeholder="e.g. meals" required /></label>
+          <label>Category
+            <select id="expenseCategory"><option>Travel</option><option>Food</option><option>Stay</option><option>Local transport</option><option>Other</option></select>
+          </label>
+          <label>Amount (INR) <input id="expenseAmount" type="number" min="0.01" max="1000000" step="0.01" required /></label>
+          <button class="button primary" type="submit">Add expense</button>
+        </form>
+        <div class="expense-heading"><p id="expenseTotal">Total: INR 0.00</p><button id="exportExpenses" class="text-button" type="button">Export CSV</button></div>
+        <div id="expenses" class="expense-list"></div>
+      </div>
+
+      <div class="subpanel">
+        <h3>Connection time calculator</h3>
+        <p class="subtext">Enter the scheduled arrival and your next departure. This is a simple time difference, not a live delay or platform prediction.</p>
+        <form id="connectionForm" class="connection-form">
+          <label>Arrival time <input id="connectArrival" type="time" required /></label>
+          <label>Next departure <input id="connectDeparture" type="time" required /></label>
+          <label>Minimum buffer (minutes) <input id="buffer" type="number" min="0" max="1440" value="60" required /></label>
+          <button class="button secondary" type="submit">Calculate</button>
+        </form>
+        <p id="connectionResult" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="panel help" aria-labelledby="helpTitle">
+      <div class="section-head">
+        <div><p class="eyebrow">Official channels</p><h2 id="helpTitle">Travel help</h2></div>
+      </div>
+      <div class="help-grid">
+        <a class="help-card" href="tel:139"><strong>Call railway helpline 139</strong><span>Use for railway enquiry and assistance. Call charges and service availability may apply.</span></a>
+        <a class="help-card" href="https://railmadad.indianrailways.gov.in/" target="_blank" rel="noopener noreferrer"><strong>RailMadad</strong><span>Open the Indian Railways grievance and assistance portal.</span></a>
+        <a class="help-card" href="https://www.indianrail.gov.in/enquiry/PNR/PnrEnquiry.html?locale=en" target="_blank" rel="noopener noreferrer"><strong>Official PNR enquiry</strong><span>Use as a fallback for authoritative PNR information.</span></a>
+        <a class="help-card" href="https://www.irctc.co.in/nget/train-search" target="_blank" rel="noopener noreferrer"><strong>Train search and booking</strong><span>Open IRCTC for official availability, fares and booking.</span></a>
+      </div>
+      <p class="subtext">For TDR/refund questions, check current IRCTC rules and deadlines on the official site. This app does not file claims, book tickets or guarantee eligibility.</p>
+    </section>
+    <footer>Journey data stays on this device. Clear this browser's site data to remove all locally saved journeys and profiles.</footer>
+  </main>
+  <script src="pwa.js"></script>
+  <script src="journey-tools.js"></script>
+</body>
+</html>

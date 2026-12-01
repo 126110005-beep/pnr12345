@@ -1,7 +1,10 @@
-const CACHE_NAME = 'pnr-app-static-v13';
+const CACHE_NAME = 'pnr-app-static-v14';
 const APP_ASSETS = [
   '/index.html',
   '/requisition.html',
+  '/journey-tools.html',
+  '/journey-tools.css',
+  '/journey-tools.js',
   '/status.css',
   '/requisition.css',
   '/history.css',

@@ -1,8 +1,8 @@
 {
-  "name": "PNR Status and Emergency Quota Requisition",
-  "short_name": "PNR Status",
-  "description": "Check train PNR status and prepare an emergency quota requisition.",
-  "start_url": "/requisition.html",
+  "name": "PNR Status and Journey Tools",
+  "short_name": "PNR Journey",
+  "description": "Check train PNR status, organize journeys and prepare an emergency quota requisition.",
+  "start_url": "/index.html",
   "scope": "/",
   "display": "standalone",
   "background_color": "#091426",
