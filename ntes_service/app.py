@@ -58,6 +58,7 @@ def is_ntes_alert(error, *needles):
     return any(n in text for n in needles)
 
 
+@app.get("/")
 @app.get("/health")
 def health():
     return jsonify({"status": "ok"})
@@ -65,7 +66,7 @@ def health():
 
 @app.before_request
 def require_service_token():
-    if request.path == "/health":
+    if request.path in ("/", "/health"):
         return None
     expected = os.environ.get("NTES_SERVICE_TOKEN")
     if not expected:

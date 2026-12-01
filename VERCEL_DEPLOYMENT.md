@@ -34,7 +34,8 @@ Create a second Vercel project using the same repository and set its Root
 Directory to `ntes_service`. Vercel detects the Flask application in `app.py`
 and installs dependencies from `requirements.txt`. Set
 `NTES_SERVICE_TOKEN` to the same random secret used by the site project, then
-deploy. Its `/health` route should return `{"status":"ok"}`.
+deploy. Its `/` and `/health` routes should both return `{"status":"ok"}`
+without authentication.
 
 After deployment, set the site's `NTES_SERVICE_URL` to this project's base
 URL and redeploy the site.
