@@ -34,6 +34,34 @@
     $('pageMessage').classList.toggle('error', isError);
   }
 
+  async function copyTrainResults() {
+    const areas = Array.from(document.querySelectorAll('.result-area'))
+      .filter(area => area.textContent.trim() && !area.querySelector('.loading'));
+    if (!areas.length) {
+      showMessage('Run an enquiry first, then copy the visible result.', true);
+      return;
+    }
+    const text = areas.map(area => area.innerText.trim()).filter(Boolean).join('\n\n');
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        const copied = document.execCommand('copy');
+        field.remove();
+        if (!copied) throw new Error('Clipboard access is unavailable.');
+      }
+      showMessage('Visible train enquiry results copied.');
+    } catch (error) {
+      showMessage('Could not copy the visible results. Check clipboard permissions.', true);
+    }
+  }
+
   async function getData(url, resultId, label, view) {
     const result = $(resultId);
     result.replaceChildren();
@@ -966,4 +994,5 @@
   suggestions('scheduleTrain', '/api/trains', 'train');
   suggestions('runningTrain', '/api/trains', 'train');
   suggestions('exceptionTrain', '/api/trains', 'train');
+  $('copyTrainResults').addEventListener('click', copyTrainResults);
 })();

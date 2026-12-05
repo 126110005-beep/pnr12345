@@ -595,6 +595,51 @@
     border-radius: 22px;
   }
 
+  .train-page .mini-btn {
+    min-height: 44px;
+    margin: 8px 0 4px;
+    padding: 9px 12px;
+    color: #fff;
+    background: rgba(20, 40, 75, 0.92);
+    border: 1px solid rgba(208, 170, 98, 0.48);
+    border-radius: 11px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 8px 18px rgba(20, 40, 75, 0.12);
+  }
+
+  @media print {
+    .status-page .topnav,
+    .status-page .hero,
+    .status-page .history,
+    .status-page .privacy-hint,
+    .status-page .search,
+    .status-page .msg,
+    .status-page .result-actions,
+    .status-page .status-guide,
+    .status-page .status-history {
+      display: none !important;
+    }
+
+    .status-page body,
+    body.status-page {
+      background: #fff !important;
+    }
+
+    .status-page .wrap {
+      max-width: none;
+      padding: 0;
+    }
+
+    .status-page .card {
+      margin: 0;
+      border: 1px solid #777;
+      box-shadow: none;
+    }
+  }
+
   @keyframes premium-loading {
     to { background-position: -200% 0; }
   }

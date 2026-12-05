@@ -154,6 +154,36 @@ async function shareJourneySummary() {
   }
 }
 
+async function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const field = document.createElement('textarea');
+  field.value = text;
+  field.setAttribute('readonly', '');
+  field.style.position = 'fixed';
+  field.style.opacity = '0';
+  document.body.appendChild(field);
+  field.select();
+  const copied = document.execCommand('copy');
+  field.remove();
+  if (!copied) throw new Error('Clipboard access is unavailable.');
+}
+
+async function copyPnrLink() {
+  const pnr = $('pnr').value.trim();
+  if (!/^\d{10}$/.test(pnr)) return;
+  const url = new URL('/index.html', window.location.origin);
+  url.searchParams.set('pnr', pnr);
+  try {
+    await copyText(url.toString());
+    setMsg('PNR link copied.');
+  } catch (error) {
+    setMsg('Could not copy the PNR link. Check clipboard permissions.', true);
+  }
+}
+
 function renderJourneyTimeline(d) {
   const passengers = d.passengers || [];
   $('timelineJourney').textContent = d.journeyDate || 'Date unavailable';
@@ -374,6 +404,8 @@ $('refresh').addEventListener('click', refreshStatus);
 $('notify').addEventListener('click', toggleAlerts);
 $('copySummary').addEventListener('click', copyJourneySummary);
 $('shareSummary').addEventListener('click', shareJourneySummary);
+$('copyPnrLink').addEventListener('click', copyPnrLink);
+$('printStatus').addEventListener('click', () => window.print());
 window.addEventListener('pnr-history-updated', historyUpdated);
 window.addEventListener('pnr-backup-message', e => setMsg(e.detail.message, e.detail.bad));
 setInterval(pollSavedPnrs, 5 * 60 * 1000);
