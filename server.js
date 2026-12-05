@@ -5,6 +5,7 @@
 require('dotenv').config();
 const express = require('express');
 const path = require('path');
+const crypto = require('crypto');
 const { getCached, setCached } = require('./turso-cache');
 const requisitions = require('./requisition-store');
 const railEnquiries = require('./rail-enquiries');
@@ -14,6 +15,17 @@ const stationNames = require('./data/stations.json');
 const app = express();
 const PORT = process.env.PORT || 3000;
 app.use(express.json({ limit: '500kb' }));
+
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=()');
+  if (req.path.startsWith('/api/requisitions')) {
+    res.setHeader('Cache-Control', 'no-store');
+  }
+  next();
+});
 
 app.use((error, req, res, next) => {
   if (error instanceof SyntaxError && 'body' in error) {
@@ -43,7 +55,10 @@ function officerAuthorized(req) {
   const configuredPin = process.env.OFFICER_PIN;
   if (!configuredPin) return false;
   const supplied = req.get('x-officer-pin') || String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  return supplied === configuredPin;
+  const suppliedBuffer = Buffer.from(supplied);
+  const configuredBuffer = Buffer.from(configuredPin);
+  if (suppliedBuffer.length !== configuredBuffer.length) return false;
+  return crypto.timingSafeEqual(suppliedBuffer, configuredBuffer);
 }
 
 app.post('/api/requisitions', async (req, res) => {
@@ -349,18 +364,17 @@ function normalize(pnr, raw) {
 // ---------- The API route the frontend calls ----------
 app.get('/api/pnr/:pnr', async (req, res) => {
   const { pnr } = req.params;
-  if (req.query.refresh === '1') cache.delete(pnr);
-
-  // 1. Validate: a PNR is exactly 10 digits
   if (!/^\d{10}$/.test(pnr)) {
     return res.status(400).json({ error: 'PNR must be exactly 10 digits.' });
   }
+  if (req.query.refresh === '1') cache.delete(pnr);
 
   // 2. Check the cache first
   const hit = cache.get(pnr);
   if (hit && Date.now() - hit.time < CACHE_MS) {
     return res.json({ ...hit.data, cached: true });
   }
+  if (hit) cache.delete(pnr);
 
   if (req.query.refresh !== '1') {
     const tursoHit = await getCached(`pnr:${pnr}`);
@@ -397,6 +411,10 @@ app.get('/api/pnr/:pnr', async (req, res) => {
       .status(502)
       .json({ error: 'Could not fetch PNR status right now. Please try again later.' });
   }
+});
+
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'API endpoint not found.' });
 });
 
 let activePort = Number(PORT) || 3000;

@@ -55,3 +55,21 @@ test('requisition endpoint rejects malformed JSON', async () => {
     assert.equal((await response.json()).error, 'Request body must be valid JSON.');
   });
 });
+
+test('API exposes baseline security headers', async () => {
+  await withServer(async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/not-a-route`);
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(response.headers.get('x-frame-options'), 'DENY');
+    assert.equal((await response.json()).error, 'API endpoint not found.');
+  });
+});
+
+test('officer requisitions require authorization', async () => {
+  await withServer(async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/requisitions`);
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+  });
+});

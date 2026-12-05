@@ -108,6 +108,8 @@ def search():
     q = (request.args.get("q") or "").strip()
     if len(q) < 2:
         return ok({"Trains": []})
+    if len(q) > 100:
+        return fail("Search query is too long.", 400)
     try:
         return ok(client.search(q))
     except NTESError as e:
@@ -119,6 +121,10 @@ def trains_between():
     src = (request.args.get("from") or "").upper()
     dst = (request.args.get("to") or "").upper()
     date = request.args.get("date") or ""
+    if not re.fullmatch(r"[A-Z0-9]{2,6}", src) or not re.fullmatch(r"[A-Z0-9]{2,6}", dst):
+        return fail("Source and destination station codes are invalid.", 400)
+    if src == dst:
+        return fail("Source and destination stations must be different.", 400)
     try:
         data = client.trains_between(src, dst)
     except NTESError as e:
@@ -140,6 +146,8 @@ def trains_between():
 
 @app.get("/schedule/<train_no>")
 def schedule(train_no):
+    if not re.fullmatch(r"\d{4,6}", train_no):
+        return fail("Train number must contain 4 to 6 digits.", 400)
     try:
         return ok(client.schedule(train_no))
     except NTESError as e:
@@ -148,6 +156,8 @@ def schedule(train_no):
 
 @app.get("/train/<train_no>")
 def train_info(train_no):
+    if not re.fullmatch(r"\d{4,6}", train_no):
+        return fail("Train number must contain 4 to 6 digits.", 400)
     try:
         return ok(client.train_info(train_no))
     except NTESError as e:
@@ -176,6 +186,8 @@ def live_for(train_no, date_arg):
 
 @app.get("/live/<train_no>")
 def live(train_no):
+    if not re.fullmatch(r"\d{4,6}", train_no):
+        return fail("Train number must contain 4 to 6 digits.", 400)
     try:
         return ok(live_for(train_no, request.args.get("date") or ""))
     except ValueError as e:
@@ -187,6 +199,8 @@ def live(train_no):
 @app.get("/coach/<train_no>")
 def coach(train_no):
     """Coach order is not its own NTES call; read it from the live-status data."""
+    if not re.fullmatch(r"\d{4,6}", train_no):
+        return fail("Train number must contain 4 to 6 digits.", 400)
     try:
         data = live_for(train_no, "")
     except NTESError as e:
@@ -203,6 +217,9 @@ def coach(train_no):
 
 @app.get("/station/<code>/live")
 def station_live(code):
+    code = code.upper()
+    if not re.fullmatch(r"[A-Z0-9]{2,6}", code):
+        return fail("Station code is invalid.", 400)
     try:
         hours = max(1, min(int(request.args.get("hours", 4)), 8))
         to_station = (request.args.get("to") or "").upper()
