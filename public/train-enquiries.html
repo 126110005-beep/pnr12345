@@ -9,14 +9,21 @@
   <link rel="icon" href="app-icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="journey-tools.css" />
   <link rel="stylesheet" href="train-enquiries.css" />
+  <link rel="stylesheet" href="icons.css" />
+  <link rel="stylesheet" href="premium.css" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to train enquiries</a>
   <main class="wrap" id="main">
     <nav class="topnav" aria-label="Main navigation">
-      <a href="index.html">PNR status</a>
-      <a href="journey-tools.html">Journey tools</a>
-      <a href="requisition.html">Emergency quota form</a>
+      <details class="site-menu dropdown-menu">
+        <summary data-icon="map">Pages</summary>
+        <div class="dropdown-menu-panel">
+          <a href="index.html" data-icon="ticket">PNR status</a>
+          <a href="journey-tools.html" data-icon="route">Journey tools</a>
+          <a href="requisition.html" data-icon="clipboard">Emergency quota form</a>
+        </div>
+      </details>
     </nav>
     <header class="hero">
       <p class="eyebrow">Live enquiries through the NTES service</p>
@@ -26,58 +33,104 @@
     <p class="privacy" role="note">Live enquiries use the NTES service through this app's backend. Results can be delayed, incomplete, or unavailable. Confirm time-sensitive information with official railway channels.</p>
     <p id="pageMessage" class="message" role="status" aria-live="polite"></p>
 
-    <nav class="feature-nav" aria-label="Train enquiry tools">
-      <a href="#between">Trains between</a>
-      <a href="#schedule">Schedule &amp; coach</a>
-      <a href="#running">Running status</a>
-      <a href="#station">Station board</a>
-      <a href="#fare">Fare enquiry</a>
+    <nav class="feature-nav section-jump" aria-label="Train enquiry sections">
+      <details class="dropdown-menu jump-menu">
+        <summary data-icon="map">Jump to enquiry</summary>
+        <div class="dropdown-menu-panel">
+          <a href="#running" data-icon="train">Spot your train</a>
+          <a href="#liveStation" data-icon="station">Live station</a>
+          <a href="#schedule" data-icon="calendar">Train schedule</a>
+          <a href="#between" data-icon="swap">Trains b/w stations</a>
+          <a href="#exception" data-icon="warning">Train exceptions</a>
+          <a href="#station" data-icon="location">Station information</a>
+          <a href="#fare" data-icon="ticket">Fare enquiry</a>
+        </div>
+      </details>
     </nav>
 
-    <section class="panel" id="between" aria-labelledby="betweenTitle">
+    <section class="panel" id="running" tabindex="-1" aria-labelledby="runningTitle">
+      <div class="section-head"><div><p class="eyebrow">Spot your train</p><h2 id="runningTitle">Live train running status</h2></div></div>
+      <div class="ntes-tabs" role="tablist" aria-label="Spot your train mode">
+        <button class="ntes-tab active" type="button" role="tab" aria-selected="true" data-running-mode="instances" data-icon="train">Train instances</button>
+        <button class="ntes-tab" type="button" role="tab" aria-selected="false" data-running-mode="station" data-icon="location">Journey station basis</button>
+      </div>
+      <form id="runningForm" class="form-grid" novalidate>
+        <label>Train No./Name
+          <input id="runningTrain" list="trainList" inputmode="numeric" placeholder="Train No./Name" required />
+        </label>
+        <label id="runningDateField">Journey date <input id="runningDate" type="date" required /></label>
+        <label id="runningStationField" hidden>Journey station code
+          <input id="runningFrom" list="stationList" placeholder="Station code" />
+        </label>
+        <button class="button secondary" type="submit" data-icon="search">Check running status</button>
+        <button class="button secondary" id="routeStations" type="button" data-icon="route">Show train route</button>
+      </form>
+      <p class="subtext">Data marked as dynamic is subject to change. Confirm time-sensitive information with official railway channels.</p>
+      <div id="runningResults" class="result-area" role="region" aria-label="Train running status" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" id="liveStation" tabindex="-1" aria-labelledby="liveStationTitle">
+      <div class="section-head"><div><p class="eyebrow">Station board</p><h2 id="liveStationTitle">Live station</h2></div></div>
+      <form id="liveStationForm" class="form-grid" novalidate>
+        <label>Station*
+          <input id="liveStationCode" list="stationList" placeholder="Station code" required />
+        </label>
+        <label>To station (optional)
+          <input id="liveStationTo" list="stationList" placeholder="To station" />
+        </label>
+        <fieldset class="radio-group">
+          <legend>Trains in next*</legend>
+          <label><input type="radio" name="liveHours" value="2"> 2 Hours</label>
+          <label><input type="radio" name="liveHours" value="4" checked> 4 Hours</label>
+          <label><input type="radio" name="liveHours" value="8"> 8 Hours</label>
+        </fieldset>
+        <button class="button secondary" type="submit" data-icon="search">Get trains</button>
+        <button class="button secondary" id="clearLiveStation" type="button" data-icon="trash">Clear</button>
+      </form>
+      <div id="liveStationResults" class="result-area" role="region" aria-label="Live station train board" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" id="between" tabindex="-1" aria-labelledby="betweenTitle">
       <div class="section-head"><div><p class="eyebrow">Route search</p><h2 id="betweenTitle">Trains between stations</h2></div></div>
       <form id="betweenForm" class="form-grid" novalidate>
         <label>From station code or name
           <input id="betweenFrom" list="stationList" autocomplete="off" placeholder="Station code" required />
         </label>
+        <button class="button secondary" id="swapStations" type="button" data-icon="swap">Swap</button>
         <label>To station code or name
           <input id="betweenTo" list="stationList" autocomplete="off" placeholder="Station code" required />
         </label>
         <label>Journey date <input id="betweenDate" type="date" required /></label>
-        <button class="button secondary wide" type="submit">Search trains</button>
+        <button class="button secondary wide" type="submit" data-icon="search">Search trains</button>
+        <button class="button secondary" id="clearBetween" type="button" data-icon="trash">Clear</button>
       </form>
       <div id="betweenResults" class="result-area" role="region" aria-label="Trains between stations" aria-live="polite"></div>
     </section>
 
-    <section class="panel" id="schedule" aria-labelledby="scheduleTitle">
+    <section class="panel" id="schedule" tabindex="-1" aria-labelledby="scheduleTitle">
       <div class="section-head"><div><p class="eyebrow">Train information</p><h2 id="scheduleTitle">Schedule and coach position</h2></div></div>
       <form id="scheduleForm" class="inline-form" novalidate>
         <label>Train number
           <input id="scheduleTrain" list="trainList" inputmode="numeric" placeholder="Train number" required />
         </label>
-        <button class="button secondary" type="submit">Get schedule</button>
-        <button class="button secondary" id="coachButton" type="button">Coach position</button>
+        <button class="button secondary" type="submit" data-icon="calendar">Get schedule</button>
+        <button class="button secondary" id="coachButton" type="button" data-icon="train">Coach position</button>
       </form>
       <div id="scheduleResults" class="result-area" role="region" aria-label="Train schedule and coach position" aria-live="polite"></div>
     </section>
 
-    <section class="panel" id="running" aria-labelledby="runningTitle">
-      <div class="section-head"><div><p class="eyebrow">Date-specific enquiry</p><h2 id="runningTitle">Live train running status</h2></div></div>
-      <form id="runningForm" class="form-grid" novalidate>
-        <label>Train number
-          <input id="runningTrain" list="trainList" inputmode="numeric" placeholder="Train number" required />
+    <section class="panel" id="exception" tabindex="-1" aria-labelledby="exceptionTitle">
+      <div class="section-head"><div><p class="eyebrow">Special operations</p><h2 id="exceptionTitle">Train exception information</h2></div></div>
+      <form id="exceptionForm" class="inline-form" novalidate>
+        <label>Train No./Name
+          <input id="exceptionTrain" list="trainList" inputmode="numeric" placeholder="Train No./Name" required />
         </label>
-        <label>Journey date <input id="runningDate" type="date" required /></label>
-        <label>Optional station code
-          <input id="runningFrom" list="stationList" placeholder="Station code" />
-        </label>
-        <button class="button secondary" type="submit">Check running status</button>
-        <button class="button secondary" id="routeStations" type="button">Show train route</button>
+        <button class="button secondary" type="submit" data-icon="warning">Train exception info</button>
       </form>
-      <div id="runningResults" class="result-area" role="region" aria-label="Train running status" aria-live="polite"></div>
+      <div id="exceptionResults" class="result-area" role="region" aria-label="Train exception information" aria-live="polite"></div>
     </section>
 
-    <section class="panel" id="station" aria-labelledby="stationTitle">
+    <section class="panel" id="station" tabindex="-1" aria-labelledby="stationTitle">
       <div class="section-head"><div><p class="eyebrow">Station information</p><h2 id="stationTitle">Station board and nearby stations</h2></div></div>
       <form id="stationForm" class="inline-form" novalidate>
         <label>Station code
@@ -94,12 +147,12 @@
         <label id="radiusField" hidden>Nearby radius
           <select id="stationRadius"><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option><option value="200">200 km</option></select>
         </label>
-        <button class="button secondary" type="submit">Check station</button>
+        <button class="button secondary" type="submit" data-icon="search">Check station</button>
       </form>
       <div id="stationResults" class="result-area" role="region" aria-label="Station information results" aria-live="polite"></div>
     </section>
 
-    <section class="panel" id="fare" aria-labelledby="fareTitle">
+    <section class="panel" id="fare" tabindex="-1" aria-labelledby="fareTitle">
       <div class="section-head"><div><p class="eyebrow">Ticket planning</p><h2 id="fareTitle">Fare enquiry</h2></div></div>
       <form id="fareForm" class="form-grid" novalidate>
         <label>From station code or name
@@ -128,7 +181,7 @@
           </select>
         </label>
         <label>Journey date <input id="fareDate" type="date" required /></label>
-        <button class="button secondary wide" type="submit">Check fare</button>
+        <button class="button secondary wide" type="submit" data-icon="ticket">Check fare</button>
       </form>
       <div id="fareResults" class="result-area" role="region" aria-label="Fare enquiry results" aria-live="polite"></div>
       <p class="subtext">The NTES service does not provide fare quotes or a multi-day availability calendar. Confirm fares and availability with official railway channels.</p>
@@ -137,6 +190,8 @@
     <datalist id="stationList"></datalist>
     <datalist id="trainList"></datalist>
   </main>
+  <script src="icons.js"></script>
+  <script src="navigation.js"></script>
   <script src="pwa.js"></script>
   <script src="train-enquiries.js"></script>
 </body>

@@ -177,6 +177,8 @@ app.get('/api/station/:code', (req, res) => {
   const code = String(req.params.code || '').trim().toUpperCase();
   const mode = String(req.query.mode || 'details');
   const distance = Number(req.query.km || 50);
+  const hours = Number(req.query.hours || 4);
+  const toStation = String(req.query.to || '').trim().toUpperCase();
   if (!validStationCode(code)) return res.status(400).json({ error: 'Enter a valid station code.' });
   if (!['details', 'live', 'nearby', 'trains'].includes(mode)) {
     return res.status(400).json({ error: 'Station mode must be details, live, nearby or trains.' });
@@ -184,7 +186,13 @@ app.get('/api/station/:code', (req, res) => {
   if (mode === 'nearby' && (!Number.isInteger(distance) || distance < 1 || distance > 200)) {
     return res.status(400).json({ error: 'Nearby station radius must be from 1 to 200 km.' });
   }
-  return sendRailResult(res, () => railEnquiries.stationInfo(code, mode, distance));
+  if (mode === 'live' && (![2, 4, 8].includes(hours))) {
+    return res.status(400).json({ error: 'Live station hours must be 2, 4 or 8.' });
+  }
+  if (toStation && (!validStationCode(toStation) || toStation === code)) {
+    return res.status(400).json({ error: 'Enter a valid destination station different from the selected station.' });
+  }
+  return sendRailResult(res, () => railEnquiries.stationInfo(code, mode, distance, hours, toStation));
 });
 
 app.get('/api/fare', (req, res) => {

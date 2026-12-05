@@ -1,0 +1,4 @@
+.has-ui-icon { display:inline-flex; align-items:center; justify-content:center; gap:.5em; }
+.ui-icon { display:block; flex:none; width:1.15em; height:1.15em; }
+.ui-icon-label { display:inline-block; }
+.icon[data-icon-only] { padding:7px; }

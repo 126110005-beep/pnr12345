@@ -205,7 +205,17 @@ def coach(train_no):
 def station_live(code):
     try:
         hours = max(1, min(int(request.args.get("hours", 4)), 8))
-        return ok(client.station_live(code.upper(), hours=hours))
+        to_station = (request.args.get("to") or "").upper()
+        if to_station and not re.fullmatch(r"[A-Z0-9]{2,6}", to_station):
+            return fail("Destination station code is invalid.", 400)
+        if to_station:
+            data = client._request(
+                f"service=TrainRunningMob&subService=TrainsAtStationJson"
+                f"&jStation={code.upper()}&nHr={hours}&jToStation={to_station}"
+            )
+        else:
+            data = client.station_live(code.upper(), hours=hours)
+        return ok(data)
     except ValueError:
         return fail("hours must be a number", 400)
     except NTESError as e:

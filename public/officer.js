@@ -52,7 +52,9 @@ function render(items) {
         <input type="text" value="${escapeHtml(item.note || '')}" placeholder="Officer note" aria-label="Officer note" />
         <button type="button">Save update</button>
       </div>`;
-    card.querySelector('button').addEventListener('click', async () => {
+    const saveButton = card.querySelector('button');
+    AppIcons.setButton(saveButton, 'save', 'Save update');
+    saveButton.addEventListener('click', async () => {
       const status = card.querySelector('select').value;
       const note = card.querySelector('input').value.trim();
       const response = await request('/api/requisitions/' + encodeURIComponent(item.reference), {

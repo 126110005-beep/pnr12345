@@ -10,17 +10,24 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="icons.css" />
   <link rel="stylesheet" href="requisition.css" />
   <link rel="stylesheet" href="history.css" />
+  <link rel="stylesheet" href="premium.css" />
 </head>
 <body>
   <a class="skip-link no-print" href="#main">Skip to requisition form</a>
   <main class="wrap" id="main" tabindex="-1">
     <nav class="topnav no-print" aria-label="Main navigation">
-      <a href="index.html" data-icon="arrowLeft">Back to PNR status</a>
-      <a href="journey-tools.html">Journey tools</a>
-      <a href="train-enquiries.html">Train enquiries</a>
-      <a href="officer.html" data-icon="clipboard">Officer inbox</a>
+      <details class="site-menu dropdown-menu">
+        <summary data-icon="map">Pages</summary>
+        <div class="dropdown-menu-panel">
+          <a href="index.html" data-icon="arrowLeft">Back to PNR status</a>
+          <a href="journey-tools.html" data-icon="route">Journey tools</a>
+          <a href="train-enquiries.html" data-icon="train">Train enquiries</a>
+          <a href="officer.html" data-icon="clipboard">Officer inbox</a>
+        </div>
+      </details>
       <button id="installApp" class="install-btn" type="button" data-icon="download" hidden>Install app</button>
       <span class="install-hint">Install from your browser menu or choose Add to Home Screen.</span>
     </nav>
@@ -89,6 +96,7 @@
   </dialog>
 
   <script src="icons.js"></script>
+  <script src="navigation.js"></script>
   <script src="pwa.js"></script>
   <script src="history.js"></script>
   <script src="requisition.js"></script>

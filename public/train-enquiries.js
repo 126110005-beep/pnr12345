@@ -9,7 +9,10 @@
     runningTrain: $('runningTrain'),
     runningDate: $('runningDate'),
     runningFrom: $('runningFrom'),
+    liveStationCode: $('liveStationCode'),
+    liveStationTo: $('liveStationTo'),
     stationCode: $('stationCode'),
+    exceptionTrain: $('exceptionTrain'),
     fareFrom: $('fareFrom'),
     fareTo: $('fareTo'),
     fareTrain: $('fareTrain'),
@@ -101,7 +104,7 @@
   }
 
   function trainTitle(row, fallback = 'Train information') {
-    const number = valueFor(row, ['trainNo', 'trainNumber', 'train_no', 'TrainNumber', 'TN']);
+    const number = valueFor(row, ['trainNo', 'trainNumber', 'train_no', 'TrainNumber', 'TrainNo', 'TN']);
     const name = valueFor(row, ['trainName', 'train_name', 'TrainName', 'TNM', 'name']);
     return [number, name].filter(Boolean).join(' - ') || fallback;
   }
@@ -152,12 +155,14 @@
   }
 
   const trainFields = [
-    ['From', ['sourceStationName', 'fromStationName', 'sourceStation', 'fromStation', 'fromName', 'source', 'from']],
-    ['Departure', ['sourceStationTime', 'fromStationTime', 'departureTime', 'sourceDepartureTime', 'std', 'departure']],
-    ['To', ['destinationStationName', 'toStationName', 'destinationStation', 'toStation', 'toName', 'destination', 'to']],
-    ['Arrival', ['destinationStationTime', 'toStationTime', 'arrivalTime', 'destinationArrivalTime', 'sta', 'arrival']],
-    ['Journey time', ['journeyDuration', 'duration', 'travelTime', 'timeTaken']],
-    ['Runs on', ['daysOfRun', 'dayOfRun', 'runDays', 'runsOn']],
+    ['From', ['SourceName', 'FromStationName', 'sourceStationName', 'fromStationName', 'sourceStation', 'fromStation', 'fromName', 'Source', 'source', 'from']],
+    ['Departure', ['DepTimeFrom', 'sourceStationTime', 'fromStationTime', 'departureTime', 'sourceDepartureTime', 'STD', 'std', 'departure']],
+    ['To', ['ToStationName', 'DestinationName', 'destinationStationName', 'toStationName', 'destinationStation', 'toStation', 'toName', 'Destination', 'destination', 'to']],
+    ['Arrival', ['ArrTimeTo', 'destinationStationTime', 'toStationTime', 'arrivalTime', 'destinationArrivalTime', 'STA', 'sta', 'arrival']],
+    ['Journey time', ['TravelTime', 'journeyDuration', 'duration', 'travelTime', 'timeTaken']],
+    ['Runs on', ['DayOfRun', 'DaysOfRun', 'dayOfRun', 'runDays', 'runsOn']],
+    ['Train type', ['TrainTypeDesc', 'TrainType']],
+    ['Classes', ['ClassOfTravel']],
   ];
 
   function appendTrainCard(container, row, index, fields) {
@@ -211,6 +216,437 @@
     container.appendChild(list);
   }
 
+  function displayValue(value) {
+    const text = String(value || '').trim();
+    return /^(?:\*\*UA\*\*|UA|--|-|n\/?a|not available|source)$/i.test(text) ? '' : text;
+  }
+
+  function shiftDate(value, days) {
+    const date = new Date(`${value}T12:00:00`);
+    date.setDate(date.getDate() + days);
+    return localDateValue(date);
+  }
+
+  function shortDate(value) {
+    const date = new Date(`${value}T12:00:00`);
+    return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  function appendRunDateTabs(container, selectedDate) {
+    const nav = document.createElement('div');
+    nav.className = 'run-date-tabs';
+    nav.setAttribute('aria-label', 'Select train start date');
+    [1, 0, -1, -2, -3, -4].forEach(offset => {
+      const date = shiftDate(selectedDate, offset);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `run-date-tab${offset === 0 ? ' selected' : ''}`;
+      button.dataset.runningDate = date;
+      button.setAttribute('aria-pressed', String(offset === 0));
+      button.textContent = shortDate(date);
+      nav.appendChild(button);
+    });
+    container.appendChild(nav);
+  }
+
+  function appendCoachPosition(container, stop) {
+    const order = valueFor(stop, ['departureCoachPosition']);
+    const classes = valueFor(stop, ['departureCoachClass']);
+    if (!order) return;
+    const details = document.createElement('details');
+    details.className = 'run-coach';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Coach position';
+    const content = document.createElement('p');
+    content.textContent = order.split('-').filter(Boolean).join(' · ');
+    details.append(summary, content);
+    if (classes) {
+      const classInfo = document.createElement('p');
+      classInfo.textContent = `Coach classes: ${classes.split('-').filter(Boolean).join(' · ')}`;
+      details.appendChild(classInfo);
+    }
+    container.appendChild(details);
+  }
+
+  function appendCoachDiagram(container, data) {
+    const order = valueFor(data, ['CoachPosition', 'departureCoachPosition']);
+    const classes = valueFor(data, ['CoachClass', 'departureCoachClass']);
+    if (!order) {
+      appendEmpty(container, 'coach');
+      return;
+    }
+    const coaches = order.split('-').filter(Boolean);
+    const classList = classes.split('-').filter(Boolean);
+    const card = createCard(trainTitle(data));
+    const direction = document.createElement('p');
+    direction.className = 'coach-direction';
+    direction.textContent = 'Front / engine';
+    card.appendChild(direction);
+    const diagram = document.createElement('ol');
+    diagram.className = 'coach-diagram';
+    coaches.forEach((coach, index) => {
+      const item = document.createElement('li');
+      const name = document.createElement('strong');
+      name.textContent = coach;
+      item.appendChild(name);
+      if (classList[index]) {
+        const type = document.createElement('span');
+        type.textContent = classList[index];
+        item.appendChild(type);
+      }
+      diagram.appendChild(item);
+    });
+    card.appendChild(diagram);
+    const rear = document.createElement('p');
+    rear.className = 'coach-direction rear';
+    rear.textContent = 'Rear / guard';
+    card.appendChild(rear);
+    container.appendChild(card);
+  }
+
+  function appendScheduleResult(container, data) {
+    const header = createCard(trainTitle(data));
+    appendSummary(header, data, [
+      ['From', ['SourceName', 'Source']],
+      ['To', ['DestinationName', 'Destination']],
+      ['Runs', ['DaysOfRun']],
+      ['Duration', ['TravelTime']],
+      ['Train type', ['TrainTypeDesc', 'TrainType']],
+      ['Classes', ['ClassOfTravel']],
+      ['Schedule valid from', ['ValidFrom']],
+    ]);
+    container.appendChild(header);
+    const stops = rowsFor(data, ['stations', 'schedule', 'stops', 'route']);
+    if (!stops.length) {
+      appendEmpty(container, 'schedule');
+      return;
+    }
+    const label = document.createElement('p');
+    label.className = 'result-meta';
+    label.textContent = `${stops.length} scheduled stations · Distance in km · Times are scheduled`;
+    container.appendChild(label);
+    appendStops(container, stops);
+  }
+
+  function appendStationBoard(container, data) {
+    const station = createCard(`${valueFor(data, ['StationName', 'stationName']) || 'Station'} (${valueFor(data, ['Station', 'stationCode'])})`);
+    appendSummary(station, data, [
+      ['Enquiry window', ['NextHr']],
+      ['Trains listed', ['TotalTrains']],
+      ['Destination filter', ['ToStationName', 'ToStation']],
+    ]);
+    const alert = valueFor(data, ['AlertMsg']);
+    if (alert) {
+      const note = document.createElement('p');
+      note.className = 'run-alert';
+      note.textContent = alert;
+      station.appendChild(note);
+    }
+    container.appendChild(station);
+    const trains = rowsFor(data, ['TrainsAtStation', 'trains', 'results', 'trainList', 'items']);
+    if (!trains.length) {
+      appendEmpty(container, 'station-board');
+      return;
+    }
+    trains.slice(0, 100).forEach((train, index) => {
+      const card = appendTrainCard(container, train, index, [
+        ['From', ['SourceName', 'Source']],
+        ['To', ['DestinationName', 'Destination']],
+        ['Start date', ['StartDate']],
+        ['Scheduled arrival', ['STA']],
+        ['Expected arrival', ['ETA']],
+        ['Scheduled departure', ['STD']],
+        ['Expected departure', ['ETD']],
+        ['Arrival delay', ['DelayArr']],
+        ['Departure delay', ['DelayDep']],
+        ['Platform', ['Platform']],
+      ]);
+      const flags = [];
+      if (Number(valueFor(train, ['Cancel'])) === 1) flags.push('Cancelled');
+      if (Number(valueFor(train, ['Diverted'])) === 1) flags.push('Diverted');
+      if (Number(valueFor(train, ['SrcChange'])) === 1 || Number(valueFor(train, ['DstnChange'])) === 1) flags.push('Route changed');
+      if (flags.length) {
+        const status = document.createElement('p');
+        status.className = 'run-alert';
+        status.textContent = flags.join(' · ');
+        card.appendChild(status);
+      }
+      const actions = document.createElement('div');
+      actions.className = 'result-actions';
+      [
+        ['running', 'Running status'],
+        ['schedule', 'Train schedule'],
+        ['coach', 'Coach position'],
+      ].forEach(([action, label]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.action = action;
+        button.dataset.train = valueFor(train, ['TrainNumber']);
+        button.dataset.startDate = valueFor(train, ['StartDate']);
+        const icon = action === 'running' ? 'train' : action === 'schedule' ? 'calendar' : 'route';
+        AppIcons.setButton(button, icon, label);
+        actions.appendChild(button);
+      });
+      card.appendChild(actions);
+    });
+    if (trains.length > 100) {
+      const more = document.createElement('p');
+      more.className = 'result-meta';
+      more.textContent = `Showing 100 of ${trains.length} trains.`;
+      container.appendChild(more);
+    }
+  }
+
+  function appendTrainInstances(container, data) {
+    const card = createCard(trainTitle(data));
+    appendSummary(card, data, [
+      ['From', ['SrcName', 'Src']],
+      ['To', ['DstnName', 'Dstn']],
+    ]);
+    container.appendChild(card);
+    const instances = rowsFor(data, ['vInstanceList', 'instances', 'trains']);
+    if (!instances.length) {
+      appendEmpty(container, 'exceptions');
+      return;
+    }
+    instances.forEach(instance => {
+      const item = createCard(valueFor(instance, ['startDate']) || 'Train instance');
+      const position = valueFor(instance, ['trainPosition']);
+      if (position) {
+        const status = document.createElement('p');
+        status.className = 'current-position';
+        status.textContent = position;
+        item.appendChild(status);
+      }
+      const exception = valueFor(instance, ['excpMsg']);
+      const message = document.createElement('p');
+      message.className = exception ? 'run-alert' : 'instance-status';
+      message.textContent = exception || (Number(valueFor(instance, ['trainStatus'])) === 0
+        ? 'No exception reported · Yet to start'
+        : Number(valueFor(instance, ['trainStatus'])) === 2
+          ? 'No exception reported · Journey completed'
+          : 'No exception reported · Train running');
+      item.appendChild(message);
+      container.appendChild(item);
+    });
+  }
+
+  function createRunningStopRow(item, index, currentCode, currentIndex) {
+    const stop = item.station;
+    const code = valueFor(stop, ['SC', 'stationCode', 'code']);
+    const name = valueFor(stop, ['SN', 'stationName', 'name']) || `Station ${index + 1}`;
+    const current = Boolean(currentCode && code.toUpperCase() === currentCode);
+    const past = currentIndex >= 0 && index < currentIndex;
+    const row = document.createElement('li');
+    row.className = `run-stop${current ? ' is-current' : ''}${past ? ' is-past' : ''}${item.nonStopping ? ' is-nonstop' : ''}`;
+
+    const marker = document.createElement('span');
+    marker.className = 'run-stop-marker';
+    marker.setAttribute('aria-hidden', 'true');
+    const card = document.createElement('article');
+    card.className = 'run-stop-card';
+
+    const head = document.createElement('div');
+    head.className = 'run-stop-head';
+    const title = document.createElement('strong');
+    title.textContent = `${name}${code ? ` (${code})` : ''}`;
+    head.appendChild(title);
+    if (item.nonStopping) {
+      const tag = document.createElement('span');
+      tag.className = 'run-tag';
+      tag.textContent = 'Non-stopping';
+      head.appendChild(tag);
+    }
+    if (current) {
+      const tag = document.createElement('span');
+      tag.className = 'run-tag current';
+      tag.textContent = 'Current position';
+      head.appendChild(tag);
+    }
+
+    const distance = displayValue(valueFor(stop, ['DIST', 'distance']));
+    if (distance) {
+      const km = document.createElement('span');
+      km.className = 'run-distance';
+      km.textContent = `${distance} km`;
+      head.appendChild(km);
+    }
+    card.appendChild(head);
+
+    const timing = document.createElement('div');
+    timing.className = 'run-stop-times';
+    [
+      ['Arrival', ['STA', 'scheduledArrival'], ['ETA', 'actualArrival', 'expectedArrival'], ['DARR']],
+      ['Departure', ['STD', 'scheduledDeparture'], ['ETD', 'actualDeparture', 'expectedDeparture'], ['DDEP']],
+    ].forEach(([label, scheduledKeys, actualKeys, statusKeys]) => {
+      const block = document.createElement('div');
+      block.className = 'run-time';
+      const nameEl = document.createElement('span');
+      nameEl.textContent = label;
+      const scheduled = displayValue(valueFor(stop, scheduledKeys));
+      const actual = displayValue(valueFor(stop, actualKeys));
+      const value = document.createElement('strong');
+      value.textContent = scheduled || actual || '—';
+      block.append(nameEl, value);
+      if (actual && actual !== scheduled) {
+        const live = document.createElement('small');
+        live.textContent = `Live: ${actual}`;
+        block.appendChild(live);
+      }
+      const status = displayValue(valueFor(stop, statusKeys));
+      if (status) {
+        const badge = document.createElement('small');
+        badge.className = 'run-time-status';
+        badge.textContent = status;
+        block.appendChild(badge);
+      }
+      timing.appendChild(block);
+    });
+    card.appendChild(timing);
+
+    const platform = displayValue(valueFor(stop, ['PF', 'platform', 'platformNumber']));
+    if (platform) {
+      const platformInfo = document.createElement('p');
+      platformInfo.className = 'run-platform';
+      platformInfo.textContent = `Platform ${platform}`;
+      card.appendChild(platformInfo);
+    }
+    if (!item.nonStopping) appendCoachPosition(card, stop);
+    row.append(marker, card);
+    return row;
+  }
+
+  function appendNonStoppingGroup(track, items, startIndex, currentCode, currentIndex) {
+    const endIndex = startIndex + items.length;
+    const current = currentIndex >= startIndex && currentIndex < endIndex;
+    const past = currentIndex >= 0 && endIndex <= currentIndex;
+    const row = document.createElement('li');
+    row.className = `run-stop run-stop-group${current ? ' is-current' : ''}${past ? ' is-past' : ''}`;
+
+    const marker = document.createElement('span');
+    marker.className = 'run-stop-marker';
+    marker.setAttribute('aria-hidden', 'true');
+    const card = document.createElement('article');
+    card.className = 'run-stop-card';
+    const dropdown = document.createElement('details');
+    dropdown.className = 'run-nonstop-details';
+    const summary = document.createElement('summary');
+    const count = document.createElement('strong');
+    count.className = 'run-nonstop-count';
+    count.textContent = `${items.length} non-stopping station${items.length === 1 ? '' : 's'}${current ? ' · current position here' : ''}`;
+    const preview = document.createElement('span');
+    preview.className = 'run-nonstop-preview';
+    preview.textContent = items.slice(0, 3).map((item, offset) => {
+      const stop = item.station;
+      const name = valueFor(stop, ['SN', 'stationName', 'name']) || `Station ${startIndex + offset + 1}`;
+      const code = valueFor(stop, ['SC', 'stationCode', 'code']);
+      return `${name}${code ? ` (${code})` : ''}`;
+    }).join(' · ') + (items.length > 3 ? ` · +${items.length - 3} more` : '');
+    summary.append(count, preview);
+
+    const list = document.createElement('ol');
+    list.className = 'run-nonstop-list';
+    items.forEach((item, offset) => {
+      list.appendChild(createRunningStopRow(item, startIndex + offset, currentCode, currentIndex));
+    });
+    dropdown.append(summary, list);
+    card.appendChild(dropdown);
+    row.append(marker, card);
+    track.appendChild(row);
+  }
+
+  function appendRunningTimeline(container, data) {
+    const stops = rowsFor(data, ['STNS', 'stations', 'stops', 'route']);
+    if (!stops.length) return false;
+
+    const currentCode = valueFor(data, ['LSTN']).toUpperCase();
+    const route = [];
+    stops.forEach(stop => {
+      route.push({ station: stop, nonStopping: false });
+      rowsFor(stop, ['WTTSTNS']).forEach(station => route.push({ station, nonStopping: true }));
+    });
+    const currentIndex = route.findIndex(item =>
+      valueFor(item.station, ['SC', 'stationCode', 'code']).toUpperCase() === currentCode);
+
+    const track = document.createElement('ol');
+    track.className = 'run-timeline';
+    const visibleRoute = route.slice(0, 250);
+    for (let index = 0; index < visibleRoute.length;) {
+      if (!visibleRoute[index].nonStopping) {
+        track.appendChild(createRunningStopRow(visibleRoute[index], index, currentCode, currentIndex));
+        index += 1;
+        continue;
+      }
+
+      const startIndex = index;
+      while (index < visibleRoute.length && visibleRoute[index].nonStopping) index += 1;
+      appendNonStoppingGroup(track, visibleRoute.slice(startIndex, index), startIndex, currentCode, currentIndex);
+    }
+    container.appendChild(track);
+    return true;
+  }
+
+  function appendRunningResult(container, data) {
+    const selectedDate = fields.runningDate.value || localDateValue(new Date());
+    const header = document.createElement('section');
+    header.className = 'run-result-head';
+    appendRunDateTabs(header, selectedDate);
+
+    const summary = document.createElement('div');
+    summary.className = 'run-summary';
+    const start = document.createElement('div');
+    const startLabel = document.createElement('span');
+    startLabel.textContent = 'Start date';
+    const startValue = document.createElement('strong');
+    startValue.textContent = shortDate(selectedDate);
+    start.append(startLabel, startValue);
+
+    const current = document.createElement('div');
+    current.className = 'run-current-summary';
+    const position = document.createElement('strong');
+    position.textContent = valueFor(data, ['CPOS', 'currentPosition']) || 'Current position unavailable';
+    current.appendChild(position);
+    const updateText = valueFor(data, ['LUPDFULL', 'LASTUPD', 'LTIME']);
+    if (updateText) {
+      const updated = document.createElement('span');
+      updated.textContent = `Last updated: ${updateText}`;
+      current.appendChild(updated);
+    }
+
+    const refresh = document.createElement('button');
+    refresh.type = 'button';
+    refresh.className = 'run-refresh';
+    refresh.dataset.runningRefresh = 'true';
+    AppIcons.setButton(refresh, 'refresh', 'Refresh');
+    summary.append(start, current, refresh);
+    header.appendChild(summary);
+
+    const title = document.createElement('h3');
+    title.className = 'run-train-title';
+    title.textContent = trainTitle(data);
+    header.appendChild(title);
+
+    const route = document.createElement('div');
+    route.className = 'run-route-summary';
+    const source = document.createElement('strong');
+    source.textContent = `${valueFor(data, ['SRCN', 'sourceStationName']) || valueFor(data, ['SRC'])} (${valueFor(data, ['SRC'])})`;
+    const arrow = document.createElement('span');
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.textContent = '→';
+    const destination = document.createElement('strong');
+    destination.textContent = `${valueFor(data, ['DSTNN', 'destinationStationName']) || valueFor(data, ['DSTN'])} (${valueFor(data, ['DSTN'])})`;
+    const totalDistance = displayValue(valueFor(data, ['TTLDIST', 'totalDistance']));
+    route.append(source, arrow, destination);
+    if (totalDistance) {
+      const distance = document.createElement('span');
+      distance.textContent = `${totalDistance} km`;
+      route.appendChild(distance);
+    }
+    header.appendChild(route);
+    container.appendChild(header);
+    return appendRunningTimeline(container, data);
+  }
+
   function appendEmpty(container, view) {
     const empty = document.createElement('p');
     empty.className = 'empty-result';
@@ -235,13 +671,7 @@
     }
 
     if (view === 'coach') {
-      const card = createCard(trainTitle(data));
-      const hasCoachInfo = appendSummary(card, data, [
-        ['Coach order', ['coachPosition', 'coachOrder', 'departureCoachPosition']],
-        ['Coach type', ['coachClass', 'departureCoachClass', 'class']],
-      ]);
-      if (hasCoachInfo) container.appendChild(card);
-      else appendEmpty(container, view);
+      appendCoachDiagram(container, data);
       return;
     }
 
@@ -257,32 +687,21 @@
     }
 
     if (view === 'running') {
-      const status = valueFor(data, ['currentPosition', 'currentPos', 'cpos', 'currentStatus', 'status']);
-      if (!status) {
-        appendEmpty(container, view);
-        return;
-      }
-      const card = createCard(trainTitle(data));
-      const position = document.createElement('p');
-      position.className = 'current-position';
-      position.textContent = status;
-      card.appendChild(position);
-      const currentStation = valueFor(data, ['currentStation', 'lastStation', 'stationName']);
-      const nextStation = valueFor(data, ['nextStation', 'nextStationName']);
-      const summary = {};
-      if (currentStation && !status.toLowerCase().includes(currentStation.toLowerCase())) {
-        summary.currentStation = currentStation;
-      }
-      if (nextStation) summary.nextStation = nextStation;
-      appendSummary(card, summary, [
-        ['At station', ['currentStation']],
-        ['Next station', ['nextStation']],
-      ]);
-      container.appendChild(card);
+      if (!appendRunningResult(container, data)) appendEmpty(container, view);
       return;
     }
 
-    if (view === 'schedule' || view === 'route') {
+    if (view === 'schedule') {
+      appendScheduleResult(container, data);
+      return;
+    }
+
+    if (view === 'exceptions') {
+      appendTrainInstances(container, data);
+      return;
+    }
+
+    if (view === 'route') {
       const stops = rowsFor(data, ['schedule', 'stations', 'stops', 'route', 'stns', 'trainSchedule']);
       if (stops.length) {
         const title = trainTitle(data, '');
@@ -300,20 +719,16 @@
       return;
     }
 
-    const stationBoard = view === 'station-board';
+    if (view === 'station-board') {
+      appendStationBoard(container, data);
+      return;
+    }
+
     const rows = rowsFor(data, ['trains', 'results', 'trainList', 'items']);
     const objects = rows.filter(row => row && typeof row === 'object');
     if (objects.length) {
       objects.slice(0, 100).forEach((row, index) => {
-        appendTrainCard(container, row, index, stationBoard ? [
-          ['From', ['sourceStationName', 'fromStationName', 'origin', 'from']],
-          ['To', ['destinationStationName', 'toStationName', 'destination', 'to']],
-          ['Arrival', ['expectedArrival', 'arrivalTime', 'eta', 'sta']],
-          ['Departure', ['expectedDeparture', 'departureTime', 'etd', 'std']],
-          ['Platform', ['platform', 'platformNumber', 'pf']],
-          ['Status', ['trainStatus', 'status', 'currentStatus']],
-          ['Delay', ['delay', 'lateBy', 'delayTime']],
-        ] : trainFields);
+        appendTrainCard(container, row, index, trainFields);
       });
       if (objects.length > 100) {
         const more = document.createElement('p');
@@ -388,6 +803,76 @@
     return `/api/train/${encodeURIComponent(trainNo)}/live?${query}`;
   }, 'running');
 
+  $('runningResults').addEventListener('click', event => {
+    const dateButton = event.target.closest('button[data-running-date]');
+    if (dateButton) {
+      fields.runningDate.value = dateButton.dataset.runningDate;
+      $('runningForm').requestSubmit();
+      return;
+    }
+    if (event.target.closest('button[data-running-refresh]')) {
+      $('runningForm').requestSubmit();
+    }
+  });
+
+  document.querySelectorAll('[data-running-mode]').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('[data-running-mode]').forEach(item => {
+        const active = item === tab;
+        item.classList.toggle('active', active);
+        item.setAttribute('aria-selected', String(active));
+      });
+      const stationBasis = tab.dataset.runningMode === 'station';
+      $('runningStationField').hidden = !stationBasis;
+      $('runningDateField').hidden = stationBasis;
+      $('runningDate').required = !stationBasis;
+      $('runningFrom').required = stationBasis;
+    });
+  });
+
+  attachForm('liveStationForm', 'liveStationResults', 'live station board', () => {
+    const code = stationCode(fields.liveStationCode.value);
+    const toCode = fields.liveStationTo.value ? stationCode(fields.liveStationTo.value) : '';
+    if (!code) throw new Error('Choose a station suggestion or enter a valid station code.');
+    if (fields.liveStationTo.value && !toCode) throw new Error('Enter a valid destination station code.');
+    const hours = document.querySelector('input[name="liveHours"]:checked').value;
+    const query = new URLSearchParams({ mode: 'live', hours });
+    if (toCode) query.set('to', toCode);
+    return `/api/station/${encodeURIComponent(code)}?${query}`;
+  }, 'station-board');
+
+  $('clearLiveStation').addEventListener('click', () => {
+    fields.liveStationCode.value = '';
+    fields.liveStationTo.value = '';
+    document.querySelector('input[name="liveHours"][value="4"]').checked = true;
+    $('liveStationResults').replaceChildren();
+  });
+
+  $('swapStations').addEventListener('click', () => {
+    const from = fields.betweenFrom.value;
+    fields.betweenFrom.value = fields.betweenTo.value;
+    fields.betweenTo.value = from;
+  });
+  $('clearBetween').addEventListener('click', () => {
+    fields.betweenFrom.value = '';
+    fields.betweenTo.value = '';
+    $('betweenResults').replaceChildren();
+  });
+
+  $('exceptionForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const trainNo = trainNumber(fields.exceptionTrain.value);
+    if (!trainNo) {
+      $('exceptionResults').replaceChildren();
+      const message = document.createElement('p');
+      message.className = 'result-error';
+      message.textContent = 'Enter a valid train number of 4 to 6 digits.';
+      $('exceptionResults').appendChild(message);
+      return;
+    }
+    getData(`/api/train/${encodeURIComponent(trainNo)}/details`, 'exceptionResults', 'train instances and exceptions', 'exceptions');
+  });
+
   $('routeStations').addEventListener('click', () => {
     const trainNo = trainNumber(fields.runningTrain.value);
     if (!trainNo) {
@@ -452,6 +937,26 @@
     }
   });
 
+  $('liveStationResults').addEventListener('click', event => {
+    const button = event.target.closest('button[data-train]');
+    if (!button) return;
+    const trainNo = button.dataset.train;
+    if (button.dataset.action === 'schedule' || button.dataset.action === 'coach') {
+      fields.scheduleTrain.value = trainNo;
+      $('schedule').scrollIntoView({ behavior: 'smooth' });
+      if (button.dataset.action === 'coach') $('coachButton').click();
+      else $('scheduleForm').requestSubmit();
+      return;
+    }
+    if (button.dataset.action === 'running') {
+      fields.runningTrain.value = trainNo;
+      const startDate = new Date(button.dataset.startDate || '');
+      if (!Number.isNaN(startDate.getTime())) fields.runningDate.value = localDateValue(startDate);
+      $('running').scrollIntoView({ behavior: 'smooth' });
+      $('runningForm').requestSubmit();
+    }
+  });
+
   function renderData(container, data, view) {
     renderDataBase(container, data, view);
     if (view !== 'between') return;
@@ -472,7 +977,8 @@
         button.type = 'button';
         button.dataset.action = action;
         button.dataset.train = trainNo;
-        button.textContent = label;
+        const icon = action === 'running' ? 'train' : action === 'schedule' ? 'calendar' : 'ticket';
+        AppIcons.setButton(button, icon, label);
         actions.appendChild(button);
       });
       cards[index].appendChild(actions);
@@ -513,4 +1019,5 @@
   suggestions('scheduleTrain', '/api/trains', 'train');
   suggestions('runningTrain', '/api/trains', 'train');
   suggestions('fareTrain', '/api/trains', 'train');
+  suggestions('exceptionTrain', '/api/trains', 'train');
 })();

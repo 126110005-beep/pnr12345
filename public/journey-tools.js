@@ -84,14 +84,14 @@
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'small-button';
-      edit.textContent = 'Open';
+      AppIcons.setButton(edit, 'route', 'Open');
       edit.setAttribute('aria-label', `Open ${trip.train || 'journey'} on ${trip.date}`);
       edit.addEventListener('click', () => showTrip(trip.id));
 
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'small-button danger';
-      remove.textContent = 'Delete';
+      AppIcons.setButton(remove, 'trash', 'Delete');
       remove.addEventListener('click', () => deleteTrip(trip.id));
       row.append(open, edit, remove);
       list.appendChild(row);
@@ -167,7 +167,7 @@
     $('tripForm').reset();
     $('date').min = localDateValue(new Date());
     editingTripId = '';
-    $('saveTrip').textContent = 'Save journey';
+    AppIcons.setLabel($('saveTrip'), 'Save journey');
     $('cancelEdit').hidden = true;
   }
 
@@ -206,7 +206,7 @@
     $('travelClass').value = classes.includes(trip.travelClass) ? trip.travelClass : '';
     $('quota').value = trip.quota || '';
     editingTripId = trip.id;
-    $('saveTrip').textContent = 'Save changes';
+    AppIcons.setLabel($('saveTrip'), 'Save changes');
     $('cancelEdit').hidden = false;
     $('tripForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('train').focus();
@@ -244,7 +244,7 @@
       const use = document.createElement('button');
       use.type = 'button';
       use.className = 'small-button';
-      use.textContent = 'Use in form';
+      AppIcons.setButton(use, 'user', 'Use in form');
       use.addEventListener('click', () => {
         $('traveler').value = profile.name;
         $('travelerMobile').value = profile.mobile;
@@ -253,7 +253,7 @@
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'small-button danger';
-      remove.textContent = 'Delete';
+      AppIcons.setButton(remove, 'trash', 'Delete');
       remove.addEventListener('click', () => {
         profiles = profiles.filter(item => item.id !== profile.id);
         if (writeList(PROFILES_KEY, profiles)) {
@@ -308,7 +308,7 @@
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'small-button danger';
-      remove.textContent = 'Remove';
+      AppIcons.setButton(remove, 'trash', 'Remove');
       remove.addEventListener('click', () => {
         const current = trips.find(item => item.id === activeTripId);
         if (!current) return;
@@ -503,8 +503,8 @@
     document.body.classList.toggle('high-contrast', !!preferences.highContrast);
     $('textSize').setAttribute('aria-pressed', String(!!preferences.largeText));
     $('contrast').setAttribute('aria-pressed', String(!!preferences.highContrast));
-    $('textSize').textContent = preferences.largeText ? 'Standard text' : 'Larger text';
-    $('contrast').textContent = preferences.highContrast ? 'Standard contrast' : 'High contrast';
+    AppIcons.setLabel($('textSize'), preferences.largeText ? 'Standard text' : 'Larger text');
+    AppIcons.setLabel($('contrast'), preferences.highContrast ? 'Standard contrast' : 'High contrast');
   }
 
   function savePreference(name, value) {

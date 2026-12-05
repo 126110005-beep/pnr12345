@@ -126,15 +126,17 @@ async function liveTrainStations(trainNo) {
   return liveTrainStatus({ trainNo });
 }
 
-async function stationInfo(code, mode) {
+async function stationInfo(code, mode, distance = 50, hours = 4, toStation = '') {
   if (mode === 'details') {
     const name = stationNames[code];
     if (!name) throw new RailApiError('Station code not found.', 404);
     return { data: { station_code: code, station_name: name }, fetchedAt: new Date().toISOString(), cached: false };
   }
   if (mode === 'live') {
-    return callService(`/station/${encodeURIComponent(code)}/live?hours=4`, {
-      cacheKey: `rail:station-live:${code}`, ttl: CACHE_TIMES.station,
+    const query = new URLSearchParams({ hours: String(hours) });
+    if (toStation) query.set('to', toStation);
+    return callService(`/station/${encodeURIComponent(code)}/live?${query}`, {
+      cacheKey: `rail:station-live:${code}:${hours}:${toStation}`, ttl: CACHE_TIMES.station,
     });
   }
   throw unsupported(mode === 'nearby' ? 'Nearby stations' : 'Trains-through-station list');
