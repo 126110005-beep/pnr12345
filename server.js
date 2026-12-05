@@ -15,6 +15,16 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 app.use(express.json({ limit: '500kb' }));
 
+app.use((error, req, res, next) => {
+  if (error instanceof SyntaxError && 'body' in error) {
+    return res.status(400).json({ error: 'Request body must be valid JSON.' });
+  }
+  if (error && error.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request body is too large.' });
+  }
+  return next(error);
+});
+
 // While USE_MOCK is true, the app returns fake data without calling NTES.
 const USE_MOCK = process.env.USE_MOCK !== 'false';
 
@@ -38,11 +48,32 @@ function officerAuthorized(req) {
 
 app.post('/api/requisitions', async (req, res) => {
   try {
+    req.body = req.body && typeof req.body === 'object' ? req.body : {};
     const required = ['pnr', 'requestOf', 'train', 'date', 'berths', 'cls', 'from', 'to', 'passenger', 'mobile'];
-    const missing = required.filter(key => !String(req.body[key] || '').trim());
+    const missing = required.filter(key => !String(req.body[key] ?? '').trim());
     if (missing.length) return res.status(400).json({ error: 'Complete all required requisition fields before submitting.' });
     if (!/^\d{10}$/.test(String(req.body.pnr))) return res.status(400).json({ error: 'PNR must be exactly 10 digits.' });
     if (!/^[6-9]\d{9}$/.test(String(req.body.mobile))) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number.' });
+    const trainNumber = String(req.body.train).trim().split(/\s+-\s*/)[0];
+    if (!/^\d{4,6}$/.test(trainNumber)) {
+      return res.status(400).json({ error: 'Enter a valid train number.' });
+    }
+    const berths = Number(req.body.berths);
+    if (!Number.isInteger(berths) || berths < 1 || berths > 99) {
+      return res.status(400).json({ error: 'Berths must be a whole number from 1 to 99.' });
+    }
+    if (!validRequisitionDate(String(req.body.date))) {
+      return res.status(400).json({ error: 'Enter a valid journey date as DD-MM-YYYY.' });
+    }
+    if (!validStationCode(String(req.body.from).split(/\s+-\s*/)[0])) {
+      return res.status(400).json({ error: 'Enter a valid source station code.' });
+    }
+    if (!validStationCode(String(req.body.to).split(/\s+-\s*/)[0])) {
+      return res.status(400).json({ error: 'Enter a valid destination station code.' });
+    }
+    if (!['1A', '2A', '3A', '3E', 'SL', 'CC', 'EC', '2S'].includes(String(req.body.cls).trim().toUpperCase())) {
+      return res.status(400).json({ error: 'Select a supported travel class.' });
+    }
 
     const reference = await requisitions.create(req.body);
     res.status(201).json({
@@ -73,6 +104,7 @@ app.get('/api/requisitions', async (req, res) => {
 app.patch('/api/requisitions/:reference', async (req, res) => {
   if (!officerAuthorized(req)) return res.status(401).json({ error: 'Officer authorization required.' });
   const allowed = ['Submitted', 'Received', 'Pending', 'Approved', 'Declined'];
+  req.body = req.body && typeof req.body === 'object' ? req.body : {};
   const status = String(req.body.status || '');
   if (!allowed.includes(status)) return res.status(400).json({ error: 'Invalid requisition status.' });
   try {
@@ -116,6 +148,16 @@ app.get('/api/trains', async (req, res) => {
 
 function validStationCode(value) {
   return /^[A-Z0-9]{2,6}$/.test(String(value || '').trim().toUpperCase());
+}
+
+function validRequisitionDate(value) {
+  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(String(value || '').trim());
+  if (!match) return false;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 }
 
 function validTrainNumber(value) {
@@ -348,8 +390,8 @@ app.get('/api/pnr/:pnr', async (req, res) => {
     if (err.statusCode === 404) {
       return res.status(404).json({ error: err.message });
     }
-    if (err.statusCode === 503) {
-      return res.status(503).json({ error: err.message });
+    if ([503, 504].includes(err.statusCode)) {
+      return res.status(err.statusCode).json({ error: err.message });
     }
     res
       .status(502)
@@ -377,4 +419,9 @@ function startServer() {
   });
 }
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = app;
+module.exports.startServer = startServer;
