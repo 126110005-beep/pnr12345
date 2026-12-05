@@ -436,6 +436,211 @@
     border-radius: 13px;
   }
 
+  /* Premium rail-product layout refinements */
+  .train-page .wrap {
+    max-width: 1120px;
+    padding-top: 20px;
+  }
+
+  .train-page .hero {
+    max-width: 760px;
+    margin-inline: auto;
+  }
+
+  .train-page .feature-nav {
+    position: sticky;
+    top: 10px;
+    z-index: 30;
+  }
+
+  .train-page .feature-nav .dropdown-menu {
+    width: 100%;
+  }
+
+  .train-page .feature-nav .dropdown-menu > summary {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .train-page .feature-nav .dropdown-menu-panel {
+    width: 100%;
+    max-width: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .train-page .wrap > .panel {
+    position: relative;
+    overflow: hidden;
+    padding: 24px;
+  }
+
+  .train-page .wrap > .panel::before {
+    position: absolute;
+    top: 0;
+    left: 24px;
+    width: 72px;
+    height: 3px;
+    background: linear-gradient(90deg, #d0aa62, #f1d99d);
+    content: "";
+    border-radius: 0 0 999px 999px;
+  }
+
+  .train-page .form-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .train-page .form-grid > .button.wide {
+    grid-column: auto;
+  }
+
+  .train-page .inline-form {
+    align-items: end;
+  }
+
+  .train-page input,
+  .train-page select {
+    min-height: 48px;
+    border-radius: 12px;
+    box-shadow: inset 0 1px 2px rgba(20, 40, 75, 0.04);
+  }
+
+  .train-page input:focus,
+  .train-page select:focus {
+    border-color: #c39b50;
+    box-shadow: 0 0 0 4px rgba(208, 170, 98, 0.18);
+    outline: none;
+  }
+
+  .train-page .button {
+    min-height: 48px;
+    border-radius: 12px;
+    letter-spacing: 0.01em;
+  }
+
+  .train-page .button.primary,
+  .train-page .button.secondary {
+    box-shadow: 0 8px 18px rgba(20, 40, 75, 0.16);
+  }
+
+  .train-page .result-card,
+  .train-page .run-result-head {
+    border-radius: 16px;
+    box-shadow: 0 10px 26px rgba(20, 40, 75, 0.08);
+  }
+
+  .train-page .loading {
+    min-height: 52px;
+    background:
+      linear-gradient(90deg, #f3efe6 25%, #fffaf0 50%, #f3efe6 75%);
+    background-size: 200% 100%;
+    animation: premium-loading 1.25s ease-in-out infinite;
+  }
+
+  .journey-page .wrap {
+    max-width: 1120px;
+  }
+
+  .journey-page .wrap > .panel {
+    position: relative;
+    overflow: hidden;
+    padding: 24px;
+  }
+
+  .journey-page .wrap > .panel::before {
+    position: absolute;
+    top: 0;
+    left: 24px;
+    width: 72px;
+    height: 3px;
+    background: linear-gradient(90deg, #d0aa62, #f1d99d);
+    content: "";
+    border-radius: 0 0 999px 999px;
+  }
+
+  .journey-page input,
+  .journey-page select,
+  .journey-page textarea {
+    min-height: 48px;
+    border-radius: 12px;
+  }
+
+  .journey-page .button,
+  .journey-page .small-button,
+  .journey-page .text-button {
+    border-radius: 12px;
+  }
+
+  .journey-page .trip-item,
+  .journey-page .profile-item,
+  .journey-page .expense-item,
+  .journey-page .help-card {
+    border-radius: 12px;
+  }
+
+  .status-page .wrap {
+    max-width: 760px;
+  }
+
+  .status-page .hero {
+    margin-top: 22px;
+  }
+
+  .status-page .search input,
+  .status-page .go {
+    min-height: 62px;
+  }
+
+  .status-page .card {
+    border-radius: 22px;
+  }
+
+  @keyframes premium-loading {
+    to { background-position: -200% 0; }
+  }
+
+  @media (max-width: 760px) {
+    .train-page .wrap {
+      padding-inline: 12px;
+    }
+
+    .train-page .wrap > .panel,
+    .journey-page .wrap > .panel {
+      padding: 18px 14px;
+    }
+
+    .train-page .feature-nav .dropdown-menu-panel {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .train-page .form-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .train-page .form-grid > .button.wide {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .train-page .feature-nav .dropdown-menu-panel,
+    .train-page .form-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .train-page .form-grid > .button.wide {
+      grid-column: auto;
+    }
+
+    .status-page .search {
+      flex-direction: column;
+    }
+
+    .status-page .go {
+      width: 100%;
+    }
+  }
+
   .feature-nav a {
     flex: 1 1 auto;
     justify-content: center;
