@@ -222,18 +222,15 @@ app.get('/api/train/:trainNo/live', (req, res) => {
   if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
   const mode = String(req.query.mode || 'status');
   if (!['status', 'stations'].includes(mode)) return res.status(400).json({ error: 'Mode must be status or stations.' });
-  const from = String(req.query.from || '').trim().toUpperCase();
-  if (from && !validStationCode(from)) return res.status(400).json({ error: 'Enter a valid station code.' });
   const date = String(req.query.date || '');
   if (mode === 'status' && !date) return res.status(400).json({ error: 'Journey date is required for running status.' });
   if (mode === 'stations') return sendRailResult(res, () => railEnquiries.liveTrainStations(trainNo));
-  return sendRailResult(res, () => railEnquiries.liveTrainStatus({ trainNo, from, date }));
+  return sendRailResult(res, () => railEnquiries.liveTrainStatus({ trainNo, date }));
 });
 
 app.get('/api/station/:code', (req, res) => {
   const code = String(req.params.code || '').trim().toUpperCase();
   const mode = String(req.query.mode || 'details');
-  const distance = Number(req.query.km || 50);
   const hours = Number(req.query.hours || 4);
   const toStation = String(req.query.to || '').trim().toUpperCase();
   if (!validStationCode(code)) return res.status(400).json({ error: 'Enter a valid station code.' });
@@ -246,7 +243,7 @@ app.get('/api/station/:code', (req, res) => {
   if (toStation && (!validStationCode(toStation) || toStation === code)) {
     return res.status(400).json({ error: 'Enter a valid destination station different from the selected station.' });
   }
-  return sendRailResult(res, () => railEnquiries.stationInfo(code, mode, distance, hours, toStation));
+  return sendRailResult(res, () => railEnquiries.stationInfo(code, mode, hours, toStation));
 });
 
 // Simple in-memory cache: the same PNR checked again within 10 minutes

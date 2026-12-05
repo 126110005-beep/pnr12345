@@ -49,18 +49,11 @@
 
     <section class="panel" id="running" tabindex="-1" aria-labelledby="runningTitle">
       <div class="section-head"><div><p class="eyebrow">Spot your train</p><h2 id="runningTitle">Live train running status</h2></div></div>
-      <div class="ntes-tabs" role="tablist" aria-label="Spot your train mode">
-        <button class="ntes-tab active" type="button" role="tab" aria-selected="true" data-running-mode="instances" data-icon="train">Train instances</button>
-        <button class="ntes-tab" type="button" role="tab" aria-selected="false" data-running-mode="station" data-icon="location">Journey station basis</button>
-      </div>
       <form id="runningForm" class="form-grid" novalidate>
         <label>Train No./Name
           <input id="runningTrain" list="trainList" inputmode="numeric" placeholder="Train No./Name" required />
         </label>
         <label id="runningDateField">Journey date <input id="runningDate" type="date" required /></label>
-        <label id="runningStationField" hidden>Journey station code
-          <input id="runningFrom" list="stationList" placeholder="Station code" />
-        </label>
         <button class="button secondary" type="submit" data-icon="search">Check running status</button>
         <button class="button secondary" id="routeStations" type="button" data-icon="route">Show train route</button>
       </form>

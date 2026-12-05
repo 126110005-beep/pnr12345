@@ -8,7 +8,6 @@
     scheduleTrain: $('scheduleTrain'),
     runningTrain: $('runningTrain'),
     runningDate: $('runningDate'),
-    runningFrom: $('runningFrom'),
     liveStationCode: $('liveStationCode'),
     liveStationTo: $('liveStationTo'),
     stationCode: $('stationCode'),
@@ -788,12 +787,9 @@
 
   attachForm('runningForm', 'runningResults', 'running status', () => {
     const trainNo = trainNumber(fields.runningTrain.value);
-    const from = stationCode(fields.runningFrom.value);
     if (!trainNo) throw new Error('Enter a valid train number of 4 to 6 digits.');
     if (!fields.runningDate.value) throw new Error('Choose the journey date.');
-    if (fields.runningFrom.value && !from) throw new Error('Enter a valid station code.');
     const query = new URLSearchParams({ mode: 'status', date: fields.runningDate.value });
-    if (from) query.set('from', from);
     return `/api/train/${encodeURIComponent(trainNo)}/live?${query}`;
   }, 'running');
 
@@ -807,21 +803,6 @@
     if (event.target.closest('button[data-running-refresh]')) {
       $('runningForm').requestSubmit();
     }
-  });
-
-  document.querySelectorAll('[data-running-mode]').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('[data-running-mode]').forEach(item => {
-        const active = item === tab;
-        item.classList.toggle('active', active);
-        item.setAttribute('aria-selected', String(active));
-      });
-      const stationBasis = tab.dataset.runningMode === 'station';
-      $('runningStationField').hidden = !stationBasis;
-      $('runningDateField').hidden = stationBasis;
-      $('runningDate').required = !stationBasis;
-      $('runningFrom').required = stationBasis;
-    });
   });
 
   attachForm('liveStationForm', 'liveStationResults', 'live station board', () => {
@@ -981,7 +962,6 @@
 
   suggestions('betweenFrom', '/api/stations', 'station');
   suggestions('betweenTo', '/api/stations', 'station');
-  suggestions('runningFrom', '/api/stations', 'station');
   suggestions('stationCode', '/api/stations', 'station');
   suggestions('scheduleTrain', '/api/trains', 'train');
   suggestions('runningTrain', '/api/trains', 'train');

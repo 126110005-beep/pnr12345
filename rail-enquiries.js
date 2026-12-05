@@ -123,7 +123,7 @@ async function liveTrainStations(trainNo) {
   return liveTrainStatus({ trainNo });
 }
 
-async function stationInfo(code, mode, distance = 50, hours = 4, toStation = '') {
+async function stationInfo(code, mode, hours = 4, toStation = '') {
   if (mode === 'details') {
     const name = stationNames[code];
     if (!name) throw new RailApiError('Station code not found.', 404);
