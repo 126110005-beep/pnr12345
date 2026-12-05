@@ -52,7 +52,5 @@ process is not kept alive between requests. Vercel's free Hobby allowances are
 subject to its current usage limits. NTES availability, response times, and
 captcha behavior are outside this app's control.
 
-The NTES source does not provide fare quotes, nearby-station results, or
-trains-at-station results. Those controls remain visible and report that the
-requested enquiry is unavailable. Requisition submission and the officer
-inbox also require a configured Turso database.
+The app exposes only enquiries supported by the NTES source. Requisition
+submission and the officer inbox require a configured Turso database.

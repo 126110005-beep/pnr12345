@@ -1,6 +1,6 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const dateIds = ['betweenDate', 'runningDate', 'fareDate'];
+  const dateIds = ['betweenDate', 'runningDate'];
   const fields = {
     betweenFrom: $('betweenFrom'),
     betweenTo: $('betweenTo'),
@@ -13,12 +13,6 @@
     liveStationTo: $('liveStationTo'),
     stationCode: $('stationCode'),
     exceptionTrain: $('exceptionTrain'),
-    fareFrom: $('fareFrom'),
-    fareTo: $('fareTo'),
-    fareTrain: $('fareTrain'),
-    fareClass: $('fareClass'),
-    fareQuota: $('fareQuota'),
-    fareDate: $('fareDate'),
   };
 
   function localDateValue(date) {
@@ -887,29 +881,12 @@
     getData(`/api/train/${encodeURIComponent(trainNo)}/live?${query}`, 'runningResults', 'train route', 'route');
   });
 
-  $('stationMode').addEventListener('change', () => {
-    $('radiusField').hidden = $('stationMode').value !== 'nearby';
-  });
   attachForm('stationForm', 'stationResults', 'station information', () => {
     const code = stationCode(fields.stationCode.value);
     if (!code) throw new Error('Choose a station suggestion or enter a valid station code.');
     const query = new URLSearchParams({ mode: $('stationMode').value });
-    if (query.get('mode') === 'nearby') query.set('km', $('stationRadius').value);
     return `/api/station/${encodeURIComponent(code)}?${query}`;
   }, () => $('stationMode').value === 'live' ? 'station-board' : 'station-details');
-
-  attachForm('fareForm', 'fareResults', 'fare', () => {
-    const from = stationCode(fields.fareFrom.value);
-    const to = stationCode(fields.fareTo.value);
-    const trainNo = fields.fareTrain.value ? trainNumber(fields.fareTrain.value) : '';
-    if (!from || !to || from === to) throw new Error('Choose two different stations or enter valid station codes.');
-    if (fields.fareTrain.value && !trainNo) throw new Error('Enter a valid train number of 4 to 6 digits.');
-    const query = new URLSearchParams({ from, to, date: fields.fareDate.value });
-    if (trainNo) query.set('trainNo', trainNo);
-    if (fields.fareClass.value) query.set('class', fields.fareClass.value);
-    if (fields.fareQuota.value) query.set('quota', fields.fareQuota.value);
-    return `/api/fare?${query}`;
-  }, 'fare');
 
   function selectTrainAndNavigate(trainNo, section) {
     if (section === 'schedule') {
@@ -928,13 +905,6 @@
     const trainNo = button.dataset.train;
     if (button.dataset.action === 'schedule') selectTrainAndNavigate(trainNo, 'schedule');
     if (button.dataset.action === 'running') selectTrainAndNavigate(trainNo, 'running');
-    if (button.dataset.action === 'fare') {
-      fields.fareTrain.value = trainNo;
-      fields.fareFrom.value = fields.betweenFrom.value;
-      fields.fareTo.value = fields.betweenTo.value;
-      fields.fareDate.value = fields.betweenDate.value;
-      $('fare').scrollIntoView({ behavior: 'smooth' });
-    }
   });
 
   $('liveStationResults').addEventListener('click', event => {
@@ -971,13 +941,12 @@
       [
         ['schedule', 'View schedule'],
         ['running', 'Running status'],
-        ['fare', 'Fare enquiry'],
       ].forEach(([action, label]) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.dataset.action = action;
         button.dataset.train = trainNo;
-        const icon = action === 'running' ? 'train' : action === 'schedule' ? 'calendar' : 'ticket';
+        const icon = action === 'running' ? 'train' : 'calendar';
         AppIcons.setButton(button, icon, label);
         actions.appendChild(button);
       });
@@ -1014,10 +983,7 @@
   suggestions('betweenTo', '/api/stations', 'station');
   suggestions('runningFrom', '/api/stations', 'station');
   suggestions('stationCode', '/api/stations', 'station');
-  suggestions('fareFrom', '/api/stations', 'station');
-  suggestions('fareTo', '/api/stations', 'station');
   suggestions('scheduleTrain', '/api/trains', 'train');
   suggestions('runningTrain', '/api/trains', 'train');
-  suggestions('fareTrain', '/api/trains', 'train');
   suggestions('exceptionTrain', '/api/trains', 'train');
 })();

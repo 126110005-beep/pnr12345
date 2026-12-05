@@ -28,7 +28,7 @@
     <header class="hero">
       <p class="eyebrow">Live enquiries through the NTES service</p>
       <h1>Train <span>Enquiries</span></h1>
-      <p>Find trains, fares, schedules, coach position, running details and station information.</p>
+      <p>Find trains, schedules, coach position, running details and station information.</p>
     </header>
     <p class="privacy" role="note">Live enquiries use the NTES service through this app's backend. Results can be delayed, incomplete, or unavailable. Confirm time-sensitive information with official railway channels.</p>
     <p id="pageMessage" class="message" role="status" aria-live="polite"></p>
@@ -43,7 +43,6 @@
           <a href="#between" data-icon="swap">Trains b/w stations</a>
           <a href="#exception" data-icon="warning">Train exceptions</a>
           <a href="#station" data-icon="location">Station information</a>
-          <a href="#fare" data-icon="ticket">Fare enquiry</a>
         </div>
       </details>
     </nav>
@@ -131,7 +130,7 @@
     </section>
 
     <section class="panel" id="station" tabindex="-1" aria-labelledby="stationTitle">
-      <div class="section-head"><div><p class="eyebrow">Station information</p><h2 id="stationTitle">Station board and nearby stations</h2></div></div>
+      <div class="section-head"><div><p class="eyebrow">Station information</p><h2 id="stationTitle">Station details</h2></div></div>
       <form id="stationForm" class="inline-form" novalidate>
         <label>Station code
           <input id="stationCode" list="stationList" placeholder="Station code" required />
@@ -139,54 +138,15 @@
         <label>Enquiry
           <select id="stationMode">
             <option value="live">Live station board</option>
-            <option value="trains">Trains at station</option>
             <option value="details">Station details</option>
-            <option value="nearby">Nearby stations</option>
           </select>
-        </label>
-        <label id="radiusField" hidden>Nearby radius
-          <select id="stationRadius"><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option><option value="200">200 km</option></select>
         </label>
         <button class="button secondary" type="submit" data-icon="search">Check station</button>
       </form>
       <div id="stationResults" class="result-area" role="region" aria-label="Station information results" aria-live="polite"></div>
     </section>
 
-    <section class="panel" id="fare" tabindex="-1" aria-labelledby="fareTitle">
-      <div class="section-head"><div><p class="eyebrow">Ticket planning</p><h2 id="fareTitle">Fare enquiry</h2></div></div>
-      <form id="fareForm" class="form-grid" novalidate>
-        <label>From station code or name
-          <input id="fareFrom" list="stationList" placeholder="Station code" required />
-        </label>
-        <label>To station code or name
-          <input id="fareTo" list="stationList" placeholder="Station code" required />
-        </label>
-        <label>Train number (optional)
-          <input id="fareTrain" list="trainList" inputmode="numeric" placeholder="Optional" />
-        </label>
-        <label>Class
-          <select id="fareClass">
-            <option value="">All / provider default</option>
-            <option value="1A">1A - First AC</option><option value="2A">2A - AC 2 Tier</option>
-            <option value="3A">3A - AC 3 Tier</option><option value="3E">3E - AC 3 Economy</option>
-            <option value="SL">SL - Sleeper</option><option value="CC">CC - Chair Car</option>
-            <option value="EC">EC - Executive Chair Car</option><option value="2S">2S - Second Sitting</option>
-          </select>
-        </label>
-        <label>Quota
-          <select id="fareQuota">
-            <option value="">Provider default</option><option value="GN">General</option>
-            <option value="TQ">Tatkal</option><option value="PT">Premium Tatkal</option>
-            <option value="LD">Ladies</option><option value="SS">Senior Citizen</option>
-          </select>
-        </label>
-        <label>Journey date <input id="fareDate" type="date" required /></label>
-        <button class="button secondary wide" type="submit" data-icon="ticket">Check fare</button>
-      </form>
-      <div id="fareResults" class="result-area" role="region" aria-label="Fare enquiry results" aria-live="polite"></div>
-      <p class="subtext">The NTES service does not provide fare quotes or a multi-day availability calendar. Confirm fares and availability with official railway channels.</p>
-    </section>
-    <p class="api-note">Station search and station details use bundled data. Live rail enquiries depend on the NTES service; fare, nearby-station, and trains-at-station queries are not available from this source.</p>
+    <p class="api-note">Station search and station details use bundled data. Live rail enquiries depend on the NTES service.</p>
     <datalist id="stationList"></datalist>
     <datalist id="trainList"></datalist>
   </main>

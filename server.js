@@ -237,11 +237,8 @@ app.get('/api/station/:code', (req, res) => {
   const hours = Number(req.query.hours || 4);
   const toStation = String(req.query.to || '').trim().toUpperCase();
   if (!validStationCode(code)) return res.status(400).json({ error: 'Enter a valid station code.' });
-  if (!['details', 'live', 'nearby', 'trains'].includes(mode)) {
-    return res.status(400).json({ error: 'Station mode must be details, live, nearby or trains.' });
-  }
-  if (mode === 'nearby' && (!Number.isInteger(distance) || distance < 1 || distance > 200)) {
-    return res.status(400).json({ error: 'Nearby station radius must be from 1 to 200 km.' });
+  if (!['details', 'live'].includes(mode)) {
+    return res.status(400).json({ error: 'Station mode must be details or live.' });
   }
   if (mode === 'live' && (![2, 4, 8].includes(hours))) {
     return res.status(400).json({ error: 'Live station hours must be 2, 4 or 8.' });
@@ -250,26 +247,6 @@ app.get('/api/station/:code', (req, res) => {
     return res.status(400).json({ error: 'Enter a valid destination station different from the selected station.' });
   }
   return sendRailResult(res, () => railEnquiries.stationInfo(code, mode, distance, hours, toStation));
-});
-
-app.get('/api/fare', (req, res) => {
-  const from = String(req.query.from || '').trim().toUpperCase();
-  const to = String(req.query.to || '').trim().toUpperCase();
-  const trainNo = String(req.query.trainNo || '').trim();
-  const travelClass = String(req.query.class || '').trim().toUpperCase();
-  const quota = String(req.query.quota || '').trim().toUpperCase();
-  const date = String(req.query.date || '');
-  if (!validStationCode(from) || !validStationCode(to) || from === to) {
-    return res.status(400).json({ error: 'Enter two different valid station codes.' });
-  }
-  if (trainNo && !validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
-  if (travelClass && !['1A', '2A', '3A', '3E', 'SL', 'CC', 'EC', '2S'].includes(travelClass)) {
-    return res.status(400).json({ error: 'Select a supported travel class.' });
-  }
-  if (quota && !['GN', 'TQ', 'PT', 'LD', 'SS', 'DF', 'HP', 'PH'].includes(quota)) {
-    return res.status(400).json({ error: 'Select a supported quota code.' });
-  }
-  return sendRailResult(res, () => railEnquiries.fare({ from, to, trainNo, travelClass, quota, date }));
 });
 
 // Simple in-memory cache: the same PNR checked again within 10 minutes

@@ -84,9 +84,6 @@ async function callService(path, { cacheKey, ttl, timeoutMs = 60000 } = {}) {
   return { ...result, cached: false };
 }
 
-const unsupported = what => new RailApiError(
-  `${what} is not available from the free NTES source.`, 501);
-
 async function trainsBetween(from, to, date) {
   const day = providerDate(date);
   const query = new URLSearchParams({ from, to, date: day });
@@ -139,11 +136,7 @@ async function stationInfo(code, mode, distance = 50, hours = 4, toStation = '')
       cacheKey: `rail:station-live:${code}:${hours}:${toStation}`, ttl: CACHE_TIMES.station,
     });
   }
-  throw unsupported(mode === 'nearby' ? 'Nearby stations' : 'Trains-through-station list');
-}
-
-async function fare() {
-  throw unsupported('Fare enquiry');
+  throw new RailApiError('Station enquiry mode is not supported.', 400);
 }
 
 // ---- used by server.js ----
@@ -188,7 +181,6 @@ module.exports = {
   trainSchedule,
   coachPosition,
   trainDetails,
-  fare,
   liveTrainStations,
   liveTrainStatus,
   stationInfo,
