@@ -45,17 +45,18 @@ const SIGNER_KEY = 'ns871a-signer';
 const RULES = {
   pnr: v => /^\d{10}$/.test(v) || 'PNR must be exactly 10 digits.',
   mobile: v => /^[6-9]\d{9}$/.test(v) || 'Enter a valid 10-digit mobile number.',
-  berths: v => (+v >= 1 && +v <= 99) || 'Enter a number from 1 to 99.',
+  berths: v => (Number.isInteger(Number(v)) && +v >= 1 && +v <= 99) || 'Enter a whole number from 1 to 99.',
   date: v => {
-    const m = /^(\d{2})[-/](\d{2})[-/](\d{4})$/.exec(v);
+    const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(v);
     if (!m) return 'Enter the date as DD-MM-YYYY.';
     const day = Number(m[1]), month = Number(m[2]), year = Number(m[3]);
     const parsed = new Date(year, month - 1, day);
     return parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day
       || 'Enter a valid date.';
   },
-  from: v => /^[A-Za-z0-9]{1,6}(?:\s*-\s*[A-Za-z][A-Za-z0-9 .'-]*)?$/.test(v) || 'Use the station code or code and full name.',
-  to: v => /^[A-Za-z0-9]{1,6}(?:\s*-\s*[A-Za-z][A-Za-z0-9 .'-]*)?$/.test(v) || 'Use the station code or code and full name.',
+  train: v => /^\d{4,6}(?:\s+.+)?$/.test(v) || 'Enter a valid train number, optionally followed by its name.',
+  from: v => /^[A-Za-z0-9]{1,6}(?:\s*-\s*[^\r\n]+)?$/.test(v) || 'Use the station code or code and full name.',
+  to: v => /^[A-Za-z0-9]{1,6}(?:\s*-\s*[^\r\n]+)?$/.test(v) || 'Use the station code or code and full name.',
 };
 
 /* ---------- Build the rows ---------- */
@@ -276,7 +277,7 @@ function formatStation(code, name) {
 }
 // Puts a PNR status result into the form (used by "Fetch details" and by saved PNRs)
 function applyApi(d) {
-  setApiVal('train', [d.trainNumber, d.trainName].filter(Boolean).join(' '));
+  setApiVal('train', [d.trainNumber, d.trainName].filter(Boolean).join(' - '));
   setApiVal('date', toDisplayDate(d.journeyDate));
   setApiVal('cls', toClassCode(d.travelClass));
   setApiVal('from', formatStation(d.from, d.fromName));

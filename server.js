@@ -69,8 +69,8 @@ app.post('/api/requisitions', async (req, res) => {
     if (missing.length) return res.status(400).json({ error: 'Complete all required requisition fields before submitting.' });
     if (!/^\d{10}$/.test(String(req.body.pnr))) return res.status(400).json({ error: 'PNR must be exactly 10 digits.' });
     if (!/^[6-9]\d{9}$/.test(String(req.body.mobile))) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number.' });
-    const trainNumber = String(req.body.train).trim().split(/\s+-\s*/)[0];
-    if (!/^\d{4,6}$/.test(trainNumber)) {
+    const train = String(req.body.train).trim();
+    if (!/^\d{4,6}(?:\s+.+)?$/.test(train)) {
       return res.status(400).json({ error: 'Enter a valid train number.' });
     }
     const berths = Number(req.body.berths);

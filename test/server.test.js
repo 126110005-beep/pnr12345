@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const app = require('../server');
+const requisitions = require('../requisition-store');
 
 async function withServer(callback) {
   const server = app.listen(0);
@@ -45,6 +46,35 @@ test('requisition endpoint rejects missing fields', async () => {
 });
 
 test('requisition endpoint accepts a valid one-character station code', async () => {
+  const originalCreate = requisitions.create;
+  requisitions.create = async () => 'EQ-TEST';
+  try {
+    await withServer(async baseUrl => {
+      const response = await fetch(`${baseUrl}/api/requisitions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pnr: '8156780890',
+          requestOf: 'Test',
+          train: '22973 GIMB PURI SUP',
+          date: '09-12-2026',
+          berths: 1,
+          cls: '3A',
+          from: 'GIMB - GANDHIDHAM BG',
+          to: 'R - RAIPUR JN',
+          passenger: 'Test Passenger',
+          mobile: '9876543210',
+        }),
+      });
+      assert.equal(response.status, 201);
+      assert.equal((await response.json()).reference, 'EQ-TEST');
+    });
+  } finally {
+    requisitions.create = originalCreate;
+  }
+});
+
+test('requisition endpoint rejects a fractional berth count', async () => {
   await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/api/requisitions`, {
       method: 'POST',
@@ -54,15 +84,16 @@ test('requisition endpoint accepts a valid one-character station code', async ()
         requestOf: 'Test',
         train: '22973 - GIMB PURI SUP',
         date: '09-12-2026',
-        berths: 1,
+        berths: 1.5,
         cls: '3A',
-        from: 'GIMB - GANDHIDHAM BG',
-        to: 'R - RAIPUR JN',
+        from: 'GIMB',
+        to: 'R',
         passenger: 'Test Passenger',
         mobile: '9876543210',
       }),
     });
-    assert.equal(response.status, 201);
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, 'Berths must be a whole number from 1 to 99.');
   });
 });
 
