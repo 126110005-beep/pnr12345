@@ -55,16 +55,25 @@ function render(items) {
     const saveButton = card.querySelector('button');
     AppIcons.setButton(saveButton, 'save', 'Save update');
     saveButton.addEventListener('click', async () => {
-      const status = card.querySelector('select').value;
-      const note = card.querySelector('input').value.trim();
-      const response = await request('/api/requisitions/' + encodeURIComponent(item.reference), {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, note }),
-      });
-      const result = await response.json();
-      document.getElementById('message').textContent = response.ok ? 'Requisition updated.' : (result.error || 'Update failed.');
-      if (response.ok) load();
+      const message = document.getElementById('message');
+      saveButton.disabled = true;
+      try {
+        const status = card.querySelector('select').value;
+        const note = card.querySelector('input').value.trim();
+        const response = await request('/api/requisitions/' + encodeURIComponent(item.reference), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status, note }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Update failed.');
+        await load();
+        message.textContent = 'Requisition updated.';
+      } catch (error) {
+        message.textContent = error.message || 'Could not update the requisition.';
+      } finally {
+        saveButton.disabled = false;
+      }
     });
     cards.appendChild(card);
   });

@@ -301,7 +301,14 @@ async function toggleAlerts() {
     return;
   }
   if (Notification.permission === 'default') {
-    const permission = await Notification.requestPermission();
+    let permission;
+    try {
+      permission = await Notification.requestPermission();
+    } catch (error) {
+      console.error('Notification permission request failed:', error instanceof Error ? error.message : String(error));
+      setMsg('Could not request notification permission. Check your browser settings.', true);
+      return;
+    }
     if (permission !== 'granted') {
       setMsg('Notification permission was not granted.', true);
       return;
@@ -333,7 +340,7 @@ async function pollSavedPnrs() {
     try {
       const res = await fetch('/api/pnr/' + entry.pnr);
       const data = await res.json();
-      if (!res.ok) continue;
+      if (!res.ok) throw new Error(`PNR status service returned HTTP ${res.status}.`);
       const key = 'pnr-alert-' + entry.pnr;
       const previous = localStorage.getItem(key);
       const next = statusSignature(data);
@@ -345,7 +352,9 @@ async function pollSavedPnrs() {
       localStorage.setItem(key, next);
       PnrHistory.saveStatus(entry.pnr, data);
       if ($('pnr').value.trim() === entry.pnr) renderStatusHistory(entry.pnr);
-    } catch (e) {}
+    } catch (error) {
+      console.error('Saved PNR alert polling failed:', error instanceof Error ? error.message : String(error));
+    }
   }
   if (entries.length) showHistory();
 }

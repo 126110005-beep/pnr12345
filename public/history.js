@@ -9,14 +9,30 @@ const PnrHistory = (() => {
   const SHOWN = 10;   // how many chips to show
   const MAX_SNAPSHOTS = 20;
 
+  function reportStorageError(message, error) {
+    console.error(message, error instanceof Error ? error.message : String(error));
+    window.dispatchEvent(new CustomEvent('pnr-backup-message', {
+      detail: { message, bad: true },
+    }));
+  }
+
   const read = () => {
     try {
       const list = JSON.parse(localStorage.getItem(KEY) || '[]');
       return Array.isArray(list) ? list : [];
-    } catch (e) { return []; }
+    } catch (error) {
+      reportStorageError('Could not read saved PNR history from this browser.', error);
+      return [];
+    }
   };
   const write = list => {
-    try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX))); } catch (e) {}
+    try {
+      localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX)));
+      return true;
+    } catch (error) {
+      reportStorageError('Could not save PNR history. Browser storage may be full or disabled.', error);
+      return false;
+    }
   };
 
   // Short line under each PNR, e.g. "GIMB to KYQ"
@@ -43,7 +59,7 @@ const PnrHistory = (() => {
       const list = read();
       const old = list.find(e => e.pnr === pnr) || {};
       const entry = { ...old, ...patch, pnr, savedAt: Date.now() };
-      write([entry, ...list.filter(e => e.pnr !== pnr)]);
+      if (!write([entry, ...list.filter(e => e.pnr !== pnr)])) return null;
       return entry;
     },
 
@@ -63,7 +79,7 @@ const PnrHistory = (() => {
       const history = Array.isArray(entry.statusHistory) ? entry.statusHistory : [];
       if (history.length && snapshotSignature(history[history.length - 1]) === snapshotSignature(snapshot)) return entry;
       entry.statusHistory = [...history, snapshot].slice(-MAX_SNAPSHOTS);
-      write(read().map(item => item.pnr === pnr ? entry : item));
+      if (!write(read().map(item => item.pnr === pnr ? entry : item))) return null;
       return entry;
     },
 
@@ -96,18 +112,29 @@ const PnrHistory = (() => {
         merged.set(source.pnr, item);
         imported++;
       });
-      write([...merged.values()].sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0)));
+      if (!write([...merged.values()].sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0)))) {
+        throw new Error('Could not import PNR history because browser storage is unavailable or full.');
+      }
       return imported;
     },
 
     remove(pnr) {
-      write(read().filter(e => e.pnr !== pnr));
-      localStorage.removeItem('pnr-alert-' + pnr);
+      if (!write(read().filter(e => e.pnr !== pnr))) return;
+      try {
+        localStorage.removeItem('pnr-alert-' + pnr);
+      } catch (error) {
+        reportStorageError('Could not remove the saved PNR alert setting from this browser.', error);
+      }
       window.dispatchEvent(new Event('pnr-history-updated'));
     },
     clear() {
-      read().forEach(e => localStorage.removeItem('pnr-alert-' + e.pnr));
-      write([]);
+      const entries = read();
+      if (!write([])) return;
+      try {
+        entries.forEach(e => localStorage.removeItem('pnr-alert-' + e.pnr));
+      } catch (error) {
+        reportStorageError('Could not remove saved PNR alert settings from this browser.', error);
+      }
       window.dispatchEvent(new Event('pnr-history-updated'));
     },
 
