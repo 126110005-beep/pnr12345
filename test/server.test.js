@@ -44,6 +44,28 @@ test('requisition endpoint rejects missing fields', async () => {
   });
 });
 
+test('requisition endpoint accepts a valid one-character station code', async () => {
+  await withServer(async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/requisitions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pnr: '8156780890',
+        requestOf: 'Test',
+        train: '22973 - GIMB PURI SUP',
+        date: '09-12-2026',
+        berths: 1,
+        cls: '3A',
+        from: 'GIMB - GANDHIDHAM BG',
+        to: 'R - RAIPUR JN',
+        passenger: 'Test Passenger',
+        mobile: '9876543210',
+      }),
+    });
+    assert.equal(response.status, 201);
+  });
+});
+
 test('requisition endpoint rejects malformed JSON', async () => {
   await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/api/requisitions`, {

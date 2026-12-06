@@ -54,8 +54,8 @@ const RULES = {
     return parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day
       || 'Enter a valid date.';
   },
-  from: v => /^[A-Za-z]{2,5}(?:\s*-\s*[A-Za-z][A-Za-z .'-]*)?$/.test(v) || 'Use the station code or code and full name.',
-  to: v => /^[A-Za-z]{2,5}(?:\s*-\s*[A-Za-z][A-Za-z .'-]*)?$/.test(v) || 'Use the station code or code and full name.',
+  from: v => /^[A-Za-z0-9]{1,6}(?:\s*-\s*[A-Za-z][A-Za-z0-9 .'-]*)?$/.test(v) || 'Use the station code or code and full name.',
+  to: v => /^[A-Za-z0-9]{1,6}(?:\s*-\s*[A-Za-z][A-Za-z0-9 .'-]*)?$/.test(v) || 'Use the station code or code and full name.',
 };
 
 /* ---------- Build the rows ---------- */

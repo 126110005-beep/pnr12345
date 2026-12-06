@@ -162,7 +162,7 @@ app.get('/api/trains', async (req, res) => {
 });
 
 function validStationCode(value) {
-  return /^[A-Z0-9]{2,6}$/.test(String(value || '').trim().toUpperCase());
+  return /^[A-Z0-9]{1,6}$/.test(String(value || '').trim().toUpperCase());
 }
 
 function validRequisitionDate(value) {
