@@ -160,12 +160,13 @@ async function searchTrains(query) {
 // Station autocomplete runs on the bundled data/stations.json: no network at all.
 function searchStations(query) {
   const q = query.trim().toUpperCase();
-  if (q.length < 2) return [];
+  if (!q) return [];
   const scored = [];
   for (const [code, rawName] of Object.entries(stationNames)) {
     const name = String(rawName).toUpperCase();
     let rank = -1;
     if (code === q) rank = 0;
+    else if (q.length < 2) continue;
     else if (code.startsWith(q)) rank = 1;
     else if (name.startsWith(q)) rank = 2;
     else if (name.includes(q)) rank = 3;

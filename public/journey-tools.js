@@ -466,7 +466,7 @@
       clearTimeout(timer);
       timer = setTimeout(async () => {
         const query = $(inputId).value.trim().split(/\s+-\s*/)[0];
-        if (query.length < 2 || !navigator.onLine) return;
+        if (!query || (kind === 'train' && query.length < 2) || !navigator.onLine) return;
         try {
           const response = await fetch(`${endpoint}?q=${encodeURIComponent(query)}`);
           if (!response.ok) return;

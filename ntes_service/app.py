@@ -121,7 +121,7 @@ def trains_between():
     src = (request.args.get("from") or "").upper()
     dst = (request.args.get("to") or "").upper()
     date = request.args.get("date") or ""
-    if not re.fullmatch(r"[A-Z0-9]{2,6}", src) or not re.fullmatch(r"[A-Z0-9]{2,6}", dst):
+    if not re.fullmatch(r"[A-Z0-9]{1,6}", src) or not re.fullmatch(r"[A-Z0-9]{1,6}", dst):
         return fail("Source and destination station codes are invalid.", 400)
     if src == dst:
         return fail("Source and destination stations must be different.", 400)
@@ -218,12 +218,12 @@ def coach(train_no):
 @app.get("/station/<code>/live")
 def station_live(code):
     code = code.upper()
-    if not re.fullmatch(r"[A-Z0-9]{2,6}", code):
+    if not re.fullmatch(r"[A-Z0-9]{1,6}", code):
         return fail("Station code is invalid.", 400)
     try:
         hours = max(1, min(int(request.args.get("hours", 4)), 8))
         to_station = (request.args.get("to") or "").upper()
-        if to_station and not re.fullmatch(r"[A-Z0-9]{2,6}", to_station):
+        if to_station and not re.fullmatch(r"[A-Z0-9]{1,6}", to_station):
             return fail("Destination station code is invalid.", 400)
         if to_station:
             data = client._request(
@@ -236,6 +236,14 @@ def station_live(code):
     except ValueError:
         return fail("hours must be a number", 400)
     except NTESError as e:
+        if re.search(r"\bNo Trains at Station\b", str(e), re.IGNORECASE):
+            return ok({
+                "Station": code,
+                "NextHr": str(hours),
+                "ToStation": to_station,
+                "TotalTrains": 0,
+                "TrainsAtStation": [],
+            })
         return fail(e)
 
 

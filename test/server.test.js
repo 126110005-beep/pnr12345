@@ -33,6 +33,14 @@ test('PNR endpoint rejects short PNR values', async () => {
   });
 });
 
+test('station search returns an exact one-character station code', async () => {
+  await withServer(async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/stations?q=R`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), [{ code: 'R', name: 'RAIPUR JN' }]);
+  });
+});
+
 test('requisition endpoint rejects missing fields', async () => {
   await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/api/requisitions`, {

@@ -21,7 +21,7 @@
 
   function stationCode(value) {
     const first = String(value || '').trim().split(/\s+-\s*/)[0];
-    return /^[A-Za-z0-9]{2,6}$/.test(first) ? first.toUpperCase() : '';
+    return /^[A-Za-z0-9]{1,6}$/.test(first) ? first.toUpperCase() : '';
   }
 
   function trainNumber(value) {
@@ -179,6 +179,17 @@
     ['From', ['SourceName', 'FromStationName', 'sourceStationName', 'fromStationName', 'sourceStation', 'fromStation', 'fromName', 'Source', 'source', 'from']],
     ['Departure', ['DepTimeFrom', 'sourceStationTime', 'fromStationTime', 'departureTime', 'sourceDepartureTime', 'STD', 'std', 'departure']],
     ['To', ['ToStationName', 'DestinationName', 'destinationStationName', 'toStationName', 'destinationStation', 'toStation', 'toName', 'Destination', 'destination', 'to']],
+    ['Arrival', ['ArrTimeTo', 'destinationStationTime', 'toStationTime', 'arrivalTime', 'destinationArrivalTime', 'STA', 'sta', 'arrival']],
+    ['Journey time', ['TravelTime', 'journeyDuration', 'duration', 'travelTime', 'timeTaken']],
+    ['Runs on', ['DayOfRun', 'DaysOfRun', 'dayOfRun', 'runDays', 'runsOn']],
+    ['Train type', ['TrainTypeDesc', 'TrainType']],
+    ['Classes', ['ClassOfTravel']],
+  ];
+
+  const betweenTrainFields = [
+    ['From', ['FromStationName', 'FromStation', 'SourceName', 'Source']],
+    ['Departure', ['DepTimeFrom', 'sourceStationTime', 'fromStationTime', 'departureTime', 'sourceDepartureTime', 'STD', 'std', 'departure']],
+    ['To', ['ToStationName', 'ToStation', 'DestinationName', 'Destination']],
     ['Arrival', ['ArrTimeTo', 'destinationStationTime', 'toStationTime', 'arrivalTime', 'destinationArrivalTime', 'STA', 'sta', 'arrival']],
     ['Journey time', ['TravelTime', 'journeyDuration', 'duration', 'travelTime', 'timeTaken']],
     ['Runs on', ['DayOfRun', 'DaysOfRun', 'dayOfRun', 'runDays', 'runsOn']],
@@ -746,10 +757,11 @@
     }
 
     const rows = rowsFor(data, ['trains', 'results', 'trainList', 'items']);
+    const fields = view === 'between' ? betweenTrainFields : trainFields;
     const objects = rows.filter(row => row && typeof row === 'object');
     if (objects.length) {
       objects.slice(0, 100).forEach((row, index) => {
-        appendTrainCard(container, row, index, trainFields);
+        appendTrainCard(container, row, index, fields);
       });
       if (objects.length > 100) {
         const more = document.createElement('p');
@@ -759,7 +771,7 @@
       }
     } else if (typeof data === 'object' && !Array.isArray(data)) {
       const card = createCard(trainTitle(data, 'Enquiry result'));
-      appendSummary(card, data, trainFields);
+      appendSummary(card, data, fields);
       if (card.querySelector('.result-summary')) container.appendChild(card);
       else appendEmpty(container, view);
     } else {
@@ -969,7 +981,7 @@
       clearTimeout(timer);
       timer = setTimeout(async () => {
         const query = $(inputId).value.trim().split(/\s+-\s*/)[0];
-        if (query.length < 2 || !navigator.onLine) return;
+        if (!query || (kind === 'train' && query.length < 2) || !navigator.onLine) return;
         try {
           const response = await fetch(`${endpoint}?q=${encodeURIComponent(query)}`);
           if (!response.ok) return;
