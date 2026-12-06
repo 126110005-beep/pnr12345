@@ -42,8 +42,12 @@ URL and redeploy the site.
 
 ## Local development
 
-Keep `NTES_SERVICE_URL=http://127.0.0.1:5001` in `.env`, then run the Python
-service with `python ntes_service/app.py` and the site with `npm start`.
+Set `NTES_SERVICE_URL=http://127.0.0.1:5001` in `.env` and run `npm run dev`.
+This starts the local NTES adapter and the website together, waits for the
+adapter health check, and prints the website URL when Express is ready. Press
+Ctrl+C to stop both processes. If a local adapter is already healthy, the
+command reuses it; if `NTES_SERVICE_URL` points to a non-local host, it uses
+that service instead of starting another adapter.
 
 ## Data availability and free-tier limits
 
