@@ -40,6 +40,9 @@ without authentication.
 After deployment, set the site's `NTES_SERVICE_URL` to this project's base
 URL and redeploy the site.
 
+For the Android Trusted Web Activity and Google Play preparation steps, see
+[PLAY_STORE.md](./PLAY_STORE.md).
+
 ## Local development
 
 Set `NTES_SERVICE_URL=http://127.0.0.1:5001` in `.env` and run `npm run dev`.

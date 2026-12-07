@@ -49,6 +49,31 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', mock: USE_MOCK });
 });
 
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  const packageName = process.env.ANDROID_PACKAGE_NAME || '';
+  const fingerprints = (process.env.ANDROID_SHA256_CERT_FINGERPRINTS || '')
+    .split(',')
+    .map(value => value.trim().toUpperCase())
+    .filter(Boolean);
+  const validPackageName = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(packageName);
+  const validFingerprints = fingerprints.length > 0 &&
+    fingerprints.every(value => /^(?:[A-F0-9]{2}:){31}[A-F0-9]{2}$/.test(value));
+
+  if (!validPackageName || !validFingerprints) {
+    return res.status(503).json({ error: 'Android app-link verification is not configured.' });
+  }
+
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.json([{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: {
+      namespace: 'android_app',
+      package_name: packageName,
+      sha256_cert_fingerprints: fingerprints,
+    },
+  }]);
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 function officerAuthorized(req) {

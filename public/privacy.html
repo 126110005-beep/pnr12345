@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#091426" />
+  <meta name="description" content="Privacy information for Rail Journey." />
+  <title>Privacy Policy · Rail Journey</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="app-icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="premium.css" />
+  <style>
+    .policy { max-width: 760px; margin: 32px auto; padding: 28px; color: #f4f1e8; }
+    .policy h1, .policy h2 { color: #f0d99f; }
+    .policy p, .policy li { line-height: 1.7; }
+    .policy li + li { margin-top: 8px; }
+    .policy a { color: #f0d99f; }
+    .policy-draft { padding: 14px; border: 1px solid #d9b66a; border-radius: 10px; }
+    @media (max-width: 560px) { .policy { margin: 16px auto; padding: 20px; } }
+  </style>
+</head>
+<body>
+  <main class="policy">
+    <p><a href="index.html">Back to Rail Journey</a></p>
+    <h1>Privacy Policy</h1>
+    <p>Last updated: December 7, 2026</p>
+    <p>This policy describes information handled by the Rail Journey website and app. It is not an official Indian Railways or IRCTC privacy notice.</p>
+
+    <section class="policy-draft" aria-label="Publication requirement">
+      <strong>Publisher action required before public release:</strong>
+      replace the contact placeholder below with a monitored support email
+      address and confirm that this policy matches the production services and
+      your organization's legal obligations.
+    </section>
+
+    <h2>Information this app handles</h2>
+    <ul>
+      <li><strong>PNR enquiries:</strong> the PNR you enter is sent to this app's server and onward to its NTES enquiry adapter to retrieve railway status. Successful results are cached with a 10-minute expiry; expired records may remain in the database until cache cleanup. Saved PNRs, enquiry results, status history, and alert settings are stored in your browser on that device until you remove them or clear site data. You may export saved history to a file; exported files can contain requisition form details.</li>
+      <li><strong>Train enquiries:</strong> when a live railway enquiry is requested, the station, train, and journey details needed for it are sent through this app's server to the NTES adapter. Enquiry responses may be cached according to their configured expiry.</li>
+      <li><strong>Requisition forms:</strong> when you submit a form, the PNR, passenger and requester details, contact numbers, journey information, and any signature/contact details you provide are sent to the app server and stored in its Turso database for the officer inbox. Authorized officers can view, update, and delete submitted records. The app does not currently offer a self-service deletion flow for submitted requisitions. No fixed automatic deletion schedule is currently provided by the app.</li>
+      <li><strong>Journey tools:</strong> itineraries, passenger profiles, expenses, and related preferences are stored in browser local storage on your device. They are not synced by the journey-tools feature.</li>
+      <li><strong>Technical information:</strong> hosting, database, and railway-service providers may process connection and diagnostic information necessary to operate and secure their services, under their own privacy terms.</li>
+    </ul>
+
+    <h2>Service providers</h2>
+    <p>The deployed app uses Vercel for hosting, Turso/libSQL for requisition records and shared response caching, and an NTES adapter for railway enquiries. The pages may load fonts from Google Fonts. These providers process information as needed to provide their services and are subject to their own terms and privacy practices.</p>
+
+    <h2>Your choices</h2>
+    <ul>
+      <li>Remove saved PNRs and alert settings within the app, or clear this site's browser data to remove local browser history and journey-tool data.</li>
+      <li>Do not include personal details in a requisition unless you are authorized to submit them for that request.</li>
+      <li>Contact the publisher below to request assistance with a submitted requisition. An authorized officer may need to locate and delete the record.</li>
+    </ul>
+
+    <h2>Children and security</h2>
+    <p>This app is a railway enquiry and journey utility, not designed specifically for children. Do not submit another person's information unless you have authority to do so. No internet transmission or storage method can be guaranteed completely secure; use the app only over its official HTTPS website and keep exported backup files private.</p>
+
+    <h2>Changes and contact</h2>
+    <p>This policy may be updated when the app or its providers change. Review the date above for the latest version.</p>
+    <p>Publisher privacy contact: <strong>[REPLACE WITH A MONITORED SUPPORT EMAIL BEFORE PUBLICATION]</strong></p>
+  </main>
+</body>
+</html>

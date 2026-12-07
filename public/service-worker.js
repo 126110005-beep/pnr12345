@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pnr-app-static-v21';
+const CACHE_NAME = 'pnr-app-static-v22';
 const APP_ASSETS = [
   '/index.html',
   '/requisition.html',
@@ -24,7 +24,10 @@ const APP_ASSETS = [
   '/pwa.js',
   '/manifest.webmanifest',
   '/app-icon.svg',
+  '/app-icon-192.png',
+  '/app-icon-512.png',
   '/irlogo.png?v=865ca9d',
+  '/privacy.html',
 ];
 
 self.addEventListener('install', event => {
