@@ -8,3 +8,7 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+/android/local.properties
+/android/**/build/
+*.jks
+*.keystore

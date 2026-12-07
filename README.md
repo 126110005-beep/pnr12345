@@ -1,0 +1,44 @@
+# Rail Journey
+
+Rail Journey is an open-source railway enquiry and journey utility. It
+includes PNR status lookup, train enquiries, an emergency quota requisition
+form, and browser-local journey tools.
+
+## Run locally
+
+Requirements: Node.js 18+ and Python 3.
+
+```powershell
+npm install
+python -m venv ntes_service/venv
+ntes_service/venv/Scripts/python.exe -m pip install -r ntes_service/requirements.txt
+Copy-Item .env.example .env
+npm run dev
+```
+
+Open the website URL printed by `npm run dev`. The command starts the Express
+website and, when `NTES_SERVICE_URL` is local, the Flask NTES adapter. Set
+Turso credentials in `.env` to enable persistent requisitions and shared
+response caching. Do not commit `.env`, service credentials, or signing keys.
+
+## Android
+
+The website can be installed from a supported browser as a PWA. An Android
+Trusted Web Activity (TWA) and downloadable APK are not generated yet. See
+[PLAY_STORE.md](./PLAY_STORE.md) for the production-domain requirements,
+Bubblewrap build steps, Digital Asset Links setup, and Play Console checklist.
+
+## Deployment
+
+See [VERCEL_DEPLOYMENT.md](./VERCEL_DEPLOYMENT.md) for the site and NTES
+adapter deployment setup.
+
+## License and third-party material
+
+The project source code is available under the MIT License in [LICENSE](./LICENSE).
+Third-party datasets, logos, and other assets remain subject to their own
+licenses and terms. The station dataset's source/license information is noted
+in its source comment; verify each third-party asset's terms before reuse.
+
+Rail Journey is an independent utility and is not an official Indian Railways
+or IRCTC application.
