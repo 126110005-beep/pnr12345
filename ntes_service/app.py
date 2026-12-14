@@ -13,7 +13,7 @@ from flask import Flask, jsonify, request
 from ntes import NTESClient, NTESError
 
 app = Flask(__name__)
-client = NTESClient(timeout=15, retries=2)
+client = NTESClient(timeout=25, retries=2)
 pnr_lock = threading.Lock()  # PNR uses a captcha session; do one at a time
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
