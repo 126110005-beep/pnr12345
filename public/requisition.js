@@ -711,8 +711,23 @@ $('reset').addEventListener('click', () => {
   say('Form cleared. Signer settings and signature kept.');
 });
 
-$('printForm').addEventListener('click', () => {
-  if (validateAll()) window.print();
+$('downloadForm').addEventListener('click', async () => {
+  if (!validateAll()) return;
+  const button = $('downloadForm');
+  button.disabled = true;
+  AppIcons.setLabel(button, 'Creating image...');
+  try {
+    rememberNow();
+    const name = `NS871A_${$('pnr').value.trim() || 'form'}.png`;
+    const blob = await createImageBlob();
+    downloadImage(blob, name);
+    say('Image downloaded.');
+  } catch (error) {
+    say(error.message || 'Could not create the image. Please try again.', true);
+  } finally {
+    button.disabled = false;
+    AppIcons.setLabel(button, 'Download image');
+  }
 });
 
 /* ---------- Start ---------- */
