@@ -659,20 +659,6 @@ async function shareImage() {
   }
 }
 
-async function downloadFormImage() {
-  if (!validateAll()) return;
-  rememberNow();
-
-  const name = `NS871A_${$('pnr').value.trim() || 'form'}.png`;
-  try {
-    const blob = await createImageBlob();
-    downloadImage(blob, name);
-    say('Image downloaded. Attach it from Downloads in WhatsApp.');
-  } catch (error) {
-    say(error.message || 'Could not create or download the image.', true);
-  }
-}
-
 async function submitToOfficer() {
   if (!validateAll()) return;
   const submitButton = $('submitOfficer');
@@ -713,7 +699,6 @@ async function submitToOfficer() {
 }
 
 form.addEventListener('submit', e => { e.preventDefault(); shareImage(); });
-$('downloadFormImage').addEventListener('click', downloadFormImage);
 $('submitOfficer').addEventListener('click', submitToOfficer);
 
 $('reset').addEventListener('click', () => {
