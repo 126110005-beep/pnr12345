@@ -457,7 +457,19 @@
         report('Journey summary downloaded. PNR and contact details were excluded.');
       }
     } catch (error) {
-      if (error.name !== 'AbortError') report('Could not share the journey summary.', true);
+      if (error.name === 'AbortError') return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(summary);
+          report('Sharing is unavailable here. Journey summary copied instead.');
+        } else {
+          downloadFile(summary, `journey-summary-${trip.date}.txt`, 'text/plain;charset=utf-8');
+          report('Sharing is unavailable here. Journey summary downloaded instead.');
+        }
+      } catch (fallbackError) {
+        downloadFile(summary, `journey-summary-${trip.date}.txt`, 'text/plain;charset=utf-8');
+        report('Sharing is unavailable here. Journey summary downloaded instead.');
+      }
     }
   });
 
