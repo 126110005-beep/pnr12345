@@ -382,12 +382,33 @@
     const trip = trips.find(item => item.id === activeTripId);
     if (!trip) return;
     const time = trip.departure || '09:00';
-    const start = new Date(`${trip.date}T${time}:00`);
-    if (Number.isNaN(start.getTime())) {
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trip.date);
+    const timeMatch = /^(\d{2}):(\d{2})/.exec(time);
+    if (!dateMatch || !timeMatch) {
       report('Could not create a calendar event. Check the journey date and departure time.', true);
       return;
     }
-    const end = new Date(start.getTime() + 30 * 60 * 1000);
+    const startMinutes = Number(timeMatch[1]) * 60 + Number(timeMatch[2]);
+    let endMinutes = startMinutes + 30;
+    let endDay = 0;
+    if (/^(\d{2}):(\d{2})/.test(trip.arrival || '') && trip.arrival) {
+      const arrivalMatch = /^(\d{2}):(\d{2})/.exec(trip.arrival);
+      const arrivalMinutes = Number(arrivalMatch[1]) * 60 + Number(arrivalMatch[2]);
+      endMinutes = arrivalMinutes;
+      if (endMinutes < startMinutes) endDay = 1;
+    } else if (endMinutes >= 24 * 60) {
+      endMinutes -= 24 * 60;
+      endDay = 1;
+    }
+    const wallStamp = (dayOffset, minutes) => {
+      const base = new Date(Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]) + dayOffset);
+      const yyyy = base.getFullYear();
+      const mm = String(base.getMonth() + 1).padStart(2, '0');
+      const dd = String(base.getDate()).padStart(2, '0');
+      const hh = String(Math.floor(minutes / 60)).padStart(2, '0');
+      const min = String(minutes % 60).padStart(2, '0');
+      return `${yyyy}${mm}${dd}T${hh}${min}00`;
+    };
     const stamp = date => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
     const summary = [trip.train, `${trip.from} to ${trip.to}`].filter(Boolean).join(' - ');
     const description = [`Journey: ${trip.date}`, `Class: ${trip.travelClass || 'Not specified'}`, 'PNR excluded for privacy.'].join('\n');
@@ -398,8 +419,8 @@
       'BEGIN:VEVENT',
       `UID:${icsEscape(makeId())}@pnr-app`,
       `DTSTAMP:${stamp(new Date())}`,
-      `DTSTART:${stamp(start)}`,
-      `DTEND:${stamp(end)}`,
+      `DTSTART:${wallStamp(0, startMinutes)}`,
+      `DTEND:${wallStamp(endDay, endMinutes)}`,
       `SUMMARY:${icsEscape(summary)}`,
       `DESCRIPTION:${icsEscape(description)}`,
       'BEGIN:VALARM',

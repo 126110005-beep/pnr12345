@@ -108,6 +108,99 @@ function shareText(d, passengerName, mobileNumber) {
   ].filter(Boolean).join('\n');
 }
 
+function downloadStatusImageBlob(blob) {
+  const pnr = String(lastResult?.pnr || 'status');
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `PNR_${pnr}_status.png`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+async function downloadStatusImage() {
+  if (!lastResult) {
+    setMsg('Check a PNR status before downloading an image.', true);
+    return;
+  }
+  const d = lastResult;
+  const passengers = Array.isArray(d.passengers) ? d.passengers : [];
+  const scale = 2;
+  const width = 1000;
+  const height = 420 + passengers.length * 72;
+  const canvas = document.createElement('canvas');
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const context = canvas.getContext('2d');
+  context.scale(scale, scale);
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, width, height);
+
+  context.fillStyle = '#14284b';
+  context.fillRect(0, 0, width, 150);
+  context.fillStyle = '#d9b66a';
+  context.font = '700 18px Manrope, sans-serif';
+  context.fillText('PNR STATUS', 48, 42);
+  context.fillStyle = '#ffffff';
+  context.font = '700 34px Manrope, sans-serif';
+  context.fillText(d.trainName ? `${d.trainNumber || ''} ${d.trainName}`.trim() : 'Train journey', 48, 92);
+  context.textAlign = 'right';
+  context.font = '700 24px Manrope, sans-serif';
+  context.fillText(`PNR ${d.pnr || ''}`, width - 48, 92);
+  context.textAlign = 'left';
+
+  context.fillStyle = '#1b2438';
+  context.font = '700 22px Manrope, sans-serif';
+  context.fillText(`${d.fromName || d.from || '-'}  ->  ${d.toName || d.to || '-'}`, 48, 205);
+  context.font = '16px Manrope, sans-serif';
+  context.fillText(`Journey: ${d.journeyDate || '-'}`, 48, 250);
+  context.fillText(`Class: ${d.travelClass || '-'}`, 260, 250);
+  context.fillText(`Boarding: ${d.boardingName || d.boarding || '-'}`, 470, 250);
+  context.fillText(`Chart: ${d.chartStatus || 'Unknown'}`, 48, 290);
+
+  context.fillStyle = '#14284b';
+  context.fillRect(48, 330, width - 96, 54);
+  context.fillStyle = '#ffffff';
+  context.font = '700 17px Manrope, sans-serif';
+  context.fillText('#', 64, 364);
+  context.fillText('Booking status', 130, 364);
+  context.fillText('Quota', 470, 364);
+  context.fillText('Current status', 650, 364);
+
+  passengers.forEach((passenger, index) => {
+    const y = 384 + index * 72;
+    context.fillStyle = index % 2 === 0 ? '#f7f4ea' : '#ffffff';
+    context.fillRect(48, y, width - 96, 72);
+    context.fillStyle = '#1b2438';
+    context.font = '16px Manrope, sans-serif';
+    context.fillText(String(passenger.number || index + 1), 64, y + 43);
+    context.fillText(passenger.bookingStatus || '-', 130, y + 43);
+    context.fillText(passenger.quota || '-', 470, y + 43);
+    context.fillText(passenger.currentStatus || '-', 650, y + 43);
+  });
+
+  if (!passengers.length) {
+    context.fillStyle = '#1b2438';
+    context.font = '16px Manrope, sans-serif';
+    context.fillText('Passenger status unavailable', 48, 430);
+  }
+
+  try {
+    await document.fonts.ready;
+  } catch (error) {}
+
+  canvas.toBlob(blob => {
+    if (!blob) {
+      setMsg('Could not create the status image.', true);
+      return;
+    }
+    downloadStatusImageBlob(blob);
+    setMsg('Status image downloaded.');
+  }, 'image/png');
+}
+
 async function copyJourneySummary() {
   if (!lastResult) return;
   const text = shareText(lastResult, $('sharePassengerName').value, $('shareMobileNumber').value);
@@ -414,7 +507,10 @@ $('notify').addEventListener('click', toggleAlerts);
 $('copySummary').addEventListener('click', copyJourneySummary);
 $('shareSummary').addEventListener('click', shareJourneySummary);
 $('copyPnrLink').addEventListener('click', copyPnrLink);
-$('printStatus').addEventListener('click', () => window.print());
+$('printStatus').addEventListener('click', downloadStatusImage);
+$('shareMobileNumber').addEventListener('input', event => {
+  event.target.value = event.target.value.replace(/\D/g, '');
+});
 window.addEventListener('pnr-history-updated', historyUpdated);
 window.addEventListener('pnr-backup-message', e => setMsg(e.detail.message, e.detail.bad));
 setInterval(pollSavedPnrs, 5 * 60 * 1000);

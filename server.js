@@ -326,7 +326,8 @@ function normalize(pnr, raw) {
     chartStatus = d.chartStatus;
   }
 
-  const list = d.PassengerStatus || d.passengerStatus || d.passengerList || d.passengers || [];
+  const passengerSource = d.PassengerStatus || d.passengerStatus || d.passengerList || d.passengers || [];
+  const list = Array.isArray(passengerSource) ? passengerSource : [];
   const from = d.From || d.SourceStation || d.sourceStation || d.fromStation || '';
   const to = d.To || d.DestinationStation || d.destinationStation || d.toStation || '';
   const boarding = d.BoardingPoint || d.boardingPoint || d.boardingStation || '';
@@ -442,3 +443,4 @@ if (require.main === module) {
 
 module.exports = app;
 module.exports.startServer = startServer;
+module.exports.normalizePnrStatus = normalize;

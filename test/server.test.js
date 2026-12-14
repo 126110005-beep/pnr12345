@@ -94,6 +94,15 @@ test('PNR endpoint rejects short PNR values', async () => {
   });
 });
 
+test('PNR normalization ignores malformed passenger lists', () => {
+  const normalized = app.normalizePnrStatus('8156780890', {
+    TrainNo: '22973',
+    PassengerStatus: { unexpected: true },
+  });
+  assert.equal(normalized.pnr, '8156780890');
+  assert.deepEqual(normalized.passengers, []);
+});
+
 test('station search returns an exact one-character station code', async () => {
   await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/api/stations?q=R`);
