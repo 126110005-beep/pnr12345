@@ -150,7 +150,7 @@ async function shareJourneySummary() {
       text: shareText(lastResult, $('sharePassengerName').value, $('shareMobileNumber').value),
     });
   } catch (error) {
-    if (error.name !== 'AbortError') setMsg('Could not open the share sheet.', true);
+    if (error.name !== 'AbortError') await copyJourneySummary();
   }
 }
 

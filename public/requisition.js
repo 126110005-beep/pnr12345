@@ -632,8 +632,9 @@ async function shareImage() {
   rememberNow();
 
   const name = `NS871A_${$('pnr').value.trim() || 'form'}.png`;
+  let blob;
   try {
-    const blob = await createImageBlob();
+    blob = await createImageBlob();
     const image = new File([blob], name, { type: 'image/png' });
     if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function' || !navigator.canShare({ files: [image] })) {
       downloadImage(blob, name);
@@ -644,7 +645,17 @@ async function shareImage() {
     await navigator.share({ files: [image], title: 'NS 871(A) Emergency Quota Requisition' });
     say('Image shared.');
   } catch (error) {
-    if (error.name !== 'AbortError') say('Could not share the image. Please try again.', true);
+    if (error instanceof Error && error.name === 'AbortError') return;
+    if (blob) {
+      try {
+        downloadImage(blob, name);
+        say('Could not open sharing; the image was downloaded instead.');
+      } catch (downloadError) {
+        say(downloadError.message || 'Could not share or download the image.', true);
+      }
+    } else {
+      say(error.message || 'Could not create the image. Please try again.', true);
+    }
   }
 }
 
