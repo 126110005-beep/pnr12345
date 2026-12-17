@@ -22,8 +22,7 @@ Set these Production environment variables in the site project:
 - `USE_MOCK=false`
 - `NTES_SERVICE_URL=https://<your-ntes-project>.vercel.app`
 - `NTES_SERVICE_TOKEN=<a long random secret>`
-- `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` for requisitions and shared cache
-- `OFFICER_PIN` for the officer inbox
+- `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` for shared cache
 
 The service URL must be the base URL only, with no trailing slash. The shared
 token must match the value configured in the NTES project.
@@ -59,5 +58,4 @@ process is not kept alive between requests. Vercel's free Hobby allowances are
 subject to its current usage limits. NTES availability, response times, and
 captcha behavior are outside this app's control.
 
-The app exposes only enquiries supported by the NTES source. Requisition
-submission and the officer inbox require a configured Turso database.
+The app exposes only enquiries supported by the NTES source.

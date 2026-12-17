@@ -17,7 +17,7 @@ production domain or a custom domain you control.
 
 1. Deploy both Vercel projects and verify real production configuration. The
    website needs `USE_MOCK=false`, `NTES_SERVICE_URL`, the matching
-   `NTES_SERVICE_TOKEN`, Turso URL/token, and `OFFICER_PIN`.
+   `NTES_SERVICE_TOKEN`, and Turso URL/token.
 2. Confirm the production website works over HTTPS and its
    `/manifest.webmanifest`, `/app-icon-192.png`, and `/app-icon-512.png` return
    successfully.

@@ -18,8 +18,8 @@ npm run dev
 
 Open the website URL printed by `npm run dev`. The command starts the Express
 website and, when `NTES_SERVICE_URL` is local, the Flask NTES adapter. Set
-Turso credentials in `.env` to enable persistent requisitions and shared
-response caching. Do not commit `.env`, service credentials, or signing keys.
+Turso credentials in `.env` to enable shared response caching. Do not commit
+`.env`, service credentials, or signing keys.
 
 ## Android
 

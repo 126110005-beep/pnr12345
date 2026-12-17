@@ -5,9 +5,7 @@
 require('dotenv').config();
 const express = require('express');
 const path = require('path');
-const crypto = require('crypto');
 const { getCached, setCached } = require('./turso-cache');
-const requisitions = require('./requisition-store');
 const railEnquiries = require('./rail-enquiries');
 // Compact station index from the Datameet Indian Railways dataset (CC0).
 const stationNames = require('./data/stations.json');
@@ -21,9 +19,6 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=()');
-  if (req.path.startsWith('/api/requisitions')) {
-    res.setHeader('Cache-Control', 'no-store');
-  }
   next();
 });
 
@@ -76,99 +71,6 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-function officerAuthorized(req) {
-  const configuredPin = process.env.OFFICER_PIN;
-  if (!configuredPin) return false;
-  const supplied = req.get('x-officer-pin') || String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  const suppliedBuffer = Buffer.from(supplied);
-  const configuredBuffer = Buffer.from(configuredPin);
-  if (suppliedBuffer.length !== configuredBuffer.length) return false;
-  return crypto.timingSafeEqual(suppliedBuffer, configuredBuffer);
-}
-
-app.post('/api/requisitions', async (req, res) => {
-  try {
-    req.body = req.body && typeof req.body === 'object' ? req.body : {};
-    const required = ['pnr', 'requestOf', 'train', 'date', 'berths', 'cls', 'from', 'to', 'passenger', 'mobile'];
-    const missing = required.filter(key => !String(req.body[key] ?? '').trim());
-    if (missing.length) return res.status(400).json({ error: 'Complete all required requisition fields before submitting.' });
-    if (!/^\d{10}$/.test(String(req.body.pnr))) return res.status(400).json({ error: 'PNR must be exactly 10 digits.' });
-    if (!/^[6-9]\d{9}$/.test(String(req.body.mobile))) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number.' });
-    const train = String(req.body.train).trim();
-    if (!/^\d{4,6}(?:\s+.+)?$/.test(train)) {
-      return res.status(400).json({ error: 'Enter a valid train number.' });
-    }
-    const berths = Number(req.body.berths);
-    if (!Number.isInteger(berths) || berths < 1 || berths > 99) {
-      return res.status(400).json({ error: 'Berths must be a whole number from 1 to 99.' });
-    }
-    if (!validRequisitionDate(String(req.body.date))) {
-      return res.status(400).json({ error: 'Enter a valid journey date as DD-MM-YYYY.' });
-    }
-    if (!validStationCode(String(req.body.from).split(/\s+-\s*/)[0])) {
-      return res.status(400).json({ error: 'Enter a valid source station code.' });
-    }
-    if (!validStationCode(String(req.body.to).split(/\s+-\s*/)[0])) {
-      return res.status(400).json({ error: 'Enter a valid destination station code.' });
-    }
-    if (!['1A', '2A', '3A', '3E', 'SL', 'CC', 'EC', '2S'].includes(String(req.body.cls).trim().toUpperCase())) {
-      return res.status(400).json({ error: 'Select a supported travel class.' });
-    }
-
-    const reference = await requisitions.create(req.body);
-    res.status(201).json({
-      reference,
-      status: 'Submitted',
-      message: 'Requisition submitted to the officer inbox.',
-    });
-  } catch (error) {
-    console.error('Requisition submission failed:', error.message);
-    res.status(503).json({ error: 'The requisition could not be submitted right now.' });
-  }
-});
-
-app.get('/api/requisitions', async (req, res) => {
-  if (!officerAuthorized(req)) return res.status(401).json({ error: 'Officer authorization required.' });
-  try {
-    const list = await requisitions.list({
-      status: String(req.query.status || ''),
-      query: String(req.query.q || ''),
-    });
-    res.json(list);
-  } catch (error) {
-    console.error('Officer requisition list failed:', error.message);
-    res.status(503).json({ error: 'The officer inbox could not be loaded.' });
-  }
-});
-
-app.patch('/api/requisitions/:reference', async (req, res) => {
-  if (!officerAuthorized(req)) return res.status(401).json({ error: 'Officer authorization required.' });
-  const allowed = ['Submitted', 'Received', 'Pending', 'Approved', 'Declined'];
-  req.body = req.body && typeof req.body === 'object' ? req.body : {};
-  const status = String(req.body.status || '');
-  if (!allowed.includes(status)) return res.status(400).json({ error: 'Invalid requisition status.' });
-  try {
-    const updated = await requisitions.updateStatus(req.params.reference, status, String(req.body.note || '').trim());
-    if (!updated) return res.status(404).json({ error: 'Requisition not found.' });
-    res.json(updated);
-  } catch (error) {
-    console.error('Officer requisition update failed:', error.message);
-    res.status(503).json({ error: 'The requisition could not be updated.' });
-  }
-});
-
-app.delete('/api/requisitions/:reference', async (req, res) => {
-  if (!officerAuthorized(req)) return res.status(401).json({ error: 'Officer authorization required.' });
-  try {
-    const removed = await requisitions.remove(req.params.reference);
-    if (!removed) return res.status(404).json({ error: 'Requisition not found.' });
-    res.json({ removed: true });
-  } catch (error) {
-    console.error('Officer requisition delete failed:', error.message);
-    res.status(503).json({ error: 'The requisition could not be deleted.' });
-  }
-});
-
 app.get('/api/stations', (req, res) => {
   // Runs on the bundled data/stations.json: no external API.
   res.json(railEnquiries.searchStations(String(req.query.q || '')));
@@ -188,16 +90,6 @@ app.get('/api/trains', async (req, res) => {
 
 function validStationCode(value) {
   return /^[A-Z0-9]{1,6}$/.test(String(value || '').trim().toUpperCase());
-}
-
-function validRequisitionDate(value) {
-  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(String(value || '').trim());
-  if (!match) return false;
-  const day = Number(match[1]);
-  const month = Number(match[2]);
-  const year = Number(match[3]);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 }
 
 function validTrainNumber(value) {
