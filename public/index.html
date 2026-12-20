@@ -19,6 +19,10 @@
   <a class="skip-link" href="#main">Skip to PNR lookup</a>
   <main class="wrap" id="main" tabindex="-1">
     <nav class="topnav" aria-label="Main navigation">
+      <a class="brand" href="index.html" aria-label="Rail Journey home">
+        <img src="app-icon.svg" alt="" width="38" height="38" />
+        <span class="brand-text"><strong>Rail Journey</strong><small>Enquiries &amp; trip tools</small></span>
+      </a>
       <details class="site-menu dropdown-menu">
         <summary data-icon="map">Pages</summary>
         <div class="dropdown-menu-panel">
@@ -34,6 +38,7 @@
     <p id="connectionStatus" class="connection-status" role="status" aria-live="polite"></p>
 
     <header class="hero">
+      <p class="eyebrow">Railway enquiry made simple</p>
       <h1>PNR <span>Status</span></h1>
       <p>Enter your 10-digit PNR to see the current booking status.</p>
     </header>
@@ -122,6 +127,38 @@
         <ol id="statusTimeline"></ol>
       </details>
     </section>
+
+    <section class="home-links" aria-labelledby="exploreTitle">
+      <div class="home-links-head">
+        <p class="eyebrow">More from Rail Journey</p>
+        <h2 id="exploreTitle">Plan the rest of your journey</h2>
+      </div>
+      <div class="home-links-grid">
+        <a class="home-link-card" href="train-enquiries.html">
+          <span class="home-link-icon" data-icon="train" aria-hidden="true"></span>
+          <strong>Train enquiries</strong>
+          <p>Check running status, schedules, coach position and station details.</p>
+          <span class="home-link-cta">Open train enquiries &rarr;</span>
+        </a>
+        <a class="home-link-card" href="journey-tools.html">
+          <span class="home-link-icon" data-icon="route" aria-hidden="true"></span>
+          <strong>Journey tools</strong>
+          <p>Save itineraries, track expenses and keep travel help in one place.</p>
+          <span class="home-link-cta">Open journey tools &rarr;</span>
+        </a>
+        <a class="home-link-card" href="requisition.html">
+          <span class="home-link-icon" data-icon="clipboard" aria-hidden="true"></span>
+          <strong>Emergency quota form</strong>
+          <p>Fill the NS 871(A) requisition and download it as an image.</p>
+          <span class="home-link-cta">Open the form &rarr;</span>
+        </a>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>Rail Journey is an independent railway enquiry utility. It is not an official Indian Railways or IRCTC app.</p>
+      <p><a href="privacy.html">Privacy policy</a></p>
+    </footer>
   </main>
 
   <p id="resultAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
