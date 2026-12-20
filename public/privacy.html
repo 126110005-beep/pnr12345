@@ -8,53 +8,181 @@
   <title>Privacy Policy · Rail Journey</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="app-icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="icons.css" />
   <link rel="stylesheet" href="premium.css" />
   <style>
-    .policy { max-width: 760px; margin: 32px auto; padding: 28px; color: #f4f1e8; }
-    .policy h1, .policy h2 { color: #f0d99f; }
-    .policy p, .policy li { line-height: 1.7; }
-    .policy li + li { margin-top: 8px; }
-    .policy a { color: #f0d99f; }
-    .policy-draft { padding: 14px; border: 1px solid #d9b66a; border-radius: 10px; }
-    @media (max-width: 560px) { .policy { margin: 16px auto; padding: 20px; } }
+    body.policy-page,
+    body.policy-page *,
+    body.policy-page *::before,
+    body.policy-page *::after { box-sizing: border-box; }
+
+    body.policy-page {
+      margin: 0;
+      min-height: 100vh;
+      font: 16px/1.6 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      color: #e7edf6;
+      background:
+        radial-gradient(800px 520px at 8% 0, rgba(32, 83, 112, 0.22), transparent 68%),
+        radial-gradient(760px 480px at 96% 0, rgba(183, 139, 62, 0.12), transparent 66%),
+        radial-gradient(1000px 600px at 50% -18%, #18345b, transparent 70%),
+        #091426;
+      background-attachment: fixed;
+    }
+
+    .policy-wrap { max-width: 900px; margin: 0 auto; padding: 28px 18px 60px; }
+    .policy-nav { margin: 0 0 22px; }
+    .policy-page .topnav a.policy-back {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55em;
+      padding: 8px 14px;
+      color: #e0e7f2;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(224, 189, 121, 0.34);
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .policy-page .topnav a.policy-back:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(224, 189, 121, 0.76);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.13);
+    }
+
+    .policy {
+      padding: clamp(24px, 5vw, 48px);
+      color: #e7edf6;
+      background: linear-gradient(165deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.028));
+      border: 1px solid rgba(224, 189, 121, 0.28);
+      border-radius: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(10px);
+    }
+
+    .policy-kicker {
+      margin: 0 0 8px;
+      color: #e0bd79;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .policy h1 {
+      margin: 0 0 10px;
+      color: #fff;
+      font: 600 clamp(2rem, 5vw, 2.65rem)/1.15 'Fraunces', Georgia, serif;
+      letter-spacing: 0.025em;
+      text-transform: uppercase;
+    }
+
+    .policy h1 span { color: #e0bd79; }
+
+    .policy-meta {
+      margin: 0 0 18px;
+      color: #9fb0c9;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .policy h2 {
+      margin: 30px 0 10px;
+      color: #f0d99f;
+      font: 600 21px/1.3 'Fraunces', Georgia, serif;
+      letter-spacing: 0.01em;
+    }
+
+    .policy p,
+    .policy li { color: #cdd7e6; font-size: 15px; line-height: 1.75; }
+    .policy p { margin: 0 0 12px; }
+    .policy strong { color: #fff; }
+    .policy ul { margin: 10px 0 14px; padding-left: 22px; }
+    .policy li + li { margin-top: 10px; }
+    .policy a { color: #f0d99f; text-underline-offset: 3px; }
+    .policy a:hover { color: #fff; }
+
+    .policy-draft {
+      margin: 22px 0;
+      padding: 14px 16px;
+      background: rgba(217, 182, 106, 0.08);
+      border: 1px solid rgba(217, 182, 106, 0.55);
+      border-radius: 12px;
+    }
+
+    .policy-draft strong { color: #f0d99f; }
+
+    @media (max-width: 560px) {
+      .policy-wrap { padding: 16px 12px 40px; }
+      .policy { padding: 22px 18px; border-radius: 18px; }
+      .policy h1 { font-size: 1.9rem; }
+      .policy h2 { margin-top: 24px; font-size: 19px; }
+      .topnav a.policy-back { width: 100%; justify-content: center; margin-left: 0; }
+    }
+
+    @media print {
+      body.policy-page { color: #111; background: #fff; }
+      .policy { border: 1px solid #999; box-shadow: none; background: #fff; }
+      .policy p, .policy li, .policy strong, .policy h1, .policy h2, .policy a, .policy-kicker, .policy-meta { color: #111; }
+      .policy-nav { display: none; }
+    }
   </style>
 </head>
-<body>
-  <main class="policy">
-    <p><a href="index.html">Back to Rail Journey</a></p>
-    <h1>Privacy Policy</h1>
-    <p>Last updated: December 7, 2026</p>
-    <p>This policy describes information handled by the Rail Journey website and app. It is not an official Indian Railways or IRCTC privacy notice.</p>
+<body class="policy-page">
+  <main class="policy-wrap" id="main">
+    <nav class="topnav policy-nav" aria-label="Main navigation">
+      <a class="brand" href="index.html" aria-label="Rail Journey home">
+        <img src="app-icon.svg" alt="" width="38" height="38" />
+        <span class="brand-text"><strong>Rail Journey</strong><small>Enquiries &amp; trip tools</small></span>
+      </a>
+      <a class="policy-back" href="index.html" data-icon="arrowLeft">Back to PNR status</a>
+    </nav>
 
-    <section class="policy-draft" aria-label="Publication requirement">
-      <strong>Publisher action required before public release:</strong>
-      replace the contact placeholder below with a monitored support email
-      address and confirm that this policy matches the production services and
-      your organization's legal obligations.
-    </section>
+    <article class="policy">
+      <p class="policy-kicker">Rail Journey</p>
+      <h1>Privacy <span>Policy</span></h1>
+      <p class="policy-meta">Last updated: December 7, 2026</p>
+      <p>This policy describes information handled by the Rail Journey website and app. It is not an official Indian Railways or IRCTC privacy notice.</p>
 
-    <h2>Information this app handles</h2>
-    <ul>
-      <li><strong>PNR enquiries:</strong> the PNR you enter is sent to this app's server and onward to its NTES enquiry adapter to retrieve railway status. Successful results are cached with a 10-minute expiry; expired records may remain in the database until cache cleanup. Saved PNRs, enquiry results, status history, and alert settings are stored in your browser on that device until you remove them or clear site data. You may export saved history to a file; exported files can contain requisition form details.</li>
-      <li><strong>Train enquiries:</strong> when a live railway enquiry is requested, the station, train, and journey details needed for it are sent through this app's server to the NTES adapter. Enquiry responses may be cached according to their configured expiry.</li>
-      <li><strong>Journey tools:</strong> itineraries, passenger profiles, expenses, and related preferences are stored in browser local storage on your device. They are not synced by the journey-tools feature.</li>
-      <li><strong>Technical information:</strong> hosting, database, and railway-service providers may process connection and diagnostic information necessary to operate and secure their services, under their own privacy terms.</li>
-    </ul>
+      <section class="policy-draft" aria-label="Publication requirement">
+        <strong>Publisher action required before public release:</strong>
+        replace the contact placeholder below with a monitored support email
+        address and confirm that this policy matches the production services and
+        your organization's legal obligations.
+      </section>
 
-    <h2>Service providers</h2>
-    <p>The deployed app uses Vercel for hosting, Turso/libSQL for shared response caching, and an NTES adapter for railway enquiries. The pages may load fonts from Google Fonts. These providers process information as needed to provide their services and are subject to their own terms and privacy practices.</p>
+      <h2>Information this app handles</h2>
+      <ul>
+        <li><strong>PNR enquiries:</strong> the PNR you enter is sent to this app's server and onward to its NTES enquiry adapter to retrieve railway status. Successful results are cached with a 10-minute expiry; expired records may remain in the database until cache cleanup. Saved PNRs, enquiry results, status history, and alert settings are stored in your browser on that device until you remove them or clear site data. You may export saved history to a file; exported files can contain requisition form details.</li>
+        <li><strong>Train enquiries:</strong> when a live railway enquiry is requested, the station, train, and journey details needed for it are sent through this app's server to the NTES adapter. Enquiry responses may be cached according to their configured expiry.</li>
+        <li><strong>Journey tools:</strong> itineraries, passenger profiles, expenses, and related preferences are stored in browser local storage on your device. They are not synced by the journey-tools feature.</li>
+        <li><strong>Technical information:</strong> hosting, database, and railway-service providers may process connection and diagnostic information necessary to operate and secure their services, under their own privacy terms.</li>
+      </ul>
 
-    <h2>Your choices</h2>
-    <ul>
-      <li>Remove saved PNRs and alert settings within the app, or clear this site's browser data to remove local browser history and journey-tool data.</li>
-    </ul>
+      <h2>Service providers</h2>
+      <p>The deployed app uses Vercel for hosting, Turso/libSQL for shared response caching, and an NTES adapter for railway enquiries. The pages may load fonts from Google Fonts. These providers process information as needed to provide their services and are subject to their own terms and privacy practices.</p>
 
-    <h2>Children and security</h2>
-    <p>This app is a railway enquiry and journey utility, not designed specifically for children. Do not submit another person's information unless you have authority to do so. No internet transmission or storage method can be guaranteed completely secure; use the app only over its official HTTPS website and keep exported backup files private.</p>
+      <h2>Your choices</h2>
+      <ul>
+        <li>Remove saved PNRs and alert settings within the app, or clear this site's browser data to remove local browser history and journey-tool data.</li>
+      </ul>
 
-    <h2>Changes and contact</h2>
-    <p>This policy may be updated when the app or its providers change. Review the date above for the latest version.</p>
-    <p>Publisher privacy contact: <strong>[REPLACE WITH A MONITORED SUPPORT EMAIL BEFORE PUBLICATION]</strong></p>
+      <h2>Children and security</h2>
+      <p>This app is a railway enquiry and journey utility, not designed specifically for children. Do not submit another person's information unless you have authority to do so. No internet transmission or storage method can be guaranteed completely secure; use the app only over its official HTTPS website and keep exported backup files private.</p>
+
+      <h2>Changes and contact</h2>
+      <p>This policy may be updated when the app or its providers change. Review the date above for the latest version.</p>
+      <p>Publisher privacy contact: <strong>[REPLACE WITH A MONITORED SUPPORT EMAIL BEFORE PUBLICATION]</strong></p>
+    </article>
   </main>
+  <script src="icons.js"></script>
 </body>
 </html>
