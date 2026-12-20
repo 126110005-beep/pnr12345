@@ -16,6 +16,10 @@
   <a class="skip-link" href="#main">Skip to train enquiries</a>
   <main class="wrap" id="main">
     <nav class="topnav" aria-label="Main navigation">
+      <a class="brand" href="index.html" aria-label="Rail Journey home">
+        <img src="app-icon.svg" alt="" width="38" height="38" />
+        <span class="brand-text"><strong>Rail Journey</strong><small>Enquiries &amp; trip tools</small></span>
+      </a>
       <details class="site-menu dropdown-menu">
         <summary data-icon="map">Pages</summary>
         <div class="dropdown-menu-panel">
@@ -32,7 +36,6 @@
       <p>Find trains, schedules, coach position, running details and station information.</p>
     </header>
     <p class="privacy" role="note">Live enquiries use the NTES service through this app's backend. Results can be delayed, incomplete, or unavailable. Confirm time-sensitive information with official railway channels.</p>
-    <button id="copyTrainResults" class="mini-btn" type="button" data-icon="copy">Copy visible results</button>
     <p id="pageMessage" class="message" role="status" aria-live="polite"></p>
 
     <nav class="feature-nav section-jump" aria-label="Train enquiry sections">
@@ -47,6 +50,7 @@
           <a href="#station" data-icon="location">Station information</a>
         </div>
       </details>
+      <button id="copyTrainResults" class="mini-btn" type="button" data-icon="copy">Copy visible results</button>
     </nav>
 
     <section class="panel" id="running" tabindex="-1" aria-labelledby="runningTitle">
