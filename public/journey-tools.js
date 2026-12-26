@@ -192,10 +192,45 @@
       resetForm();
       showTrip(trip.id);
       report(existing ? 'Journey updated on this device.' : 'Journey saved on this device.');
+      // Mirror the saved journey as a favourite so it is one tap away.
+      try {
+        RailExtras.addFavorite({ kind: 'route', fromCode: trip.from, toCode: trip.to, trainNo: trip.train, label: `${trip.train || ''} · ${trip.from} → ${trip.to}` });
+      } catch (error) { /* favourites are a convenience, never block saving */ }
     } catch (error) {
       report(error.message || 'Could not save this journey.', true);
     }
   });
+
+  // ---- Favourites ----
+  function openFavorite(item) {
+    if (item.kind === 'route') {
+      $('train').value = item.trainNo || '';
+      $('from').value = item.fromCode || '';
+      $('to').value = item.toCode || '';
+      $('tripForm').requestSubmit();
+    } else if (item.kind === 'train' && item.trainNo) {
+      window.location.href = `train-enquiries.html?train=${encodeURIComponent(item.trainNo)}`;
+    }
+  }
+
+  async function renderFavorites() {
+    const panel = $('favoritesPanel');
+    if (!panel) return;
+    panel.hidden = false;
+    RailExtras.renderFavorites(panel, openFavorite);
+  }
+
+  // ---- Exceptions ----
+  async function renderExceptions() {
+    const panel = $('exceptionsPanel');
+    if (!panel) return;
+    try {
+      const data = await RailExtras.getExceptions({ hours: 12 });
+      RailExtras.renderExceptions(panel, data.exceptions || data.data || []);
+    } catch (error) {
+      panel.hidden = true;
+    }
+  }
 
   function editTrip() {
     const trip = trips.find(item => item.id === activeTripId);
@@ -565,4 +600,12 @@
   loadPreferences();
   renderTrips();
   renderProfiles();
+
+  // ---- Language + i18n ----
+  I18N.setLanguage(I18N.detect());
+  I18N.languageSelect();
+  I18N.apply();
+
+  renderFavorites();
+  renderExceptions();
 })();

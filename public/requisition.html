@@ -24,15 +24,15 @@
         <span class="brand-text"><strong>Rail Journey</strong><small>Enquiries &amp; trip tools</small></span>
       </a>
       <details class="site-menu dropdown-menu">
-        <summary data-icon="map">Pages</summary>
+        <summary data-icon="map" data-i18n="navPages">Pages</summary>
         <div class="dropdown-menu-panel">
           <a href="index.html" data-icon="arrowLeft">Back to PNR status</a>
-          <a href="journey-tools.html" data-icon="route">Journey tools</a>
-          <a href="train-enquiries.html" data-icon="train">Train enquiries</a>
-          <a href="privacy.html">Privacy policy</a>
+          <a href="journey-tools.html" data-icon="route" data-i18n="navJourneyTools">Journey tools</a>
+          <a href="train-enquiries.html" data-icon="train" data-i18n="navTrainEnquiries">Train enquiries</a>
+          <a href="privacy.html" data-i18n="navPrivacy">Privacy policy</a>
         </div>
       </details>
-      <button id="installApp" class="install-btn" type="button" data-icon="download" hidden>Install app</button>
+      <button id="installApp" class="install-btn" type="button" data-icon="download" hidden data-i18n="installApp">Install app</button>
       <span class="install-hint">Install from your browser menu or choose Add to Home Screen.</span>
     </nav>
     <p id="connectionStatus" class="connection-status no-print" role="status" aria-live="polite"></p>
@@ -100,6 +100,7 @@
 
   <script src="icons.js"></script>
   <script src="navigation.js"></script>
+  <script src="i18n.js"></script>
   <script src="pwa.js"></script>
   <script src="history.js"></script>
   <script src="requisition.js"></script>

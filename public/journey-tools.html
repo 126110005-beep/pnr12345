@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="journey-tools.css" />
   <link rel="stylesheet" href="icons.css" />
   <link rel="stylesheet" href="premium.css" />
+  <link rel="stylesheet" href="extras.css" />
 </head>
 <body class="journey-page">
   <a class="skip-link" href="#main">Skip to journey tools</a>
@@ -20,12 +21,12 @@
         <span class="brand-text"><strong>Rail Journey</strong><small>Enquiries &amp; trip tools</small></span>
       </a>
       <details class="site-menu dropdown-menu">
-        <summary data-icon="map">Pages</summary>
+        <summary data-icon="map" data-i18n="navPages">Pages</summary>
         <div class="dropdown-menu-panel">
           <a href="index.html" data-icon="ticket">PNR status</a>
           <a href="requisition.html" data-icon="clipboard">Emergency quota form</a>
-          <a href="train-enquiries.html" data-icon="train">Train enquiries</a>
-          <a href="privacy.html">Privacy policy</a>
+          <a href="train-enquiries.html" data-icon="train" data-i18n="navTrainEnquiries">Train enquiries</a>
+          <a href="privacy.html" data-i18n="navPrivacy">Privacy policy</a>
         </div>
       </details>
       <button id="textSize" type="button" aria-pressed="false" data-icon="type">Larger text</button>
@@ -168,6 +169,10 @@
       </div>
     </section>
 
+    <section id="favoritesPanel" class="favorites-panel" aria-labelledby="favoritesTitle" hidden></section>
+
+    <section id="exceptionsPanel" class="exceptions-panel" aria-labelledby="exceptionsTitle" hidden></section>
+
     <section class="panel help" id="help" tabindex="-1" aria-labelledby="helpTitle">
       <div class="section-head">
         <div><p class="eyebrow">Official channels</p><h2 id="helpTitle">Travel help</h2></div>
@@ -184,7 +189,9 @@
   </main>
   <script src="icons.js"></script>
   <script src="navigation.js"></script>
+  <script src="i18n.js"></script>
   <script src="pwa.js"></script>
+  <script src="extras.js"></script>
   <script src="journey-tools.js"></script>
 </body>
 </html>

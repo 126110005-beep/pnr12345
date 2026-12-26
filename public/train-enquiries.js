@@ -833,6 +833,23 @@
     return `/api/train/${encodeURIComponent(trainNo)}/live?${query}`;
   }, 'running');
 
+  $('runningForm').addEventListener('submit', () => {
+    const trainNo = trainNumber(fields.runningTrain.value);
+    if (trainNo) loadProgress(trainNo);
+  });
+
+  async function loadProgress(trainNo) {
+    const panel = $('progressPanel');
+    panel.hidden = false;
+    try {
+      const progress = await RailExtras.getProgress(trainNo);
+      RailExtras.renderProgress(panel, progress);
+      RailExtras.renderFreshness($('runningFreshness'), progress.fetchedAt || progress.dataUpdatedAt);
+    } catch (error) {
+      panel.hidden = true;
+    }
+  }
+
   $('runningResults').addEventListener('click', event => {
     const dateButton = event.target.closest('button[data-running-date]');
     if (dateButton) {
@@ -900,6 +917,7 @@
     }
     const query = new URLSearchParams({ mode: 'stations' });
     getData(`/api/train/${encodeURIComponent(trainNo)}/live?${query}`, 'runningResults', 'train route', 'route');
+    loadProgress(trainNo);
   });
 
   attachForm('stationForm', 'stationResults', 'station information', () => {
@@ -1007,4 +1025,9 @@
   suggestions('runningTrain', '/api/trains', 'train');
   suggestions('exceptionTrain', '/api/trains', 'train');
   $('copyTrainResults').addEventListener('click', copyTrainResults);
+
+  // ---- Language + i18n ----
+  I18N.setLanguage(I18N.detect());
+  I18N.languageSelect();
+  I18N.apply();
 })();

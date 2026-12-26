@@ -497,6 +497,11 @@ function show(d) {
   renderJourneyTimeline(d);
   renderQuotaStatus(d.passengers || []);
   renderStatusHistory(d.pnr);
+  RailExtras.renderPrediction($('predictionPanel'), d.prediction);
+  RailExtras.renderChartEstimate($('chartPanel'), d.chartEstimate);
+  RailExtras.renderBerthMap($('berthPanel'), d.berth);
+  RailExtras.renderFreshness($('freshnessLine'), d.fetchedAt, d.cached);
+  renderWatchPanel(d.pnr);
 
   const body = $('rRows');
   body.innerHTML = '';
@@ -532,12 +537,12 @@ async function refreshStatus() {
   if (!/^\d{10}$/.test(pnr)) return;
   const btn = $('refresh');
   btn.disabled = true;
-  AppIcons.setLabel(btn, 'Refreshing...');
+  AppIcons.setLabel(btn, I18N.t('refreshing'));
   try {
     await check(pnr, true);
   } finally {
     btn.disabled = false;
-    AppIcons.setLabel(btn, 'Refresh status');
+    AppIcons.setLabel(btn, I18N.t('refreshStatus'));
   }
 }
 
@@ -550,40 +555,66 @@ function statusSignature(d) {
 
 async function toggleAlerts() {
   if (!('Notification' in window)) {
-    setMsg('Browser notifications are not supported here.', true);
-    return;
-  }
-  if (Notification.permission === 'default') {
-    let permission;
-    try {
-      permission = await Notification.requestPermission();
-    } catch (error) {
-      console.error('Notification permission request failed:', error instanceof Error ? error.message : String(error));
-      setMsg('Could not request notification permission. Check your browser settings.', true);
-      return;
-    }
-    if (permission !== 'granted') {
-      setMsg('Notification permission was not granted.', true);
-      return;
-    }
-  }
-  if (Notification.permission !== 'granted') {
-    setMsg('Enable notifications in your browser settings.', true);
+    setMsg(I18N.t('pushUnsupported'), true);
     return;
   }
   const pnr = $('pnr').value.trim();
   if (!/^\d{10}$/.test(pnr)) return;
   const key = 'pnr-alert-' + pnr;
-  if (localStorage.getItem(key)) {
+  const enabled = Boolean(localStorage.getItem(key));
+  if (enabled) {
+    // Turn off: stop server-side monitoring and local polling.
     localStorage.removeItem(key);
-    AppIcons.setLabel($('notify'), 'Enable change alerts');
-    setMsg('Change alerts disabled for this PNR.');
-  } else {
-    const saved = PnrHistory.get(pnr);
-    if (saved && saved.api) localStorage.setItem(key, statusSignature(saved.api));
-    else localStorage.setItem(key, statusSignature({}));
-    AppIcons.setLabel($('notify'), 'Disable change alerts');
-    setMsg('Change alerts enabled. Keep this page open.');
+    try { await RailExtras.unwatchPnr(pnr); } catch (error) { /* best effort */ }
+    AppIcons.setLabel($('notify'), I18N.t('enableChangeAlerts'));
+    setMsg(I18N.t('unwatchPnr'));
+    return;
+  }
+
+  // Turn on: ask for notification permission, subscribe to push, then
+  // register the PNR for server-side monitoring.
+  let permission = Notification.permission;
+  if (permission !== 'granted') {
+    try {
+      permission = await Notification.requestPermission();
+    } catch (error) {
+      console.error('Notification permission request failed:', error instanceof Error ? error.message : String(error));
+      setMsg(I18N.t('pushDenied'), true);
+      return;
+    }
+    if (permission !== 'granted') {
+      setMsg(I18N.t('pushDenied'), true);
+      return;
+    }
+  }
+  try {
+    const result = await RailExtras.subscribePush();
+    if (!result.ok && result.reason === 'unsupported') {
+      setMsg(I18N.t('pushUnsupported'), true);
+      return;
+    }
+    const signature = lastResult ? statusSignature(lastResult) : statusSignature({});
+    localStorage.setItem(key, signature);
+    await RailExtras.watchPnr(pnr, signature);
+    AppIcons.setLabel($('notify'), I18N.t('disableChangeAlerts'));
+    setMsg(I18N.t('pushEnabled'));
+  } catch (error) {
+    console.error('Could not enable PNR monitoring:', error instanceof Error ? error.message : String(error));
+    setMsg('Could not enable monitoring. Please try again.', true);
+  }
+}
+
+function renderWatchPanel(pnr) {
+  const panel = $('watchPanel');
+  if (!panel) return;
+  panel.hidden = false;
+  $('watchTitle').textContent = I18N.t('watchlistTitle');
+  $('watchNote').textContent = I18N.t('monitorNote');
+  const enabled = Boolean(localStorage.getItem('pnr-alert-' + pnr));
+  const status = $('watchStatus');
+  status.hidden = !enabled;
+  if (enabled) {
+    status.textContent = '✓ ' + I18N.t('watching');
   }
 }
 
@@ -601,6 +632,7 @@ async function pollSavedPnrs() {
         new Notification(`PNR ${entry.pnr} status changed`, {
           body: (data.passengers || []).map(p => p.currentStatus).filter(Boolean).join(', ') || data.chartStatus || 'Status updated',
         });
+        try { await RailExtras.watchPnr(entry.pnr, next); } catch (error) { /* keep local polling if sync fails */ }
       }
       localStorage.setItem(key, next);
       PnrHistory.saveStatus(entry.pnr, data);
@@ -623,7 +655,7 @@ async function check(pnr, force) {
   }
   $('pnr').removeAttribute('aria-invalid');
   const btn = $('go');
-  btn.disabled = true; AppIcons.setLabel(btn, 'Checking...');
+  btn.disabled = true; AppIcons.setLabel(btn, I18N.t('checking'));
   setMsg('');
   $('result').hidden = true;
   $('resultActions').hidden = true;
@@ -637,11 +669,11 @@ async function check(pnr, force) {
     renderStatusHistory(pnr);
     showHistory();
     const alertKey = 'pnr-alert-' + pnr;
-    AppIcons.setLabel($('notify'), localStorage.getItem(alertKey) ? 'Disable change alerts' : 'Enable change alerts');
+    AppIcons.setLabel($('notify'), localStorage.getItem(alertKey) ? I18N.t('disableChangeAlerts') : I18N.t('enableChangeAlerts'));
   } catch (err) {
     setMsg(err.message, true);
   } finally {
-    btn.disabled = false; AppIcons.setLabel(btn, 'Check status');
+    btn.disabled = false; AppIcons.setLabel(btn, I18N.t('checkStatus'));
   }
 }
 
@@ -653,7 +685,7 @@ function historyUpdated() {
   showHistory();
   const pnr = $('pnr').value.trim();
   if (/^\d{10}$/.test(pnr)) {
-    AppIcons.setLabel($('notify'), localStorage.getItem('pnr-alert-' + pnr) ? 'Disable change alerts' : 'Enable change alerts');
+    AppIcons.setLabel($('notify'), localStorage.getItem('pnr-alert-' + pnr) ? I18N.t('disableChangeAlerts') : I18N.t('enableChangeAlerts'));
   }
 }
 
@@ -675,6 +707,12 @@ window.addEventListener('pnr-history-updated', historyUpdated);
 window.addEventListener('pnr-backup-message', e => setMsg(e.detail.message, e.detail.bad));
 setInterval(pollSavedPnrs, 5 * 60 * 1000);
 showHistory();
+
+// ---- Language + i18n ----
+I18N.setLanguage(I18N.detect());
+I18N.languageSelect();
+I18N.apply();
+
 const initialPnr = new URLSearchParams(window.location.search).get('pnr');
 if (initialPnr && /^\d{10}$/.test(initialPnr)) {
   $('pnr').value = initialPnr;

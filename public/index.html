@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="status.css" />
   <link rel="stylesheet" href="history.css" />
   <link rel="stylesheet" href="premium.css" />
+  <link rel="stylesheet" href="extras.css" />
 </head>
 <body class="status-page">
   <a class="skip-link" href="#main">Skip to PNR lookup</a>
@@ -24,23 +25,23 @@
         <span class="brand-text"><strong>Rail Journey</strong><small>Enquiries &amp; trip tools</small></span>
       </a>
       <details class="site-menu dropdown-menu">
-        <summary data-icon="map">Pages</summary>
+        <summary data-icon="map" data-i18n="navPages">Pages</summary>
         <div class="dropdown-menu-panel">
-          <a href="requisition.html" data-icon="clipboard">Open emergency quota requisition form</a>
-          <a href="journey-tools.html" data-icon="route">Journey tools</a>
-          <a href="train-enquiries.html" data-icon="train">Train enquiries</a>
-          <a href="privacy.html">Privacy policy</a>
+          <a href="requisition.html" data-icon="clipboard" data-i18n="navRequisition">Open emergency quota requisition form</a>
+          <a href="journey-tools.html" data-icon="route" data-i18n="navJourneyTools">Journey tools</a>
+          <a href="train-enquiries.html" data-icon="train" data-i18n="navTrainEnquiries">Train enquiries</a>
+          <a href="privacy.html" data-i18n="navPrivacy">Privacy policy</a>
         </div>
       </details>
-      <button id="installApp" class="install-btn" type="button" data-icon="download" hidden>Install app</button>
+      <button id="installApp" class="install-btn" type="button" data-icon="download" hidden data-i18n="installApp">Install app</button>
       <span class="install-hint">Install from your browser menu or choose Add to Home Screen.</span>
     </nav>
     <p id="connectionStatus" class="connection-status" role="status" aria-live="polite"></p>
 
     <header class="hero">
-      <p class="eyebrow">Railway enquiry made simple</p>
+      <p class="eyebrow" data-i18n="tagline">Railway enquiry made simple</p>
       <h1>PNR <span>Status</span></h1>
-      <p>Enter your 10-digit PNR to see the current booking status.</p>
+      <p data-i18n="pnrPlaceholder">Enter your 10-digit PNR to see the current booking status.</p>
     </header>
 
     <datalist id="pnrList"></datalist>
@@ -48,8 +49,8 @@
     <p class="privacy-hint">Saved PNRs and status history stay in this browser. Export files may include requisition form details.</p>
 
     <form id="pnrForm" class="search" novalidate>
-      <input id="pnr" type="text" inputmode="numeric" maxlength="10" placeholder="10-digit PNR" autocomplete="off" list="pnrList" aria-label="PNR number" />
-      <button id="go" class="go" type="submit" data-icon="search">Check status</button>
+      <input id="pnr" type="text" inputmode="numeric" maxlength="10" placeholder="10-digit PNR" autocomplete="off" list="pnrList" aria-label="PNR number" data-i18n-placeholder="pnrPlaceholder" />
+      <button id="go" class="go" type="submit" data-icon="search" data-i18n="checkStatus">Check status</button>
     </form>
     <p id="msg" class="msg" role="status" aria-live="polite"></p>
     <div id="resultActions" class="result-actions" hidden>
@@ -61,12 +62,12 @@
           <input id="shareMobileNumber" type="tel" inputmode="tel" autocomplete="off" />
         </label>
       </div>
-      <button id="refresh" class="mini-btn" type="button" data-icon="refresh">Refresh status</button>
-      <button id="notify" class="mini-btn" type="button" data-icon="bell">Enable change alerts</button>
-      <button id="copySummary" class="mini-btn" type="button" data-icon="copy">Copy journey summary</button>
-      <button id="shareSummary" class="mini-btn" type="button" data-icon="share">Share</button>
-      <button id="copyPnrLink" class="mini-btn" type="button" data-icon="copy">Copy PNR link</button>
-      <button id="printStatus" class="mini-btn" type="button" data-icon="download">Download status image</button>
+      <button id="refresh" class="mini-btn" type="button" data-icon="refresh" data-i18n="refreshStatus">Refresh status</button>
+      <button id="notify" class="mini-btn" type="button" data-icon="bell" data-i18n="enableChangeAlerts">Enable change alerts</button>
+      <button id="copySummary" class="mini-btn" type="button" data-icon="copy" data-i18n="copySummary">Copy journey summary</button>
+      <button id="shareSummary" class="mini-btn" type="button" data-icon="share" data-i18n="share">Share</button>
+      <button id="copyPnrLink" class="mini-btn" type="button" data-icon="copy" data-i18n="copyPnrLink">Copy PNR link</button>
+      <button id="printStatus" class="mini-btn" type="button" data-icon="download" data-i18n="downloadImage">Download status image</button>
       <span id="lastChecked" class="last-checked"></span>
     </div>
 
@@ -102,6 +103,21 @@
         <h2 id="quotaStatusTitle">HO quota confirmation</h2>
         <ul id="quotaStatus"></ul>
       </section>
+      <section id="predictionPanel" class="prediction-panel" aria-labelledby="predictionTitle" hidden>
+        <h3 id="predictionTitle"></h3>
+      </section>
+      <section id="chartPanel" class="chart-panel" aria-labelledby="chartTitle" hidden>
+        <h3 id="chartTitle"></h3>
+      </section>
+      <section id="berthPanel" class="berth-panel" aria-labelledby="berthTitle" hidden>
+        <h3 id="berthTitle"></h3>
+      </section>
+      <section id="watchPanel" class="watch-panel" aria-labelledby="watchTitle" hidden>
+        <h3 id="watchTitle"></h3>
+        <p id="watchNote"></p>
+        <p id="watchStatus" class="watch-status" hidden></p>
+      </section>
+      <p id="freshnessLine" class="freshness-line" role="status" aria-live="polite" hidden></p>
       <table>
         <caption class="sr-only">Booking, quota, and current status for each passenger</caption>
         <thead><tr><th scope="col">#</th><th scope="col">Booking status</th><th scope="col">Quota</th><th scope="col">Current status</th></tr></thead>
@@ -157,15 +173,17 @@
 
     <footer class="site-footer">
       <p>Rail Journey is an independent railway enquiry utility. It is not an official Indian Railways or IRCTC app.</p>
-      <p><a href="privacy.html">Privacy policy</a></p>
+      <p><a href="privacy.html" data-i18n="navPrivacy">Privacy policy</a></p>
     </footer>
   </main>
 
   <p id="resultAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
   <script src="icons.js"></script>
   <script src="navigation.js"></script>
+  <script src="i18n.js"></script>
   <script src="pwa.js"></script>
   <script src="history.js"></script>
+  <script src="extras.js"></script>
   <script src="status.js"></script>
 </body>
 </html>

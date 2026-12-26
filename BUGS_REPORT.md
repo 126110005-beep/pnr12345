@@ -23,6 +23,27 @@ step in this project. The npm scripts are `start`, `dev`, and `test`.
 | BUG-05 | `server.js` | High | `USE_MOCK=true` (the local default) only covered `/api/pnr/:pnr`. Every train enquiry endpoint (`/api/trains`, `/api/trains-between`, `/api/train/*`, `/api/station/:code?mode=live`) still called the real NTES service, contradicting the documented "returns fake data without calling NTES" behaviour and failing with 502 wherever NTES was unreachable. | Return mock data for every enquiry endpoint in mock mode, using the same field names and the adapter's `{data: ...}` response contract so the frontend renderers work unchanged. | Fixed; all mock endpoints return rendered data and no request reaches NTES. |
 | BUG-06 | `scripts/dev.js` | Medium | The dev launcher spawned the Flask adapter with the chosen Python without checking that its dependencies (Flask, ntes-client) were importable. With a missing dependency the adapter died immediately with a bare traceback and no guidance. | Pre-check the Python for the adapter dependencies before spawning and print exact setup commands when they are missing. | Fixed; the missing-dependency case now fails fast with actionable instructions. |
 
+## Free competitive features (added)
+
+These free, no-extra-cost features were added to match the competitive
+roadmap (Waitlist prediction, server-side saved-PNR monitoring with Web Push,
+journey progress + delay forecast, exceptions list, favourites, berth map,
+chart-preparation estimate, data-freshness transparency, multi-language i18n).
+Booking/seat-availability/fares (IRCTC) and GPS/cell-tower tracking remain
+excluded.
+
+| ID | Area | Description |
+|---|---|---|
+| FEAT-01 | Prediction | `prediction.js` heuristic WL-confirmation estimator attached to every PNR result via `enrichPnr`. |
+| FEAT-02 | Berth + chart | `journey-extras.js` berth-layout and chart-preparation estimate helpers; `GET /api/berth-layout/:travelClass`. |
+| FEAT-03 | Persistence | `turso-store.js` persistent store (snapshots, saved PNRs, favourites, delay stats, push subs, app config) on the same Turso DB. |
+| FEAT-04 | Monitoring | Server-side saved-PNR monitoring (`/api/pnr/:pnr/watch`, `/api/pnr/watchlist`, `POST /api/pnr/check-watched`) + Web Push (`/api/push/*`) driven by a Vercel cron every 10 minutes. |
+| FEAT-05 | Favourites | `GET/POST/DELETE /api/favorites`; auto-mirrored from saved journeys. |
+| FEAT-06 | Journey progress | `GET /api/train/:trainNo/progress` (live stations → progress %, per-station delay stats + forecast). |
+| FEAT-07 | Exceptions | `GET /api/exceptions` by train or station (Cancel/Diverted/SrcChange/DstnChange). |
+| FEAT-08 | Freshness | PNR/train results now carry `fetchedAt` and `cached`; rendered as a relative-time transparency line. |
+| FEAT-09 | i18n | 12-language layer (`public/i18n.js`) with a language selector wired into all four main pages. |
+
 ## Validation notes
 
 - Installed npm dependencies were already present and `npm ls --depth=0` was

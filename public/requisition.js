@@ -1104,4 +1104,9 @@ document.querySelectorAll('.tab').forEach((button, index, tabs) => {
     switchTab(next.dataset.tab);
     next.focus();
   });
+
+  // ---- Language + i18n ----
+  I18N.setLanguage(I18N.detect());
+  I18N.languageSelect();
+  I18N.apply();
 });

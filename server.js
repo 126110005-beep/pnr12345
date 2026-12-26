@@ -7,9 +7,55 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const { getCached, setCached } = require('./turso-cache');
+const store = require('./turso-store');
+const { buildPrediction } = require('./prediction');
+const { berthLayout, chartTimeEstimate } = require('./journey-extras');
 const railEnquiries = require('./rail-enquiries');
 // Compact station index from the Datameet Indian Railways dataset (CC0).
 const { stationNames, getStationMetadata } = railEnquiries;
+
+// Web Push (VAPID) for server-side PNR alerts. Keys are taken from the
+// environment, or generated once and persisted in Turso so subscriptions
+// survive restarts.
+const webpush = require('web-push');
+
+let vapidKeys = null;
+let vapidReady = null;
+
+async function ensureVapidKeys() {
+  if (vapidKeys) return vapidKeys;
+  if (vapidReady) return vapidReady;
+  vapidReady = (async () => {
+    const fromEnv = {
+      publicKey: process.env.VAPID_PUBLIC_KEY,
+      privateKey: process.env.VAPID_PRIVATE_KEY,
+    };
+    if (fromEnv.publicKey && fromEnv.privateKey) {
+      vapidKeys = { publicKey: fromEnv.publicKey, privateKey: fromEnv.privateKey };
+      return vapidKeys;
+    }
+    // Persist generated keys in Turso so push subscriptions stay valid
+    // across restarts and redeploys.
+    try {
+      const saved = await store.getConfig('vapid');
+      if (saved && saved.publicKey && saved.privateKey) {
+        vapidKeys = { publicKey: saved.publicKey, privateKey: saved.privateKey };
+        return vapidKeys;
+      }
+      const generated = webpush.generateVAPIDKeys();
+      await store.setConfig('vapid', generated);
+      vapidKeys = generated;
+      console.log('Generated and stored new Web Push VAPID keys.');
+      return vapidKeys;
+    } catch (error) {
+      console.error('Could not initialise VAPID keys:', error.message);
+      const generated = webpush.generateVAPIDKeys();
+      vapidKeys = generated;
+      return vapidKeys;
+    }
+  })();
+  return vapidReady;
+}
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -78,6 +124,327 @@ app.get('/api/cache-status', async (req, res) => {
   }
 });
 
+// ---------- Web Push configuration ----------
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(base64), char => char.codePointAt(0));
+}
+
+app.get('/api/push/config', async (req, res) => {
+  try {
+    const keys = await ensureVapidKeys();
+    res.json({
+      supported: true,
+      publicKey: keys.publicKey,
+      origin: req.headers.origin || '',
+    });
+  } catch (err) {
+    res.status(500).json({ supported: false, error: err.message || 'Push configuration unavailable.' });
+  }
+});
+
+app.post('/api/push/subscribe', async (req, res) => {
+  const { token, subscription } = req.body || {};
+  if (!token || !subscription || !subscription.endpoint) {
+    return res.status(400).json({ error: 'A device token and a push subscription are required.' });
+  }
+  try {
+    const entry = await store.savePushSubscription({
+      token: String(token),
+      endpoint: String(subscription.endpoint),
+      p256dh: String(subscription.keys?.p256dh || ''),
+      auth: String(subscription.keys?.auth || ''),
+    });
+    res.json({ ok: true, id: entry.id });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Could not save the push subscription.' });
+  }
+});
+
+app.delete('/api/push/subscription/:id', async (req, res) => {
+  await store.deletePushSubscription(String(req.params.id));
+  res.json({ ok: true });
+});
+
+// ---------- Saved-PNR watchlist (server-side monitoring) ----------
+
+app.get('/api/pnr/watchlist', async (req, res) => {
+  const token = String(req.query.token || '').trim();
+  if (!token) return res.status(400).json({ error: 'A device token is required.' });
+  res.json({ data: await store.listWatchedPnrs(token) });
+});
+
+app.post('/api/pnr/:pnr/watch', async (req, res) => {
+  const pnr = String(req.params.pnr || '').trim();
+  if (!/^\d{10}$/.test(pnr)) return res.status(400).json({ error: 'PNR must be exactly 10 digits.' });
+  const { token, signature = '' } = req.body || {};
+  if (!token) return res.status(400).json({ error: 'A device token is required.' });
+  await store.watchPnr(String(token), pnr, String(signature));
+  res.json({ ok: true, pnr });
+});
+
+app.delete('/api/pnr/:pnr/watch', async (req, res) => {
+  const pnr = String(req.params.pnr || '').trim();
+  const token = String(req.query.token || '').trim();
+  if (!/^\d{10}$/.test(pnr)) return res.status(400).json({ error: 'PNR must be exactly 10 digits.' });
+  if (!token) return res.status(400).json({ error: 'A device token is required.' });
+  await store.unwatchPnr(token, pnr);
+  res.json({ ok: true, pnr });
+});
+
+// Monitoring run: checks every watched PNR and notifies subscribers whose
+// status changed. Called by the Vercel cron job (see vercel.json).
+app.post('/api/pnr/check-watched', async (req, res) => {
+  try {
+    const { sendNotification } = require('web-push');
+    const keys = await ensureVapidKeys();
+    const watched = await store.listAllWatched();
+    let changed = 0;
+    let notified = 0;
+
+    for (const entry of watched) {
+      try {
+        const { pnr } = entry;
+        const current = USE_MOCK
+          ? mockPnr(pnr)
+          : await railEnquiries.pnrStatus(pnr);
+        const data = USE_MOCK ? current : normalize(pnr, current);
+        const signature = JSON.stringify({
+          chartStatus: data.chartStatus || '',
+          passengers: (data.passengers || []).map(p => `${p.bookingStatus || ''}|${p.currentStatus || ''}`),
+        });
+
+        if (entry.signature && entry.signature !== signature) {
+          changed += 1;
+          const subscriptions = await store.getPushSubscriptions(entry.token);
+          const payload = JSON.stringify({
+            title: `PNR ${pnr} status changed`,
+            body: (data.passengers || []).map(p => p.currentStatus).filter(Boolean).join(', ')
+              || data.chartStatus || 'Status updated',
+            url: '/index.html?pnr=' + pnr,
+          });
+          for (const subscription of subscriptions) {
+            try {
+              await sendNotification(
+                {
+                  endpoint: subscription.endpoint,
+                  keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+                },
+                payload,
+                {
+                  vapidDetails: {
+                    topic: req.headers.origin || 'https://pnr12345.vercel.app',
+                    publicKey: keys.publicKey,
+                    privateKey: keys.privateKey,
+                  },
+                  TTL: 3600,
+                }
+              );
+              notified += 1;
+            } catch (pushError) {
+              // Invalid/expired subscription: drop it and continue.
+              if (/404|410|Failed to|WebPush/i.test(String(pushError.message || pushError))) {
+                await store.deletePushSubscription(subscription.id);
+              }
+            }
+          }
+          await store.markWatchedNotified(entry.token, pnr);
+        }
+        await store.setWatchedSignature(entry.token, pnr, signature);
+        await store.recordPnrSnapshot(pnr, data.trainNumber, data);
+      } catch (error) {
+        console.error('Watchlist check failed for PNR', entry.pnr, ':', error.message);
+      }
+    }
+
+    res.json({ ok: true, watched: watched.length, changed, notified });
+  } catch (err) {
+    console.error('Watchlist monitoring run failed:', err.message);
+    res.status(500).json({ error: err.message || 'Monitoring run failed.' });
+  }
+});
+
+// ---------- Favourites ----------
+
+app.get('/api/favorites', async (req, res) => {
+  const token = String(req.query.token || '').trim();
+  if (!token) return res.status(400).json({ error: 'A device token is required.' });
+  res.json({ data: await store.listFavorites(token) });
+});
+
+app.post('/api/favorites', async (req, res) => {
+  const { token } = req.body || {};
+  if (!token) return res.status(400).json({ error: 'A device token is required.' });
+  const kind = String(req.body.kind || '');
+  if (!['route', 'train'].includes(kind)) {
+    return res.status(400).json({ error: 'Kind must be route or train.' });
+  }
+  const entry = await store.saveFavorite(String(token), {
+    kind,
+    fromCode: String(req.body.fromCode || '').toUpperCase(),
+    toCode: String(req.body.toCode || '').toUpperCase(),
+    trainNo: String(req.body.trainNo || ''),
+    label: String(req.body.label || ''),
+  });
+  res.json({ ok: true, favorite: entry });
+});
+
+app.delete('/api/favorites/:id', async (req, res) => {
+  const token = String(req.query.token || '').trim();
+  if (!token) return res.status(400).json({ error: 'A device token is required.' });
+  await store.deleteFavorite(token, String(req.params.id));
+  res.json({ ok: true });
+});
+
+// ---------- Journey progress + delay forecast ----------
+
+app.get('/api/train/:trainNo/progress', async (req, res) => {
+  const trainNo = String(req.params.trainNo || '').trim();
+  if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
+  try {
+    const liveRaw = USE_MOCK
+      ? mockLiveStatus({ trainNo, date: '' })
+      : await railEnquiries.liveTrainStatus({ trainNo, date: '' });
+    const live = liveRaw.data || liveRaw;
+    const stations = Array.isArray(live.STNS) ? live.STNS : [];
+
+    // Record observed delays for the forecast feed.
+    for (const stop of stations) {
+      const delayArr = Number(String(stop.DARR || '').match(/-?\d+/)?.[0] || 0);
+      const delayDep = Number(String(stop.DDEP || '').match(/-?\d+/)?.[0] || 0);
+      if (delayArr || delayDep) {
+        await store.recordDelay(trainNo, stop.SC, Math.max(delayArr, delayDep));
+      }
+    }
+
+    // Position of the train along the route: index of the last station it has
+    // passed, based on the current station (LSTN) and the schedule.
+    const currentIndex = stations.findIndex(stop => stop.SC === live.LSTN);
+    const progress = stations.length
+      ? {
+          currentStation: live.LSTN || '',
+          currentIndex: currentIndex < 0 ? 0 : currentIndex,
+          totalStations: stations.length,
+          percent: Math.round(((currentIndex < 0 ? 0 : currentIndex) / stations.length) * 100),
+        }
+      : null;
+
+    // Delay forecast: average observed delay for this train, per remaining
+    // station, plus a simple arrival forecast at the destination.
+    const stats = await store.getTrainDelayStats(trainNo);
+    const forecast = stations.map(stop => {
+      const stat = stats.find(s => s.stationCode === stop.SC);
+      return {
+        stationCode: stop.SC,
+        stationName: stop.SN || mockStationName(stop.SC),
+        std: stop.STD || stop.STA || '',
+        eta: stop.ETA || '',
+        expectedDelayMin: stat ? Math.round(stat.avgDelayMin) : null,
+        samples: stat ? stat.samples : 0,
+      };
+    });
+
+    const last = forecast[forecast.length - 1] || {};
+    res.json({
+      data: {
+        TrainNo: trainNo,
+        SourceName: live.SRCN || live.SRC || '',
+        DestinationName: live.DSTNN || live.DSTN || '',
+        currentPosition: live.CPOS || '',
+        lastUpdated: live.LUPDFULL || '',
+        progress,
+        stations: forecast,
+        forecast: {
+          method: 'historical average delay per station (Turso)',
+          destinationStation: last.stationCode || '',
+          destinationStd: last.std || '',
+          expectedDelayMin: last.expectedDelayMin,
+          note: 'Forecast is an estimate from recorded delay patterns; verify with live status.',
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Progress endpoint failed:', error.message);
+    const status = Number.isInteger(error.statusCode) ? error.statusCode : 502;
+    res.status(status).json({ error: error.message || 'Could not load journey progress.' });
+  }
+});
+
+// ---------- Exceptions (cancelled / diverted / rescheduled) ----------
+
+app.get('/api/exceptions', async (req, res) => {
+  const trainNo = String(req.query.train || '').trim();
+  const date = String(req.query.date || '');
+  try {
+    if (trainNo) {
+      if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
+      const details = USE_MOCK
+        ? mockTrainDetails(trainNo)
+        : await railEnquiries.trainDetails(trainNo);
+      const instances = USE_MOCK ? details.data.vInstanceList : (details.data?.vInstanceList || []);
+      const exceptions = instances
+        .map((instance, index) => ({
+          startDate: instance.startDate || date || '',
+          trainPosition: instance.trainPosition || '',
+          status: instance.trainStatus,
+          exception: String(instance.excpMsg || '').trim(),
+        }))
+        .filter(item => item.exception);
+      res.json({ data: { TrainNo: trainNo, exceptions } });
+      return;
+    }
+
+    // No train number: scan the live station board for flagged trains.
+    const code = String(req.query.station || '').trim().toUpperCase();
+    if (!validStationCode(code)) return res.status(400).json({ error: 'Enter a valid station code.' });
+    const hours = Number(req.query.hours || 4);
+    const board = USE_MOCK
+      ? mockStationBoard(code, hours, '')
+      : await railEnquiries.stationInfo(code, 'live', hours, '');
+    const trains = USE_MOCK ? board.data.TrainsAtStation : (board.data?.TrainsAtStation || []);
+    const exceptions = trains
+      .map(train => ({
+        TrainNumber: train.TrainNumber,
+        SourceName: train.SourceName,
+        DestinationName: train.DestinationName,
+        StartDate: train.StartDate,
+        STA: train.STA,
+        ETA: train.ETA,
+        STD: train.STD,
+        ETD: train.ETD,
+        Platform: train.Platform,
+        cancelled: Number(train.Cancel) === 1,
+        diverted: Number(train.Diverted) === 1,
+        sourceChanged: Number(train.SrcChange) === 1,
+        destinationChanged: Number(train.DstnChange) === 1,
+        note: [
+          Number(train.Cancel) === 1 ? 'Cancelled' : '',
+          Number(train.Diverted) === 1 ? 'Diverted' : '',
+          Number(train.SrcChange) === 1 ? 'Source changed' : '',
+          Number(train.DstnChange) === 1 ? 'Destination changed' : '',
+        ].filter(Boolean).join('; '),
+      }))
+      .filter(train => train.cancelled || train.diverted || train.sourceChanged || train.destinationChanged);
+    res.json({ data: { Station: code, hours, exceptions } });
+  } catch (error) {
+    console.error('Exceptions endpoint failed:', error.message);
+    const status = Number.isInteger(error.statusCode) ? error.statusCode : 502;
+    res.status(status).json({ error: error.message || 'Could not load exceptions.' });
+  }
+});
+
+// ---------- Berth layout ----------
+
+app.get('/api/berth-layout/:travelClass', (req, res) => {
+  const travelClass = String(req.params.travelClass || '');
+  if (!/^[A-Za-z0-9]{1,3}$/.test(travelClass)) {
+    return res.status(400).json({ error: 'Enter a valid travel class.' });
+  }
+  res.json(berthLayout(travelClass));
+});
+
 app.get('/service-worker.js', (req, res, next) => {
   fs.readFile(path.join(__dirname, 'public', 'service-worker.js'), 'utf8', (error, source) => {
     if (error) return next(error);
@@ -120,11 +487,13 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/stations', (req, res) => {
   // Runs on the bundled data/stations.json: no external API.
+  res.setHeader('X-Fetched-At', new Date().toISOString());
   res.json(railEnquiries.searchStations(String(req.query.q || '')));
 });
 
 app.get('/api/trains', async (req, res) => {
   const query = String(req.query.q || '').trim();
+  res.setHeader('X-Fetched-At', new Date().toISOString());
   if (query.length < 2) return res.json([]);
   try {
     res.json(USE_MOCK ? mockSearchTrains(query) : await railEnquiries.searchTrains(query));
@@ -145,7 +514,8 @@ function validTrainNumber(value) {
 
 async function sendRailResult(res, operation) {
   try {
-    return res.json(await operation());
+    const result = await operation();
+    return res.json({ ...result, fetchedAt: new Date().toISOString() });
   } catch (error) {
     const status = Number.isInteger(error.statusCode) ? error.statusCode : 502;
     console.error('Rail enquiry failed:', error.message);
@@ -544,7 +914,7 @@ app.get('/api/pnr/:pnr', async (req, res) => {
   // 2. Check the cache first
   const hit = cache.get(pnr);
   if (hit && Date.now() - hit.time < CACHE_MS) {
-    return res.json({ ...hit.data, cached: true });
+    return res.json(await enrichPnr(pnr, hit.data, true));
   }
   if (hit) cache.delete(pnr);
 
@@ -552,7 +922,7 @@ app.get('/api/pnr/:pnr', async (req, res) => {
     const tursoHit = await getCached(`pnr:${pnr}`);
     if (tursoHit) {
       cache.set(pnr, { data: tursoHit, time: Date.now() });
-      return res.json({ ...tursoHit, cached: true });
+      return res.json(await enrichPnr(pnr, tursoHit, true));
     }
   }
 
@@ -570,7 +940,8 @@ app.get('/api/pnr/:pnr', async (req, res) => {
     // 4. Save to cache and send to the browser
     cache.set(pnr, { data, time: Date.now() });
     await setCached(`pnr:${pnr}`, data, CACHE_MS);
-    res.json(data);
+    await store.recordPnrSnapshot(pnr, data.trainNumber, data);
+    res.json(await enrichPnr(pnr, data, false));
   } catch (err) {
     console.error('Error:', err.message);
     if (err.statusCode === 404) {
@@ -584,6 +955,23 @@ app.get('/api/pnr/:pnr', async (req, res) => {
       .json({ error: 'Could not fetch PNR status right now. Please try again later.' });
   }
 });
+
+// Attaches the free extras to a PNR result: waitlist prediction, chart-time
+// estimate, berth layout, and data-freshness metadata.
+async function enrichPnr(pnr, data, cached) {
+  const snapshots = await store.getPnrSnapshots(pnr, 50);
+  const prediction = buildPrediction(data, snapshots).prediction;
+  const chart = chartTimeEstimate(data.journeyDate, data.boardingTime, data.chartStatus);
+  const berth = berthLayout(data.travelClass);
+  return {
+    ...data,
+    cached: Boolean(cached),
+    fetchedAt: new Date().toISOString(),
+    prediction,
+    chartEstimate: chart,
+    berth,
+  };
+}
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: 'API endpoint not found.' });
