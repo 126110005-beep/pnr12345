@@ -41,9 +41,30 @@
   }
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/service-worker.js').catch(error => {
-      console.error('Offline app support could not be registered:', error);
-      if (connectionStatus) connectionStatus.textContent += ' Offline support could not be initialized.';
+    let reloadingForUpdate = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloadingForUpdate) return;
+      reloadingForUpdate = true;
+      window.location.reload();
     });
+
+    navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' })
+      .then(registration => {
+        const checkForUpdate = () => {
+          if (!navigator.onLine || document.visibilityState === 'hidden') return;
+          registration.update().catch(error => {
+            console.error('Could not check for an app update:', error);
+          });
+        };
+
+        checkForUpdate();
+        window.addEventListener('online', checkForUpdate);
+        document.addEventListener('visibilitychange', checkForUpdate);
+        window.setInterval(checkForUpdate, 60 * 60 * 1000);
+      })
+      .catch(error => {
+        console.error('Offline app support could not be registered:', error);
+        if (connectionStatus) connectionStatus.textContent += ' Offline support could not be initialized.';
+      });
   }
 })();

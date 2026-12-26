@@ -5,10 +5,11 @@
 require('dotenv').config();
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
 const { getCached, setCached } = require('./turso-cache');
 const railEnquiries = require('./rail-enquiries');
 // Compact station index from the Datameet Indian Railways dataset (CC0).
-const stationNames = require('./data/stations.json');
+const { stationNames, getStationMetadata } = railEnquiries;
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -42,6 +43,19 @@ app.get('/', (req, res) => {
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', mock: USE_MOCK });
+});
+
+app.get('/service-worker.js', (req, res, next) => {
+  fs.readFile(path.join(__dirname, 'public', 'service-worker.js'), 'utf8', (error, source) => {
+    if (error) return next(error);
+
+    const version = (process.env.VERCEL_GIT_COMMIT_SHA
+      || process.env.VERCEL_DEPLOYMENT_ID
+      || process.env.VERCEL_URL
+      || 'dev').replace(/[^A-Za-z0-9_-]/g, '');
+    res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.type('application/javascript').send(source.replace('__APP_VERSION__', version || 'dev'));
+  });
 });
 
 app.get('/.well-known/assetlinks.json', (req, res) => {
@@ -181,9 +195,14 @@ function mockPnr(pnr) {
     fromName: 'CHANDIGARH',
     toName: 'NEW DELHI',
     boardingName: 'CHANDIGARH',
+    fromStationDetails: getStationMetadata('CDG'),
+    toStationDetails: getStationMetadata('NDLS'),
+    boardingStationDetails: getStationMetadata('CDG'),
     journeyDate: '05-12-2026',
     originatingDate: '05-12-2026',
     boardingDate: '05-12-2026',
+    originatingTime: '06:15',
+    boardingTime: '06:15',
     travelClass: 'CC',
     chartStatus: 'Chart Not Prepared',
     passengers: [
@@ -203,6 +222,20 @@ function formatJourneyDate(value) {
   const dd = String(parsed.getDate()).padStart(2, '0');
   const mm = String(parsed.getMonth() + 1).padStart(2, '0');
   return `${dd}-${mm}-${parsed.getFullYear()}`;
+}
+
+function formatJourneyTime(value) {
+  const text = String(value || '').trim();
+  const match = /(?:^|[T\s])(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i.exec(text);
+  if (!match) return '';
+
+  let hour = Number(match[1]);
+  const minute = Number(match[2]);
+  const meridiem = (match[3] || '').toUpperCase();
+  if (minute > 59 || (meridiem ? hour < 1 || hour > 12 : hour > 23)) return '';
+  if (meridiem === 'PM' && hour < 12) hour += 12;
+  if (meridiem === 'AM' && hour === 12) hour = 0;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
 // ---------- Convert the API's answer into OUR format ----------
@@ -233,15 +266,20 @@ function normalize(pnr, raw) {
     EXP: 'EXPRESS', SF: 'SUPERFAST', SPL: 'SPECIAL', PASS: 'PASSENGER',
   })[word.replace(/\./g, '').toUpperCase()] || word);
 
-  const journeyDate = formatJourneyDate(d.Doj || d.DOJ || d.dateOfJourney || d.journeyDate || '');
-  const originatingDate = formatJourneyDate(
-    d.TrainStartDate || d.trainStartDate || d.OriginatingDate || d.originatingDate
-      || d.OriginDate || d.originDate || d.DateOfOrigin || d.dateOfOrigin || ''
+  const journeyDateSource = d.Doj || d.DOJ || d.dateOfJourney || d.journeyDate || '';
+  const originatingDateSource = d.TrainStartDate || d.trainStartDate || d.OriginatingDate || d.originatingDate
+    || d.OriginDate || d.originDate || d.DateOfOrigin || d.dateOfOrigin || '';
+  const boardingDateSource = d.BoardingDate || d.boardingDate || d.BoardingDoj || d.boardingDoj
+    || d.BoardingDateOfJourney || d.boardingDateOfJourney || '';
+  const journeyDate = formatJourneyDate(journeyDateSource);
+  const originatingDate = formatJourneyDate(originatingDateSource);
+  const boardingDate = formatJourneyDate(boardingDateSource);
+  const originatingTime = formatJourneyTime(
+    d.TrainStartTime || d.trainStartTime || d.OriginatingTime || d.originatingTime || originatingDateSource
   );
-  const boardingDate = formatJourneyDate(
-    d.BoardingDate || d.boardingDate || d.BoardingDoj || d.boardingDoj
-      || d.BoardingDateOfJourney || d.boardingDateOfJourney || ''
-  );
+  const boardingTime = formatJourneyTime(
+    d.BoardingTime || d.boardingTime || d.BoardingPointTime || d.boardingPointTime
+  ) || formatJourneyTime(boardingDateSource) || formatJourneyTime(journeyDateSource);
 
   return {
     pnr,
@@ -253,9 +291,14 @@ function normalize(pnr, raw) {
     fromName: d.FromName || d.SourceStationName || d.sourceStationName || d.FromStationName || fullStationName(from),
     toName: d.ToName || d.DestinationStationName || d.destinationStationName || d.ToStationName || fullStationName(to),
     boardingName: d.BoardingPointName || d.BoardingStationName || d.boardingPointName || d.boardingStationName || fullStationName(boarding),
+    fromStationDetails: getStationMetadata(from),
+    toStationDetails: getStationMetadata(to),
+    boardingStationDetails: getStationMetadata(boarding || from),
     journeyDate,
     originatingDate,
     boardingDate,
+    originatingTime,
+    boardingTime,
     travelClass: d.Class || d.class || d.journeyClass || d.travelClass || '',
     chartStatus,
     passengers: list.map((p, i) => ({

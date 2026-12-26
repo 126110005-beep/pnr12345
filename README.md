@@ -21,6 +21,12 @@ website and, when `NTES_SERVICE_URL` is local, the Flask NTES adapter. Set
 Turso credentials in `.env` to enable shared response caching. Do not commit
 `.env`, service credentials, or signing keys.
 
+Station fields and PNR share text display zone and division details when they
+are available in `data/station-metadata.json`; missing metadata is omitted.
+WhatsApp journey summaries use the train schedule to distinguish the train's
+originating station from the PNR boarding station and include their scheduled
+dates and times when available.
+
 ## Android
 
 The website can be installed from a supported browser as a PWA. An Android

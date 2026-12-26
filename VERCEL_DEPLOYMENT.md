@@ -17,6 +17,11 @@ Create or use the Vercel project for this repository with the repository root
 as its Root Directory. The root `vercel.json` sets the Express function's
 maximum duration to 300 seconds.
 
+Installed PWAs check for updates when opened, when brought back online or into
+view, and periodically while open. Each deployment versions the service worker
+from Vercel's deployment metadata; an available update installs automatically
+and reloads the app, so users do not need to reinstall it.
+
 Set these Production environment variables in the site project:
 
 - `USE_MOCK=false`

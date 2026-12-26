@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pnr-app-static-v35';
+const CACHE_NAME = 'pnr-app-static-__APP_VERSION__';
 const APP_ASSETS = [
   '/index.html',
   '/requisition.html',

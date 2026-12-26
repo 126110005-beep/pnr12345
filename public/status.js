@@ -86,26 +86,171 @@ function renderStatusCell(cell, value) {
 }
 
 function shareText(d, passengerName, mobileNumber) {
-  const route = [d.fromName || d.from, d.toName || d.to].filter(Boolean).join(' to ');
-  const passengers = d.passengers || [];
-  const quota = passengers.map((p, index) =>
-    `Passenger ${p.number || index + 1}: ${String(p.quota || '').trim() || 'Unavailable'}`
-  ).join('; ') || 'Unavailable';
-  const statuses = passengers.map((p, index) =>
-    `Passenger ${p.number || index + 1}: ${p.currentStatus || p.bookingStatus || 'Status unavailable'}`
-  );
+  const display = value => String(value || '').trim();
+  const stationDetailsText = details => {
+    if (!details) return '';
+    const namedCode = (name, code) => name
+      ? `${name}${code ? ` (${code})` : ''}`
+      : code || '';
+    return [
+      namedCode(details.zoneName, details.zoneCode) && `Zone: ${namedCode(details.zoneName, details.zoneCode)}`,
+      namedCode(details.divisionName, details.divisionCode) && `Division: ${namedCode(details.divisionName, details.divisionCode)}`,
+    ].filter(Boolean).join(' | ');
+  };
+  const stationDetailsLine = (label, details) => {
+    const text = stationDetailsText(details);
+    return text ? `_${label ? `${label}: ` : ''}${text}_` : '';
+  };
+  const formatDate = value => {
+    const text = String(value || '').trim();
+    let match = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/.exec(text);
+    if (match) return `${match[1].padStart(2, '0')}.${match[2].padStart(2, '0')}.${match[3].slice(-2)}`;
+    match = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+    return match ? `${match[3]}.${match[2]}.${match[1].slice(-2)}` : text;
+  };
+  const originDate = formatDate(d.originatingDate);
+  const boardingDate = formatDate(d.boardingDate || d.journeyDate);
+  const originStation = display(d.fromName || d.from);
+  const boardingStation = display(d.boardingName || d.boarding || d.fromName || d.from);
+  const originTime = display(d.originatingTime);
+  const boardingTime = display(d.boardingTime);
+  const originStationDetails = stationDetailsText(d.fromStationDetails);
+  const boardingStationDetails = stationDetailsText(d.boardingStationDetails);
+  const toStationDetails = stationDetailsText(d.toStationDetails);
+  const sameValue = (first, second) =>
+    !!first && !!second && first.trim().toUpperCase() === second.trim().toUpperCase();
+  const sameDate = sameValue(originDate, boardingDate);
+  const sameStation = sameValue(originStation, boardingStation);
+  const sameTime = sameValue(originTime, boardingTime);
+  const pairedDetail = (label, origin, boarding) => {
+    if (!origin && !boarding) return '';
+    if (!origin) return `*Boarding ${label}:* ${boarding}`;
+    if (!boarding) return `*Originating ${label}:* ${origin}`;
+    return `*${label}:* ${sameValue(origin, boarding) ? origin : `Originating ${origin} / Boarding ${boarding}`}`;
+  };
+  const stopLine = (label, date, station, time) => {
+    const details = [
+      date && `*Date:* ${date}`,
+      station && `*Station:* ${station}`,
+      time && `*Time:* ${time}`,
+    ].filter(Boolean);
+    return details.length ? `*${label}:* ${details.join(' | ')}` : '';
+  };
+  const originBoarding = sameDate || sameStation || sameTime
+    ? [
+      pairedDetail('Date', originDate, boardingDate),
+      pairedDetail('Station', originStation, boardingStation),
+      pairedDetail('Time', originTime, boardingTime),
+    ].filter(Boolean).join(' | ')
+    : '';
+  const passengers = Array.isArray(d.passengers) ? d.passengers : [];
+  const berthCount = passengers.length;
+  const berthWords = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  const requiredBerths = berthCount
+    ? `${String(berthCount).padStart(2, '0')}${berthWords[berthCount] ? ` (${berthWords[berthCount]})` : ''}`
+    : '';
+  const classCode = String(d.travelClass || '').trim().toUpperCase().replace(/[\s-]/g, '');
+  const classNames = {
+    '1A': '1st AC', '1AC': '1st AC',
+    '2A': '2nd AC', '2AC': '2nd AC',
+    '3A': '3rd AC', '3AC': '3rd AC',
+    '3E': '3rd AC Economy', '3ECO': '3rd AC Economy',
+    SL: 'Sleeper', SLEEPER: 'Sleeper',
+    CC: 'AC Chair Car', EC: 'Executive Chair Car', '2S': 'Second Sitting',
+  };
+  const originBoardingLines = [];
+  if (originBoarding) {
+    originBoardingLines.push(`*Originating / Boarding:* ${originBoarding}`);
+    if (sameStation && originStationDetails && originStationDetails === boardingStationDetails) {
+      originBoardingLines.push(stationDetailsLine('', d.fromStationDetails));
+    } else {
+      originBoardingLines.push(stationDetailsLine('Originating', d.fromStationDetails));
+      originBoardingLines.push(stationDetailsLine('Boarding', d.boardingStationDetails));
+    }
+  } else {
+    const originLine = stopLine('Originating', originDate, originStation, originTime);
+    const boardingLine = stopLine('Boarding', boardingDate, boardingStation, boardingTime);
+    if (originLine) {
+      originBoardingLines.push(originLine);
+      if (originStation) originBoardingLines.push(stationDetailsLine('', d.fromStationDetails));
+    }
+    if (boardingLine) {
+      originBoardingLines.push(boardingLine);
+      if (boardingStation) originBoardingLines.push(stationDetailsLine('', d.boardingStationDetails));
+    }
+  }
+  const toStation = display(d.toName || d.to);
+  const toStationLines = toStation
+    ? [`*To Station:* ${toStation}`, stationDetailsLine('', d.toStationDetails)].filter(Boolean)
+    : [];
+  const tripLines = [
+    display(d.pnr) && `*PNR No:* ${display(d.pnr)}`,
+    ...originBoardingLines,
+    formatDate(d.journeyDate || d.boardingDate) && `*Travelling Date:* ${formatDate(d.journeyDate || d.boardingDate)}`,
+    ...toStationLines,
+    display(d.trainNumber) && `*Train Number:* ${display(d.trainNumber)}`,
+    (classNames[classCode] || display(d.travelClass)) && `*Class:* ${classNames[classCode] || display(d.travelClass)}`,
+    requiredBerths && `*Required Berth:* ${requiredBerths}`,
+  ].filter(Boolean);
+  const passengerLines = [
+    display(passengerName) && `*Name:* ${display(passengerName)}`,
+    display(mobileNumber) && `*Contact No:* ${display(mobileNumber)}`,
+  ].filter(Boolean);
   return [
-    d.trainName ? `${d.trainName}${d.trainNumber ? ` (${d.trainNumber})` : ''}` : d.trainNumber ? `Train ${d.trainNumber}` : 'Train journey',
-    route ? `Route: ${route}` : '',
-    d.journeyDate ? `Journey date: ${d.journeyDate}` : '',
-    d.travelClass ? `Class: ${d.travelClass}` : '',
-    `PNR: ${d.pnr || ''}`,
-    `Quota: ${quota}`,
-    `Passenger name: ${String(passengerName || '').trim()}`,
-    `Mobile no: ${String(mobileNumber || '').trim()}`,
-    d.chartStatus ? `Chart: ${d.chartStatus}` : '',
-    ...statuses,
-  ].filter(Boolean).join('\n');
+    '*PNR TRAVEL DETAILS*',
+    ...tripLines,
+    ...(passengerLines.length ? ['', '*PASSENGER DETAILS*', ...passengerLines] : []),
+  ].join('\n');
+}
+
+function dateBeforeByDays(value, days) {
+  const match = /^(\d{2})[-/.](\d{2})[-/.](\d{4})$/.exec(String(value || '').trim());
+  if (!match || !Number.isInteger(days) || days < 0) return '';
+  const date = new Date(Date.UTC(Number(match[3]), Number(match[2]) - 1, Number(match[1]) - days));
+  return `${String(date.getUTCDate()).padStart(2, '0')}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${date.getUTCFullYear()}`;
+}
+
+async function shareTextForJourney(d, passengerName, mobileNumber) {
+  if (!d.trainNumber) throw new Error('Train number is required to determine the originating station.');
+  const response = await fetch(`/api/train/${encodeURIComponent(d.trainNumber)}/schedule`);
+  const schedule = await response.json();
+  if (!response.ok) throw new Error(schedule.error || 'Could not load the train schedule for WhatsApp text.');
+  const stops = schedule.data && schedule.data.stations;
+  if (!Array.isArray(stops) || !stops.length || !stops[0].StationCode) {
+    throw new Error('The train schedule does not include an originating station.');
+  }
+
+  const origin = stops[0];
+  const originCode = String(origin.StationCode).trim().toUpperCase();
+  const boardingCode = String(d.boarding || d.from || '').trim().toUpperCase();
+  const boarding = stops.find(stop => String(stop.StationCode || '').trim().toUpperCase() === boardingCode);
+  const boardingDate = d.boardingDate || d.journeyDate;
+  const originDay = Number(origin.Day);
+  const boardingDay = Number(boarding && boarding.Day);
+  const originDate = Number.isInteger(originDay) && Number.isInteger(boardingDay) && boardingDay >= originDay
+    ? dateBeforeByDays(boardingDate, boardingDay - originDay)
+    : '';
+
+  let originStationDetails = originCode === String(d.from || '').trim().toUpperCase()
+    ? d.fromStationDetails
+    : null;
+  if (!originStationDetails) {
+    const stationResponse = await fetch(`/api/stations?q=${encodeURIComponent(originCode)}`);
+    if (!stationResponse.ok) throw new Error('Could not load originating station details.');
+    const stationMatches = await stationResponse.json();
+    originStationDetails = stationMatches.find(station =>
+      String(station.code || '').toUpperCase() === originCode) || null;
+  }
+
+  return shareText({
+    ...d,
+    from: originCode,
+    fromName: origin.StationName || originCode,
+    fromStationDetails: originStationDetails,
+    originatingDate: d.originatingDate || originDate,
+    originatingTime: d.originatingTime || origin.STD || origin.STA || '',
+    boardingTime: d.boardingTime || (boarding && (boarding.STD || boarding.STA)) || '',
+  }, passengerName, mobileNumber);
 }
 
 function downloadStatusImageBlob(blob) {
@@ -201,9 +346,17 @@ async function downloadStatusImage() {
   }, 'image/png');
 }
 
-async function copyJourneySummary() {
+async function copyJourneySummary(preparedText) {
   if (!lastResult) return;
-  const text = shareText(lastResult, $('sharePassengerName').value, $('shareMobileNumber').value);
+  let text = preparedText;
+  if (!text) {
+    try {
+      text = await shareTextForJourney(lastResult, $('sharePassengerName').value, $('shareMobileNumber').value);
+    } catch (error) {
+      setMsg(error.message || 'Could not prepare the journey summary.', true);
+      return;
+    }
+  }
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
@@ -233,17 +386,24 @@ async function copyJourneySummary() {
 
 async function shareJourneySummary() {
   if (!lastResult) return;
+  let text;
+  try {
+    text = await shareTextForJourney(lastResult, $('sharePassengerName').value, $('shareMobileNumber').value);
+  } catch (error) {
+    setMsg(error.message || 'Could not prepare the journey summary.', true);
+    return;
+  }
   if (typeof navigator.share !== 'function') {
-    await copyJourneySummary();
+    await copyJourneySummary(text);
     return;
   }
   try {
     await navigator.share({
-      title: 'Train journey status',
-      text: shareText(lastResult, $('sharePassengerName').value, $('shareMobileNumber').value),
+      title: 'PNR Travel Details',
+      text,
     });
   } catch (error) {
-    if (error.name !== 'AbortError') await copyJourneySummary();
+    if (error.name !== 'AbortError') await copyJourneySummary(text);
   }
 }
 

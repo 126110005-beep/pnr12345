@@ -1,6 +1,25 @@
 // rail-enquiries.js — train data from the NTES service (ntes_service/app.py).
 const { getCached, setCached } = require('./turso-cache');
-const stationNames = require('./data/stations.json');
+const stationMetadata = require('./data/station-metadata.json');
+const stationNames = { ...require('./data/stations.json') };
+
+for (const [code, details] of Object.entries(stationMetadata)) {
+  if (!stationNames[code] && details.stationName) {
+    stationNames[code] = details.stationName.toUpperCase();
+  }
+}
+
+function getStationMetadata(code) {
+  const key = String(code || '').trim().toUpperCase();
+  const details = stationMetadata[key];
+  if (!details) return null;
+  return {
+    zoneCode: details.zoneCode,
+    zoneName: details.zoneName,
+    divisionCode: details.divisionCode,
+    divisionName: details.divisionName,
+  };
+}
 
 const SERVICE_URL = (process.env.NTES_SERVICE_URL
   || (process.env.VERCEL ? '' : 'http://127.0.0.1:5001')).replace(/\/$/, '');
@@ -173,10 +192,16 @@ function searchStations(query) {
     if (rank >= 0) scored.push({ rank, code, name: String(rawName).toUpperCase() });
   }
   scored.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
-  return scored.slice(0, 20).map(({ code, name }) => ({ code, name }));
+  return scored.slice(0, 20).map(({ code, name }) => ({
+    code,
+    name,
+    ...getStationMetadata(code),
+  }));
 }
 
 module.exports = {
+  stationNames,
+  getStationMetadata,
   RailApiError,
   trainsBetween,
   trainSchedule,

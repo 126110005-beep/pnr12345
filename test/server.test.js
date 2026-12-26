@@ -39,6 +39,24 @@ test('PWA and privacy assets are served for the Android wrapper', async () => {
   });
 });
 
+test('service worker is uncached and versioned for each deployment', async () => {
+  const originalCommitSha = process.env.VERCEL_GIT_COMMIT_SHA;
+  process.env.VERCEL_GIT_COMMIT_SHA = 'test-deployment-123';
+  try {
+    await withServer(async baseUrl => {
+      const response = await fetch(`${baseUrl}/service-worker.js`);
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get('cache-control'), /no-store/);
+      const source = await response.text();
+      assert.match(source, /pnr-app-static-test-deployment-123/);
+      assert.doesNotMatch(source, /__APP_VERSION__/);
+    });
+  } finally {
+    if (originalCommitSha === undefined) delete process.env.VERCEL_GIT_COMMIT_SHA;
+    else process.env.VERCEL_GIT_COMMIT_SHA = originalCommitSha;
+  }
+});
+
 test('Digital Asset Links are unavailable until the Android app signing details are configured', async () => {
   const originalPackageName = process.env.ANDROID_PACKAGE_NAME;
   const originalFingerprints = process.env.ANDROID_SHA256_CERT_FINGERPRINTS;
@@ -107,21 +125,73 @@ test('PNR normalization exposes originating and boarding dates', () => {
     Doj: 'Nov 28, 2026 12:15:00 AM',
     TrainStartDate: 'Nov 27, 2026 8:45:00 PM',
     BoardingDate: 'Nov 28, 2026 12:15:00 AM',
+    From: 'ADI',
+    BoardingPoint: 'BSL',
+    To: 'NDLS',
   });
   assert.equal(normalized.journeyDate, '28-11-2026');
   assert.equal(normalized.originatingDate, '27-11-2026');
   assert.equal(normalized.boardingDate, '28-11-2026');
+  assert.equal(normalized.originatingTime, '20:45');
+  assert.equal(normalized.boardingTime, '00:15');
+  assert.deepEqual(normalized.fromStationDetails, {
+    zoneCode: 'WR',
+    zoneName: 'WESTERN RAILWAY',
+    divisionCode: 'ADI',
+    divisionName: 'AHMEDABAD',
+  });
+  assert.deepEqual(normalized.boardingStationDetails, {
+    zoneCode: 'CR',
+    zoneName: 'CENTRAL RAILWAY',
+    divisionCode: 'BSL',
+    divisionName: 'BHUSAVAL',
+  });
+  assert.deepEqual(normalized.toStationDetails, {
+    zoneCode: 'NR',
+    zoneName: 'NORTHERN RAILWAY',
+    divisionCode: 'DLI',
+    divisionName: 'DELHI',
+  });
 
   const withoutBoardingDate = app.normalizePnrStatus('8156780890', { Doj: '27-11-2026' });
   assert.equal(withoutBoardingDate.originatingDate, '');
   assert.equal(withoutBoardingDate.boardingDate, '');
+  assert.equal(withoutBoardingDate.originatingTime, '');
+  assert.equal(withoutBoardingDate.boardingTime, '');
+});
+
+test('PNR normalization extracts boarding time from the journey datetime', () => {
+  const normalized = app.normalizePnrStatus('8156780890', {
+    dateOfJourney: 'Dec 26, 2026 1:30:00 AM',
+    sourceStation: 'ADI',
+    boardingPoint: 'ADI',
+  });
+  assert.equal(normalized.journeyDate, '26-12-2026');
+  assert.equal(normalized.boardingTime, '01:30');
 });
 
 test('station search returns an exact one-character station code', async () => {
   await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/api/stations?q=R`);
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), [{ code: 'R', name: 'RAIPUR JN' }]);
+    const stations = await response.json();
+    assert.deepEqual(stations.map(({ code, name }) => ({ code, name })), [{ code: 'R', name: 'RAIPUR JN' }]);
+  });
+});
+
+test('station search includes zone and division metadata', async () => {
+  await withServer(async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/stations?q=ADI`);
+    assert.equal(response.status, 200);
+    const stations = await response.json();
+    assert.deepEqual(stations.find(station => station.code === 'ADI'), {
+      code: 'ADI',
+      name: 'AHMEDABAD JN',
+      zoneCode: 'WR',
+      zoneName: 'WESTERN RAILWAY',
+      divisionCode: 'ADI',
+      divisionName: 'AHMEDABAD',
+    });
   });
 });
 
