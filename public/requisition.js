@@ -4,6 +4,32 @@
 const $ = id => document.getElementById(id);
 const form = $('form');
 const statusEl = $('status');
+const fitTextContext = document.createElement('canvas').getContext('2d');
+
+function fitInputText(input) {
+  if (!input || !input.getClientRects().length) return;
+  input.style.removeProperty('font-size');
+  const style = getComputedStyle(input);
+  const baseSize = parseFloat(style.fontSize);
+  const available = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 2;
+  if (!fitTextContext || !Number.isFinite(baseSize) || available <= 0) return;
+
+  const value = input instanceof HTMLSelectElement
+    ? (input.selectedOptions[0] ? input.selectedOptions[0].textContent : input.value)
+    : input.value;
+  if (!value) return;
+  const text = style.textTransform === 'uppercase' ? value.toLocaleUpperCase() : value;
+  fitTextContext.font = `${style.fontStyle} ${style.fontWeight} ${baseSize}px ${style.fontFamily}`;
+  const letterSpacing = parseFloat(style.letterSpacing);
+  const spacing = Number.isFinite(letterSpacing) ? letterSpacing * Math.max(0, text.length - 1) : 0;
+  const textWidth = fitTextContext.measureText(text).width + spacing;
+  const size = textWidth > available ? Math.max(1, baseSize * available / textWidth) : baseSize;
+  input.style.setProperty('font-size', `${size}px`, 'important');
+}
+
+function fitAllInputText() {
+  form.querySelectorAll('.cell input, .cell select').forEach(fitInputText);
+}
 
 const CLASSES = [
   ['SL', 'SL - Sleeper Class'], ['3A', '3A - AC 3-Tier'], ['3E', '3E - AC 3-Tier Economy'], ['2A', '2A - AC 2-Tier'],
@@ -260,6 +286,7 @@ function refreshPairedField(pair, sourceId) {
     ? fields[0].dataset.sharedLabel
     : fields[0].dataset.label;
   fields[1].hidden = isEqual;
+  fields.forEach(field => fitInputText(field.querySelector('input')));
 }
 
 function refreshPairedFields() {
@@ -353,7 +380,11 @@ function toClassCode(s) {
   return CLASSES.some(([v]) => v === code) ? code : '';
 }
 function setVal(id, v) { if (v !== undefined && v !== null && v !== '') $(id).value = v; }
-function setApiVal(id, v) { $(id).value = v == null ? '' : String(v); }
+function setApiVal(id, v) {
+  const input = $(id);
+  input.value = v == null ? '' : String(v);
+  fitInputText(input);
+}
 function formatStation(code, name) {
   const c = String(code || '').trim().toUpperCase();
   const n = String(name || '').trim().toUpperCase();
@@ -372,6 +403,7 @@ function applyApi(d) {
   setApiVal('to', formatStation(d.to, d.toName));
   if (d.passengers && d.passengers.length) setVal('berths', d.passengers.length);
   refreshPairedFields();
+  fitAllInputText();
 }
 
 async function fillOriginDateFromSchedule(d) {
@@ -500,6 +532,7 @@ async function loadPnr(pnr) {
   }
   form.querySelectorAll('.row').forEach(r => r.classList.remove('bad'));
   refreshPairedFields();
+  fitAllInputText();
   PnrHistory.save(pnr);   // moves it to the top
   showHistory();
 }
@@ -725,8 +758,9 @@ async function createImageBlob() {
   let y = HEAD + LOGO;
 
   const fit = (text, max, size, weight) => {
-    let f = size; x.font = `${weight} ${f}px ${SANS}`;
-    while (x.measureText(text).width > max && f > 13) { f--; x.font = `${weight} ${f}px ${SANS}`; }
+    x.font = `${weight} ${size}px ${SANS}`;
+    const textWidth = x.measureText(text).width;
+    if (textWidth > max) x.font = `${weight} ${Math.max(1, size * max / textWidth)}px ${SANS}`;
   };
   const line = (yy, w, col) => { x.fillStyle = col; x.fillRect(0, yy, W, w); };
 
@@ -765,17 +799,24 @@ async function createImageBlob() {
       x.fillStyle = '#1b2438';
       x.textAlign = 'center';
       if (firstValue && firstValue.toUpperCase() === secondValue.toUpperCase()) {
-        x.font = `500 ${r.id === 'originDate' ? 18 : 17}px ${SANS}`;
-        x.fillText(`${leftLabel} & ${rightLabel}: ${firstValue}`, LW + half, y + h / 2 + 1);
+        const text = `${leftLabel} & ${rightLabel}: ${firstValue}`;
+        fit(text, W - LW - 44, r.id === 'originDate' ? 18 : 17, 500);
+        x.fillText(text, LW + half, y + h / 2 + 1, W - LW - 44);
       } else {
-        x.font = `500 ${r.id === 'originDate' ? 18 : 15}px ${SANS}`;
-        x.fillText(`${leftLabel}: ${firstValue}`, LW + half / 2, y + h / 2 + 1);
-        x.fillText(`${rightLabel}: ${secondValue}`, LW + half + half / 2, y + h / 2 + 1);
+        const leftText = `${leftLabel}: ${firstValue}`;
+        const rightText = `${rightLabel}: ${secondValue}`;
+        const fieldWidth = half - 28;
+        fit(leftText, fieldWidth, r.id === 'originDate' ? 18 : 15, 500);
+        x.fillText(leftText, LW + half / 2, y + h / 2 + 1, fieldWidth);
+        fit(rightText, fieldWidth, r.id === 'originDate' ? 18 : 15, 500);
+        x.fillText(rightText, LW + half + half / 2, y + h / 2 + 1, fieldWidth);
       }
     } else {
-      x.fillStyle = '#1b2438'; fit(shown(r.id), W - LW - 44, 22, 500);
+      const text = shown(r.id);
+      const fieldWidth = W - LW - 44;
+      x.fillStyle = '#1b2438'; fit(text, fieldWidth, 22, 500);
       x.textAlign = 'center';
-      x.fillText(shown(r.id), LW + (W - LW) / 2, y + h / 2 + 1);
+      x.fillText(text, LW + (W - LW) / 2, y + h / 2 + 1, fieldWidth);
     }
     y += h;
   }
@@ -839,6 +880,8 @@ $('reset').addEventListener('click', () => {
     $(id).removeAttribute('aria-invalid');
   });
   form.querySelectorAll('.row').forEach(r => { r.classList.remove('bad'); const h = r.querySelector('.hint'); if (h) { h.textContent = ''; h.classList.remove('ok'); } });
+  refreshPairedFields();
+  fitAllInputText();
   lastPnr = '';
   say('Form cleared. Signer settings and signature kept.');
 });
@@ -865,6 +908,15 @@ $('downloadForm').addEventListener('click', async () => {
 /* ---------- Start ---------- */
 buildRows();
 initializeForm();
+form.addEventListener('input', event => {
+  if (event.target instanceof HTMLInputElement) fitInputText(event.target);
+});
+form.addEventListener('change', event => {
+  if (event.target instanceof HTMLSelectElement) fitInputText(event.target);
+});
+window.addEventListener('resize', fitAllInputText);
+window.addEventListener('beforeprint', fitAllInputText);
+window.addEventListener('afterprint', fitAllInputText);
 ['originFrom', 'from', 'to'].forEach(id => $(id).setAttribute('list', 'stationList'));
 $('train').setAttribute('list', 'trainList');
 loadStations();
