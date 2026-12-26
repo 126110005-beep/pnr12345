@@ -182,6 +182,8 @@ function mockPnr(pnr) {
     toName: 'NEW DELHI',
     boardingName: 'CHANDIGARH',
     journeyDate: '05-12-2026',
+    originatingDate: '05-12-2026',
+    boardingDate: '05-12-2026',
     travelClass: 'CC',
     chartStatus: 'Chart Not Prepared',
     passengers: [
@@ -231,6 +233,16 @@ function normalize(pnr, raw) {
     EXP: 'EXPRESS', SF: 'SUPERFAST', SPL: 'SPECIAL', PASS: 'PASSENGER',
   })[word.replace(/\./g, '').toUpperCase()] || word);
 
+  const journeyDate = formatJourneyDate(d.Doj || d.DOJ || d.dateOfJourney || d.journeyDate || '');
+  const originatingDate = formatJourneyDate(
+    d.TrainStartDate || d.trainStartDate || d.OriginatingDate || d.originatingDate
+      || d.OriginDate || d.originDate || d.DateOfOrigin || d.dateOfOrigin || ''
+  );
+  const boardingDate = formatJourneyDate(
+    d.BoardingDate || d.boardingDate || d.BoardingDoj || d.boardingDoj
+      || d.BoardingDateOfJourney || d.boardingDateOfJourney || ''
+  );
+
   return {
     pnr,
     trainNumber: d.TrainNo || d.trainNo || d.trainNumber || d.TrainNumber || '',
@@ -241,7 +253,9 @@ function normalize(pnr, raw) {
     fromName: d.FromName || d.SourceStationName || d.sourceStationName || d.FromStationName || fullStationName(from),
     toName: d.ToName || d.DestinationStationName || d.destinationStationName || d.ToStationName || fullStationName(to),
     boardingName: d.BoardingPointName || d.BoardingStationName || d.boardingPointName || d.boardingStationName || fullStationName(boarding),
-    journeyDate: formatJourneyDate(d.Doj || d.DOJ || d.dateOfJourney || d.journeyDate || ''),
+    journeyDate,
+    originatingDate,
+    boardingDate,
     travelClass: d.Class || d.class || d.journeyClass || d.travelClass || '',
     chartStatus,
     passengers: list.map((p, i) => ({

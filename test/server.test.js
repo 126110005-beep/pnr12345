@@ -101,6 +101,21 @@ test('PNR normalization ignores malformed passenger lists', () => {
   assert.deepEqual(normalized.passengers, []);
 });
 
+test('PNR normalization exposes originating and boarding dates', () => {
+  const normalized = app.normalizePnrStatus('8156780890', {
+    Doj: 'Nov 28, 2026 12:15:00 AM',
+    TrainStartDate: 'Nov 27, 2026 8:45:00 PM',
+    BoardingDate: 'Nov 28, 2026 12:15:00 AM',
+  });
+  assert.equal(normalized.journeyDate, '28-11-2026');
+  assert.equal(normalized.originatingDate, '27-11-2026');
+  assert.equal(normalized.boardingDate, '28-11-2026');
+
+  const withoutBoardingDate = app.normalizePnrStatus('8156780890', { Doj: '27-11-2026' });
+  assert.equal(withoutBoardingDate.originatingDate, '');
+  assert.equal(withoutBoardingDate.boardingDate, '');
+});
+
 test('station search returns an exact one-character station code', async () => {
   await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/api/stations?q=R`);

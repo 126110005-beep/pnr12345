@@ -14,11 +14,13 @@ const CLASSES = [
 const ROWS = [
   { id: 'requestOf', label: 'Request of', y: 1 },
   { id: 'train', label: 'Train number / full name', y: 1 },
-  { id: 'date', label: 'Date of journey', type: 'text', max: 10, inputMode: 'text', placeholder: 'DD-MM-YYYY', y: 1 },
+  { id: 'originDate', label: 'Originating date', type: 'text', max: 10, inputMode: 'text', placeholder: 'DD-MM-YYYY', y: 1 },
+  { id: 'boardingDate', label: 'Boarding date', type: 'text', max: 10, inputMode: 'text', placeholder: 'DD-MM-YYYY', y: 1 },
+  { id: 'originFrom', label: 'Originating station', up: 1, y: 1 },
+  { id: 'from', label: 'Boarding station', up: 1, y: 1 },
+  { id: 'to', label: 'To station (code / full name)', up: 1, y: 1 },
   { id: 'berths', label: 'No. of berths', type: 'number', y: 1 },
   { id: 'cls', label: 'Travel class (code / full name)', type: 'select', y: 1 },
-  { id: 'from', label: 'From station (code / full name)', up: 1, y: 1 },
-  { id: 'to', label: 'To station (code / full name)', up: 1, y: 1 },
   { id: 'pnr', label: 'PNR (Passenger Name Record)', type: 'tel', max: 10, fetch: 1, y: 1 },
   { id: 'passenger', label: 'Name of passenger', y: 1 },
   { id: 'mobile', label: 'Mobile number of passenger', type: 'tel', max: 10, y: 1 },
@@ -31,7 +33,11 @@ const ROWS = [
 ];
 
 const FIELDS = ROWS.filter(r => r.id).map(r => r.id);
-const REQUIRED = ['requestOf', 'train', 'date', 'berths', 'cls', 'from', 'to', 'pnr', 'passenger', 'mobile'];
+const PAIRED_FIELDS = [
+  { first: 'originDate', second: 'boardingDate', sharedLabel: 'Originating & boarding date' },
+  { first: 'originFrom', second: 'from', sharedLabel: 'Originating & boarding station' },
+];
+const REQUIRED = ['requestOf', 'train', 'originDate', 'boardingDate', 'berths', 'originFrom', 'from', 'to', 'cls', 'pnr', 'passenger', 'mobile'];
 // Default signer details: the name is editable; the other details stay preprinted
 const SIGNER = {
   signName: 'MANISH GUPTA', designation: 'CMI CT GIM', contactNo: '093-48349',
@@ -42,19 +48,22 @@ const LEGACY_DRAFT_KEY = 'ns871a-draft';
 const SIG_KEY = 'ns871a-signature';
 const SIGNER_KEY = 'ns871a-signer';
 
+const dateRule = v => {
+  const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(v);
+  if (!m) return 'Enter the date as DD-MM-YYYY.';
+  const day = Number(m[1]), month = Number(m[2]), year = Number(m[3]);
+  const parsed = new Date(year, month - 1, day);
+  return parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day
+    || 'Enter a valid date.';
+};
 const RULES = {
   pnr: v => /^\d{10}$/.test(v) || 'PNR must be exactly 10 digits.',
   mobile: v => /^[6-9]\d{9}$/.test(v) || 'Enter a valid 10-digit mobile number.',
   berths: v => (Number.isInteger(Number(v)) && +v >= 1 && +v <= 99) || 'Enter a whole number from 1 to 99.',
-  date: v => {
-    const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(v);
-    if (!m) return 'Enter the date as DD-MM-YYYY.';
-    const day = Number(m[1]), month = Number(m[2]), year = Number(m[3]);
-    const parsed = new Date(year, month - 1, day);
-    return parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day
-      || 'Enter a valid date.';
-  },
+  originDate: dateRule,
+  boardingDate: dateRule,
   train: v => /^\d{4,6}(?:\s+.+)?$/.test(v) || 'Enter a valid train number, optionally followed by its name.',
+  originFrom: v => /^[A-Za-z0-9]{1,6}(?:\s*-\s*[^\r\n]+)?$/.test(v) || 'Use the station code or code and full name.',
   from: v => /^[A-Za-z0-9]{1,6}(?:\s*-\s*[^\r\n]+)?$/.test(v) || 'Use the station code or code and full name.',
   to: v => /^[A-Za-z0-9]{1,6}(?:\s*-\s*[^\r\n]+)?$/.test(v) || 'Use the station code or code and full name.',
 };
@@ -63,6 +72,7 @@ const RULES = {
 function buildRows() {
   const host = $('rows');
   ROWS.forEach((r, i) => {
+    if (r.id === 'boardingDate' || r.id === 'from') return;
     if (r.type === 'bar') {
       const d = document.createElement('div');
       d.className = 'bar'; d.textContent = r.label; host.appendChild(d);
@@ -70,7 +80,11 @@ function buildRows() {
     }
     const row = document.createElement('div');
     row.className = 'row' + (r.y ? ' y' : '') + (r.up ? ' upper' : '') + (r.type === 'signature' ? ' thick' : '');
-    row.dataset.f = r.id || 'signature';
+    const dateGroup = r.id === 'originDate';
+    const stationGroup = r.id === 'originFrom';
+    const pairedGroup = dateGroup || stationGroup;
+    row.dataset.f = dateGroup ? 'originDate boardingDate'
+      : stationGroup ? 'originFrom from' : r.id || 'signature';
 
     if (r.type === 'signature') {
       row.innerHTML = `
@@ -84,6 +98,48 @@ function buildRows() {
         </div>`;
       const signatureButtons = row.querySelectorAll('[data-icon]');
       signatureButtons.forEach(button => AppIcons.setButton(button, button.dataset.icon, button.textContent.trim()));
+      host.appendChild(row);
+      return;
+    }
+
+    if (pairedGroup) {
+      const lab = document.createElement('div');
+      lab.className = 'lab';
+      lab.textContent = dateGroup ? 'Journey dates' : 'From station';
+      const cell = document.createElement('div');
+      cell.className = 'cell field-pair' + (stationGroup ? ' station-pair' : '');
+      const fields = dateGroup
+        ? [r, ROWS.find(field => field.id === 'boardingDate')]
+        : [r, ROWS.find(field => field.id === 'from')];
+      fields.forEach(field => {
+        const group = document.createElement('div');
+        group.className = 'paired-field';
+        group.dataset.label = field.label;
+        group.dataset.sharedLabel = dateGroup
+          ? 'Originating & boarding date'
+          : 'Originating & boarding station';
+        const label = document.createElement('label');
+        label.htmlFor = field.id;
+        label.textContent = field.label;
+        const input = document.createElement('input');
+        input.type = field.type || 'text';
+        input.id = field.id;
+        input.name = field.id;
+        if (field.max) input.maxLength = field.max;
+        if (field.inputMode) input.inputMode = field.inputMode;
+        else if (field.max) input.inputMode = 'numeric';
+        input.autocomplete = 'off';
+        input.placeholder = field.placeholder || '';
+        const hint = document.createElement('p');
+        hint.className = 'hint';
+        hint.id = `${field.id}Hint`;
+        input.setAttribute('aria-describedby', hint.id);
+        input.addEventListener('input', () => refreshPairedField(
+          dateGroup ? PAIRED_FIELDS[0] : PAIRED_FIELDS[1], field.id));
+        group.append(label, input, hint);
+        cell.appendChild(group);
+      });
+      row.append(lab, cell);
       host.appendChild(row);
       return;
     }
@@ -187,7 +243,28 @@ async function loadTrains(query) {
   }
 }
 
-const rowOf = id => form.querySelector(`.row[data-f="${id}"]`);
+const rowOf = id => form.querySelector(`.row[data-f~="${id}"]`);
+
+function refreshPairedField(pair, sourceId) {
+  const row = rowOf(pair.first);
+  if (sourceId && row.classList.contains('paired-equal')) {
+    const targetId = sourceId === pair.first ? pair.second : pair.first;
+    $(targetId).value = $(sourceId).value;
+  }
+  const firstValue = $(pair.first).value.trim();
+  const secondValue = $(pair.second).value.trim();
+  const isEqual = !!firstValue && firstValue.toUpperCase() === secondValue.toUpperCase();
+  const fields = row.querySelectorAll('.paired-field');
+  row.classList.toggle('paired-equal', isEqual);
+  fields[0].querySelector('label').textContent = isEqual
+    ? fields[0].dataset.sharedLabel
+    : fields[0].dataset.label;
+  fields[1].hidden = isEqual;
+}
+
+function refreshPairedFields() {
+  PAIRED_FIELDS.forEach(pair => refreshPairedField(pair));
+}
 
 /* ---------- Validation, draft, status ---------- */
 function say(msg, bad) {
@@ -204,8 +281,9 @@ function check(id) {
   const row = rowOf(id);
   row.classList.toggle('bad', !!msg);
   $(id).setAttribute('aria-invalid', String(!!msg));
-  row.querySelector('.hint').textContent = msg;
-  row.querySelector('.hint').classList.remove('ok');
+  const hint = $(`${id}Hint`);
+  hint.textContent = msg;
+  hint.classList.remove('ok');
   return !msg;
 }
 
@@ -231,6 +309,7 @@ function initializeForm() {
   FIELDS.forEach(id => {
     $(id).value = id === 'signName' ? signerName : SIGNER[id] !== undefined ? SIGNER[id] : '';
   });
+  refreshPairedFields();
   try {
     localStorage.removeItem(LEGACY_DRAFT_KEY);
   } catch (error) {
@@ -260,6 +339,13 @@ function toDisplayDate(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(toISODate(s));
   return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
 }
+function shiftDisplayDate(value, offset) {
+  const iso = toISODate(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return '';
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) - offset));
+  return `${String(date.getUTCDate()).padStart(2, '0')}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${date.getUTCFullYear()}`;
+}
 function toClassCode(s) {
   const c = String(s || '').toUpperCase().replace(/\s/g, '');
   const map = { '1AC': '1A', '2AC': '2A', '3AC': '3A', '3ECO': '3E', SLEEPER: 'SL' };
@@ -278,11 +364,45 @@ function formatStation(code, name) {
 // Puts a PNR status result into the form (used by "Fetch details" and by saved PNRs)
 function applyApi(d) {
   setApiVal('train', [d.trainNumber, d.trainName].filter(Boolean).join(' - '));
-  setApiVal('date', toDisplayDate(d.journeyDate));
+  setApiVal('originDate', toDisplayDate(d.originatingDate));
+  setApiVal('boardingDate', toDisplayDate(d.boardingDate || d.journeyDate));
   setApiVal('cls', toClassCode(d.travelClass));
+  setApiVal('originFrom', '');
   setApiVal('from', formatStation(d.from, d.fromName));
   setApiVal('to', formatStation(d.to, d.toName));
   if (d.passengers && d.passengers.length) setVal('berths', d.passengers.length);
+  refreshPairedFields();
+}
+
+async function fillOriginDateFromSchedule(d) {
+  const existingDate = $('originDate').value;
+  if (!d.trainNumber) return !!existingDate;
+  const boardingDate = d.boardingDate || d.journeyDate;
+  const boardingCode = String(d.boarding || d.from || '').trim().toUpperCase();
+
+  const response = await fetch(`/api/train/${encodeURIComponent(d.trainNumber)}/schedule`);
+  const schedule = await response.json();
+  if (!response.ok) throw new Error(schedule.error || 'Could not load the train schedule.');
+  const stations = schedule.data && schedule.data.stations;
+  if (!Array.isArray(stations) || !stations.length) return false;
+
+  const originStop = stations[0];
+  if (originStop.StationCode) {
+    setApiVal('originFrom', formatStation(originStop.StationCode, originStop.StationName));
+  }
+  refreshPairedFields();
+  if (!boardingDate || !boardingCode) return !!originStop.StationCode;
+
+  const originDay = Number(originStop.Day);
+  const boardingStop = stations.find(stop => String(stop.StationCode || '').toUpperCase() === boardingCode);
+  const boardingDay = Number(boardingStop && boardingStop.Day);
+  if (!Number.isInteger(originDay) || !Number.isInteger(boardingDay) || boardingDay < originDay) return false;
+
+  const date = shiftDisplayDate(boardingDate, boardingDay - originDay);
+  if (!date) return false;
+  setApiVal('originDate', date);
+  refreshPairedFields();
+  return true;
 }
 
 function pnrHint(text, ok) {
@@ -302,15 +422,24 @@ async function fetchPnr() {
     if (!res.ok) throw new Error(d.error || 'Could not fetch this PNR.');
 
     applyApi(d);
+    let dateWarning = '';
+    try {
+      if (!await fillOriginDateFromSchedule(d) && !$('originDate').value) {
+        dateWarning = ' Could not determine the originating date from the train schedule.';
+      }
+    } catch (err) {
+      dateWarning = ` Could not determine the originating date: ${err.message}`;
+    }
     FIELDS.forEach(id => { if ($(id).value && rowOf(id).classList.contains('bad')) check(id); });
 
     const { cached, ...api } = d;
     PnrHistory.save(pnr, { api, form: snapshot() });
     showHistory();
 
-    pnrHint(d.mock
+    pnrHint((d.mock
       ? 'Filled with sample data because the server is in mock mode (USE_MOCK=true).'
-      : 'Filled from PNR status. Add the passenger name and mobile number, then check everything.', true);
+      : 'Filled from PNR status. Add the passenger name and mobile number, then check everything.')
+      + dateWarning, !dateWarning);
   } catch (err) {
     pnrHint(err.message, false);
     rowOf('pnr').classList.add('bad');
@@ -331,7 +460,7 @@ window.addEventListener('pnr-history-updated', showHistory);
 window.addEventListener('pnr-backup-message', e => say(e.detail.message, e.detail.bad));
 
 // Bring back everything saved for a PNR
-function loadPnr(pnr) {
+async function loadPnr(pnr) {
   const e = PnrHistory.get(pnr);
   const requestOf = $('requestOf').value;
   const hasSavedForm = !!(e && e.form);
@@ -340,15 +469,37 @@ function loadPnr(pnr) {
   // Restore saved form details, or keep the current requestor for status-only entries.
   PER_PNR.forEach(id => { if (id !== 'pnr') $(id).value = (e && e.form && e.form[id]) || ''; });
   if (!hasSavedForm) $('requestOf').value = requestOf;
-  if (e && e.form && e.form.date) $('date').value = toDisplayDate(e.form.date) || e.form.date;
+  let dateWarning = '';
   if (e && e.form) {
     if (e.api) applyApi(e.api);
-    pnrHint('Loaded the details you saved for this PNR.', true);
+    if (e.form.originDate) $('originDate').value = e.form.originDate;
+    if (e.form.boardingDate) $('boardingDate').value = e.form.boardingDate;
+    const legacyDate = e.form.date;
+    if (!$('originDate').value && legacyDate) $('originDate').value = toDisplayDate(legacyDate) || legacyDate;
+    if (!$('boardingDate').value && legacyDate) $('boardingDate').value = toDisplayDate(legacyDate) || legacyDate;
+    if (e.api) {
+      try {
+        if (!await fillOriginDateFromSchedule(e.api) && !$('originDate').value) {
+          dateWarning = ' Could not determine the originating date from the train schedule.';
+        }
+      } catch (err) {
+        dateWarning = ` Could not determine the originating date: ${err.message}`;
+      }
+    }
+    pnrHint('Loaded the details you saved for this PNR.' + dateWarning, !dateWarning);
   } else if (e && e.api) {
     applyApi(e.api);
-    pnrHint('Filled from your earlier PNR status check. Add the passenger name and mobile number.', true);
+    try {
+      if (!await fillOriginDateFromSchedule(e.api) && !$('originDate').value) {
+        dateWarning = ' Could not determine the originating date from the train schedule.';
+      }
+    } catch (err) {
+      dateWarning = ` Could not determine the originating date: ${err.message}`;
+    }
+    pnrHint('Filled from your earlier PNR status check. Add the passenger name and mobile number.' + dateWarning, !dateWarning);
   }
   form.querySelectorAll('.row').forEach(r => r.classList.remove('bad'));
+  refreshPairedFields();
   PnrHistory.save(pnr);   // moves it to the top
   showHistory();
 }
@@ -535,7 +686,10 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 function shown(id) {
   const v = $(id).value.trim();
   if (!v) return '';
-  if (id === 'date') { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); return m ? `${m[3]}-${MONTHS[+m[2] - 1]}-${m[1]}` : v; }
+  if (id === 'originDate' || id === 'boardingDate') {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    return m ? `${m[3]}-${MONTHS[+m[2] - 1]}-${m[1]}` : v;
+  }
   if (id === 'cls') return $('cls').selectedOptions[0].textContent;
   return v;
 }
@@ -550,7 +704,7 @@ async function createImageBlob() {
   const SANS = `'Manrope', system-ui, sans-serif`, SERIF = `'Fraunces', Georgia, serif`;
   try { await Promise.all([document.fonts.load(`700 18px Manrope`), document.fonts.load(`600 30px Fraunces`)]); } catch (e) {}
 
-  const H = HEAD + LOGO + ROWS.reduce((n, r) => n + (r.type === 'bar' ? BAR : r.type === 'signature' ? SIG : ROW), 0);
+  const H = HEAD + LOGO + ROWS.reduce((n, r) => n + (r.id === 'boardingDate' || r.id === 'from' ? 0 : r.type === 'bar' ? BAR : r.type === 'signature' ? SIG : ROW), 0);
   const c = document.createElement('canvas');
   c.width = W * S; c.height = H * S;
   const x = c.getContext('2d');
@@ -578,6 +732,7 @@ async function createImageBlob() {
 
   const sigImg = $('sigImg').querySelector('img');
   for (const r of ROWS) {
+    if (r.id === 'boardingDate' || r.id === 'from') continue;
     if (r.type === 'bar') {
       x.fillStyle = NAVY_BG; x.fillRect(0, y, W, BAR);
       x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = `600 19px ${SERIF}`;
@@ -592,13 +747,30 @@ async function createImageBlob() {
     x.fillStyle = '#b8924a'; x.fillRect(LW, y, 1, h);
 
     x.textAlign = 'left'; x.fillStyle = NAVY_BG; x.font = `700 15px ${SANS}`;
-    x.fillText(r.label.toUpperCase(), 22, y + h / 2 + 1);
+    x.fillText((r.id === 'originDate' ? 'JOURNEY DATES' : r.id === 'originFrom' ? 'FROM STATION' : r.label).toUpperCase(), 22, y + h / 2 + 1);
 
     if (r.type === 'signature') {
       if (sigImg && sigImg.naturalWidth) {
         const k = Math.min((SIG - 24) / sigImg.naturalHeight, (W - LW - 60) / sigImg.naturalWidth);
         const width = sigImg.naturalWidth * k;
         x.drawImage(sigImg, LW + (W - LW - width) / 2, y + (SIG - sigImg.naturalHeight * k) / 2, width, sigImg.naturalHeight * k);
+      }
+    } else if (r.id === 'originDate' || r.id === 'originFrom') {
+      const half = (W - LW) / 2;
+      const boardingField = r.id === 'originDate' ? 'boardingDate' : 'from';
+      const leftLabel = r.id === 'originDate' ? 'ORIGINATING' : 'ORIGINATING STATION';
+      const rightLabel = r.id === 'originDate' ? 'BOARDING' : 'BOARDING STATION';
+      const firstValue = shown(r.id);
+      const secondValue = shown(boardingField);
+      x.fillStyle = '#1b2438';
+      x.textAlign = 'center';
+      if (firstValue && firstValue.toUpperCase() === secondValue.toUpperCase()) {
+        x.font = `500 ${r.id === 'originDate' ? 18 : 17}px ${SANS}`;
+        x.fillText(`${leftLabel} & ${rightLabel}: ${firstValue}`, LW + half, y + h / 2 + 1);
+      } else {
+        x.font = `500 ${r.id === 'originDate' ? 18 : 15}px ${SANS}`;
+        x.fillText(`${leftLabel}: ${firstValue}`, LW + half / 2, y + h / 2 + 1);
+        x.fillText(`${rightLabel}: ${secondValue}`, LW + half + half / 2, y + h / 2 + 1);
       }
     } else {
       x.fillStyle = '#1b2438'; fit(shown(r.id), W - LW - 44, 22, 500);
@@ -693,7 +865,7 @@ $('downloadForm').addEventListener('click', async () => {
 /* ---------- Start ---------- */
 buildRows();
 initializeForm();
-['from', 'to'].forEach(id => $(id).setAttribute('list', 'stationList'));
+['originFrom', 'from', 'to'].forEach(id => $(id).setAttribute('list', 'stationList'));
 $('train').setAttribute('list', 'trainList');
 loadStations();
 try { const s = localStorage.getItem(SIG_KEY); if (s) setSignature(s); } catch (e) {}
@@ -715,7 +887,7 @@ $('pnr').addEventListener('input', e => {
   else { PnrHistory.save(v, { form: snapshot() }); showHistory(); }
 });
 let stationTimer;
-['from', 'to'].forEach(id => $(id).addEventListener('input', e => {
+['originFrom', 'from', 'to'].forEach(id => $(id).addEventListener('input', e => {
   e.target.value = e.target.value.toUpperCase();
   clearTimeout(stationTimer);
   stationTimer = setTimeout(() => {
