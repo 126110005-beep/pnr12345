@@ -45,6 +45,39 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', mock: USE_MOCK });
 });
 
+// Diagnostic: verifies the Turso cache credentials with a real round-trip.
+app.get('/api/cache-status', async (req, res) => {
+  try {
+    const databaseUrl = process.env.TURSO_DATABASE_URL;
+    const authToken = process.env.TURSO_AUTH_TOKEN;
+    if (!databaseUrl || !authToken) {
+      return res.json({ turso: 'not-configured' });
+    }
+    const { createClient } = require('@libsql/client');
+    const client = createClient({ url: databaseUrl, authToken });
+    await client.execute(
+      'CREATE TABLE IF NOT EXISTS cache_healthcheck (id TEXT PRIMARY KEY)'
+    );
+    const key = `hc-${Date.now()}`;
+    await client.execute({
+      sql: 'INSERT INTO cache_healthcheck (id) VALUES (?)',
+      args: [key],
+    });
+    const result = await client.execute({
+      sql: 'SELECT id FROM cache_healthcheck WHERE id = ?',
+      args: [key],
+    });
+    res.json({
+      turso: result.rows.length === 1 ? 'connected' : 'unexpected',
+      database: databaseUrl.replace(/^libsql:\/\//, ''),
+    });
+  } catch (err) {
+    res
+      .status(502)
+      .json({ turso: 'error', error: err.message || 'Turso round-trip failed' });
+  }
+});
+
 app.get('/service-worker.js', (req, res, next) => {
   fs.readFile(path.join(__dirname, 'public', 'service-worker.js'), 'utf8', (error, source) => {
     if (error) return next(error);
