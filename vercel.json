@@ -4,5 +4,11 @@
     "server.js": {
       "maxDuration": 300
     }
-  }
+  },
+  "cron": [
+    {
+      "path": "/api/pnr/check-watched",
+      "schedule": "*/10 * * * *"
+    }
+  ]
 }
