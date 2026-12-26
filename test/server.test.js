@@ -28,6 +28,7 @@ test('PWA and privacy assets are served for the Android wrapper', async () => {
     const manifestResponse = await fetch(`${baseUrl}/manifest.webmanifest`);
     assert.equal(manifestResponse.status, 200);
     const manifest = await manifestResponse.json();
+    assert.equal(manifest.start_url, '/requisition.html');
     assert.ok(manifest.icons.some(icon => icon.src === '/app-icon-192.png'));
     assert.ok(manifest.icons.some(icon => icon.src === '/app-icon-512.png'));
 

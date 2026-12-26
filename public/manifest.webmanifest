@@ -2,7 +2,7 @@
   "name": "PNR Status and Train Journey Tools",
   "short_name": "Rail Journey",
   "description": "Check PNR status, enquire about train routes and organize journeys.",
-  "start_url": "/index.html",
+  "start_url": "/requisition.html",
   "scope": "/",
   "display": "standalone",
   "background_color": "#091426",
