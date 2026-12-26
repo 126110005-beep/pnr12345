@@ -57,6 +57,16 @@ function pythonExecutable() {
   return process.platform === 'win32' ? 'python' : 'python3';
 }
 
+// The adapter needs Flask and ntes-client in the Python it runs under. Check
+// before spawning so a missing dependency fails fast with clear guidance.
+async function pythonHasDeps(python) {
+  return new Promise(resolve => {
+    const child = spawn(python, ['-c', 'import flask, ntes'], { cwd: root, stdio: 'ignore', windowsHide: true });
+    child.on('error', () => resolve(false));
+    child.on('exit', code => resolve(code === 0));
+  });
+}
+
 async function isHealthy(url) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 1000);
@@ -85,6 +95,18 @@ async function main() {
     if (await isHealthy(healthUrl)) {
       console.log('Using the existing local NTES adapter.');
     } else {
+      const python = pythonExecutable();
+      if (!await pythonHasDeps(python)) {
+        console.error(
+          `The NTES adapter Python ("${python}") is missing Flask or ntes-client.\n` +
+          `Create a virtual environment and install the adapter dependencies:\n` +
+          `  python3 -m venv ntes_service/venv\n` +
+          `  ntes_service/venv/bin/pip install -r ntes_service/requirements.txt\n` +
+          `Or set PYTHON to a Python with the dependencies installed.`
+        );
+        stop(1);
+        return;
+      }
       const adapterEnv = {
         ...process.env,
         NTES_PORT: serviceUrl.port || (serviceUrl.protocol === 'https:' ? '443' : '80'),

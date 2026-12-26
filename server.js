@@ -94,7 +94,7 @@ app.get('/api/trains', async (req, res) => {
   const query = String(req.query.q || '').trim();
   if (query.length < 2) return res.json([]);
   try {
-    res.json(await railEnquiries.searchTrains(query));
+    res.json(USE_MOCK ? mockSearchTrains(query) : await railEnquiries.searchTrains(query));
   } catch (err) {
     console.error('Train autocomplete error:', err.message);
     const status = Number.isInteger(err.statusCode) ? err.statusCode : 502;
@@ -127,25 +127,27 @@ app.get('/api/trains-between', (req, res) => {
     return res.status(400).json({ error: 'Enter two different valid station codes.' });
   }
   if (!req.query.date) return res.status(400).json({ error: 'Journey date is required.' });
-  return sendRailResult(res, () => railEnquiries.trainsBetween(from, to, String(req.query.date)));
+  return sendRailResult(res, () => (USE_MOCK
+    ? mockTrainsBetween(from, to)
+    : railEnquiries.trainsBetween(from, to, String(req.query.date))));
 });
 
 app.get('/api/train/:trainNo/schedule', (req, res) => {
   const trainNo = String(req.params.trainNo || '').trim();
   if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
-  return sendRailResult(res, () => railEnquiries.trainSchedule(trainNo));
+  return sendRailResult(res, () => (USE_MOCK ? mockSchedule(trainNo) : railEnquiries.trainSchedule(trainNo)));
 });
 
 app.get('/api/train/:trainNo/coach-position', (req, res) => {
   const trainNo = String(req.params.trainNo || '').trim();
   if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
-  return sendRailResult(res, () => railEnquiries.coachPosition(trainNo));
+  return sendRailResult(res, () => (USE_MOCK ? mockCoachPosition(trainNo) : railEnquiries.coachPosition(trainNo)));
 });
 
 app.get('/api/train/:trainNo/details', (req, res) => {
   const trainNo = String(req.params.trainNo || '').trim();
   if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
-  return sendRailResult(res, () => railEnquiries.trainDetails(trainNo));
+  return sendRailResult(res, () => (USE_MOCK ? mockTrainDetails(trainNo) : railEnquiries.trainDetails(trainNo)));
 });
 
 app.get('/api/train/:trainNo/live', (req, res) => {
@@ -155,8 +157,12 @@ app.get('/api/train/:trainNo/live', (req, res) => {
   if (!['status', 'stations'].includes(mode)) return res.status(400).json({ error: 'Mode must be status or stations.' });
   const date = String(req.query.date || '');
   if (mode === 'status' && !date) return res.status(400).json({ error: 'Journey date is required for running status.' });
-  if (mode === 'stations') return sendRailResult(res, () => railEnquiries.liveTrainStations(trainNo));
-  return sendRailResult(res, () => railEnquiries.liveTrainStatus({ trainNo, date }));
+  if (mode === 'stations') {
+    return sendRailResult(res, () => (USE_MOCK ? mockLiveStations(trainNo) : railEnquiries.liveTrainStations(trainNo)));
+  }
+  return sendRailResult(res, () => (USE_MOCK
+    ? mockLiveStatus({ trainNo, date })
+    : railEnquiries.liveTrainStatus({ trainNo, date })));
 });
 
 app.get('/api/station/:code', (req, res) => {
@@ -174,7 +180,9 @@ app.get('/api/station/:code', (req, res) => {
   if (toStation && (!validStationCode(toStation) || toStation === code)) {
     return res.status(400).json({ error: 'Enter a valid destination station different from the selected station.' });
   }
-  return sendRailResult(res, () => railEnquiries.stationInfo(code, mode, hours, toStation));
+  return sendRailResult(res, () => (USE_MOCK
+    ? (mode === 'live' ? mockStationBoard(code, hours, toStation) : railEnquiries.stationInfo(code, mode, hours, toStation))
+    : railEnquiries.stationInfo(code, mode, hours, toStation)));
 });
 
 // Simple in-memory cache: the same PNR checked again within 10 minutes
@@ -210,6 +218,188 @@ function mockPnr(pnr) {
       { number: 2, bookingStatus: 'WL/13', currentStatus: 'RAC/2' },
       { number: 3, bookingStatus: 'WL/14', currentStatus: 'WL/4' },
     ],
+  };
+}
+
+// ---------- Fake data for the other endpoints (mock mode) ----------
+// The frontend renderers look up fixed field names, so the mock payloads below
+// use the same keys the real NTES answers (or the normalizer) would produce.
+const MOCK_TRAINS = [
+  { number: '12046', name: 'CDG NDLS SHATABDI', from: 'CDG', to: 'NDLS', src: 'CHANDIGARH', dst: 'NEW DELHI' },
+  { number: '12933', name: 'MUMBAI RAJ DURGHONI', from: 'BDTS', to: 'DBD', src: 'MUMBAI BANDRA TERMINUS', dst: 'DURG' },
+  { number: '12951', name: 'MUMBAI AGARTALA EXP', from: 'CSMT', to: 'AGC', src: 'MUMBAI CSMT', dst: 'AGARTALA' },
+  { number: '12967', name: 'MADGAON JAISALMER EXP', from: 'MAJN', to: 'JSME', src: 'MADGAON', dst: 'JAISALMER' },
+  { number: '19031', name: 'MANDURA BARHANI EXP', from: 'PUNE', to: 'BNI', src: 'PUNE JN', dst: 'BARHANI JN' },
+  { number: '22105', name: 'PUNE SANGHLI INTERCITY', from: 'PUNE', to: 'SN', src: 'PUNE JN', dst: 'SANGHLI' },
+];
+
+function mockSearchTrains(query) {
+  const q = query.trim().toUpperCase();
+  return MOCK_TRAINS
+    .filter(train => train.number.includes(q) || train.name.toUpperCase().includes(q))
+    .slice(0, 10)
+    .map(({ number, name }) => ({ number, name }));
+}
+
+function mockTrainsBetween(from, to) {
+  return {
+    data: [12933, 12951, 12967].map((number, index) => ({
+      TrainNumber: String(number),
+      FromStationName: from,
+      DepTimeFrom: `${6 + index}:15`,
+      ToStationName: to,
+      ArrTimeTo: `${14 + index}:45`,
+      TravelTime: `${8 + index * 2}h 30m`,
+      DayOfRun: 'Daily',
+      TrainTypeDesc: 'Superfast',
+      ClassOfTravel: '2A,3A,SL,CC',
+    })),
+  };
+}
+
+function mockStationName(code) {
+  const name = stationNames[String(code || '').trim().toUpperCase()];
+  return name || String(code || '').toUpperCase();
+}
+
+function mockSchedule(trainNo) {
+  const train = MOCK_TRAINS.find(item => item.number === trainNo) || MOCK_TRAINS[0];
+  const codes = ['CDG', 'NNB', 'DEP', 'DDN', 'NDLS'];
+  return {
+    data: {
+      TrainNo: trainNo,
+      TrainName: train.name,
+      SourceName: train.src,
+      DestinationName: train.dst,
+      DaysOfRun: 'Daily',
+      TravelTime: '3h 45m',
+      TrainTypeDesc: 'Shatabdi',
+      ClassOfTravel: 'CC,EC,2S',
+      ValidFrom: '01-01-2026',
+      stations: codes.map((code, index) => ({
+        StationCode: code,
+        SC: code,
+        StationName: mockStationName(code),
+        SN: mockStationName(code),
+        STA: `${String(6 + index).padStart(2, '0')}:15`,
+        STD: index === 0 ? `${String(6).padStart(2, '0')}:15` : `${String(6 + index).padStart(2, '0')}:15`,
+        Distance: String(index * 62),
+        Day: 1,
+        Halt: index === 0 ? '0' : '2m',
+      })),
+    },
+  };
+}
+
+function mockCoachPosition(trainNo) {
+  const train = MOCK_TRAINS.find(item => item.number === trainNo) || MOCK_TRAINS[0];
+  return {
+    data: {
+      TrainNo: trainNo,
+      TrainName: train.name,
+      CoachPosition: 'E1-GN-S1-S2-S3-B1-A1-A2-C1-S4-S5-S6-GN',
+      CoachClass: 'ENG-GEN-SL-SL-SL-2A-2A-2A-CC-SL-SL-SL-GEN',
+    },
+  };
+}
+
+function mockTrainDetails(trainNo) {
+  const train = MOCK_TRAINS.find(item => item.number === trainNo) || MOCK_TRAINS[0];
+  return {
+    data: {
+      TrainNo: trainNo,
+      SrcName: train.src,
+      DstnName: train.dst,
+      vInstanceList: [
+        {
+          startDate: '05-12-2026',
+          trainPosition: `Between ${mockStationName('NNB')} and ${mockStationName('DEP')}`,
+          excpMsg: '',
+          trainStatus: 1,
+        },
+      ],
+    },
+  };
+}
+
+function mockLiveStatus({ trainNo, date }) {
+  const train = MOCK_TRAINS.find(item => item.number === trainNo) || MOCK_TRAINS[0];
+  const codes = ['CDG', 'NNB', 'DEP', 'DDN', 'NDLS'];
+  return {
+    data: {
+    SRCN: train.src,
+    SRC: train.from,
+    DSTNN: train.dst,
+    DSTN: train.to,
+    CPOS: `Between ${mockStationName('DEP')} and ${mockStationName('DDN')}`,
+    LUPDFULL: `${date || 'today'} 10:30 AM`,
+    TTLDIST: '186',
+    LSTN: 'DEP',
+    STNS: codes.map((code, index) => ({
+      SC: code,
+      SN: mockStationName(code),
+      STA: `${String(6 + index).padStart(2, '0')}:15`,
+      STD: `${String(6 + index).padStart(2, '0')}:15`,
+      ETA: index <= 2 ? `${String(6 + index).padStart(2, '0')}:15` : `${String(7 + index).padStart(2, '0')}:10`,
+      ETD: `${String(6 + index).padStart(2, '0')}:15`,
+      DARR: index <= 2 ? '' : 'On time',
+      DDEP: index <= 2 ? '' : '5 min late',
+      DIST: String(index * 62),
+      PF: index === 2 ? '3' : '',
+    })),
+    },
+  };
+}
+
+function mockLiveStations(trainNo) {
+  const train = MOCK_TRAINS.find(item => item.number === trainNo) || MOCK_TRAINS[0];
+  return {
+    data: {
+      TrainNo: trainNo,
+      TrainName: train.name,
+      SourceName: train.src,
+      DestinationName: train.dst,
+      stations: ['CDG', 'NNB', 'DEP', 'DDN', 'NDLS'].map((code, index) => ({
+        SC: code,
+        SN: mockStationName(code),
+        STA: `${String(6 + index).padStart(2, '0')}:15`,
+        STD: `${String(6 + index).padStart(2, '0')}:15`,
+        Distance: String(index * 62),
+        Day: 1,
+      })),
+    },
+  };
+}
+
+function mockStationBoard(code, hours, toStation) {
+  const destination = toStation || 'NDLS';
+  return {
+    data: {
+      Station: code,
+      StationName: mockStationName(code),
+    NextHr: String(hours),
+    ToStation: destination,
+    ToStationName: mockStationName(destination),
+    AlertMsg: '',
+    TotalTrains: 3,
+    TrainsAtStation: [12046, 12933, 12951].map((number, index) => ({
+      TrainNumber: String(number),
+      SourceName: mockStationName(index === 0 ? 'BDTS' : 'CSMT'),
+      DestinationName: mockStationName(destination),
+      StartDate: `2026-12-27`,
+      STA: `${String(10 + index * 2).padStart(2, '0')}:20`,
+      ETA: `${String(10 + index * 2).padStart(2, '0')}:20`,
+      STD: `${String(10 + index * 2).padStart(2, '0')}:30`,
+      ETD: `${String(10 + index * 2).padStart(2, '0')}:32`,
+      DelayArr: '0',
+      DelayDep: '2',
+      Platform: String(index + 1),
+      Cancel: 0,
+      Diverted: 0,
+      SrcChange: 0,
+      DstnChange: 0,
+    })),
+    },
   };
 }
 
