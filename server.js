@@ -61,31 +61,6 @@ app.get('/service-worker.js', (req, res, next) => {
   });
 });
 
-app.get('/.well-known/assetlinks.json', (req, res) => {
-  const packageName = process.env.ANDROID_PACKAGE_NAME || '';
-  const fingerprints = (process.env.ANDROID_SHA256_CERT_FINGERPRINTS || '')
-    .split(',')
-    .map(value => value.trim().toUpperCase())
-    .filter(Boolean);
-  const validPackageName = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(packageName);
-  const validFingerprints = fingerprints.length > 0 &&
-    fingerprints.every(value => /^(?:[A-F0-9]{2}:){31}[A-F0-9]{2}$/.test(value));
-
-  if (!validPackageName || !validFingerprints) {
-    return res.status(503).json({ error: 'Android app-link verification is not configured.' });
-  }
-
-  res.setHeader('Cache-Control', 'public, max-age=300');
-  res.json([{
-    relation: ['delegate_permission/common.handle_all_urls'],
-    target: {
-      namespace: 'android_app',
-      package_name: packageName,
-      sha256_cert_fingerprints: fingerprints,
-    },
-  }]);
-});
-
 // Shares only reach the service worker when the app is installed and active. If a share
 // arrives here instead, send the user to the form with a hint rather than a 404/405.
 app.post('/share-target', (req, res) => {

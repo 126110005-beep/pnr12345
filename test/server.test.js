@@ -57,52 +57,6 @@ test('service worker is uncached and versioned for each deployment', async () =>
   }
 });
 
-test('Digital Asset Links are unavailable until the Android app signing details are configured', async () => {
-  const originalPackageName = process.env.ANDROID_PACKAGE_NAME;
-  const originalFingerprints = process.env.ANDROID_SHA256_CERT_FINGERPRINTS;
-  delete process.env.ANDROID_PACKAGE_NAME;
-  delete process.env.ANDROID_SHA256_CERT_FINGERPRINTS;
-  try {
-    await withServer(async baseUrl => {
-      const response = await fetch(`${baseUrl}/.well-known/assetlinks.json`);
-      assert.equal(response.status, 503);
-      assert.equal((await response.json()).error, 'Android app-link verification is not configured.');
-    });
-  } finally {
-    if (originalPackageName === undefined) delete process.env.ANDROID_PACKAGE_NAME;
-    else process.env.ANDROID_PACKAGE_NAME = originalPackageName;
-    if (originalFingerprints === undefined) delete process.env.ANDROID_SHA256_CERT_FINGERPRINTS;
-    else process.env.ANDROID_SHA256_CERT_FINGERPRINTS = originalFingerprints;
-  }
-});
-
-test('Digital Asset Links include the configured Android package and signing certificate', async () => {
-  const originalPackageName = process.env.ANDROID_PACKAGE_NAME;
-  const originalFingerprints = process.env.ANDROID_SHA256_CERT_FINGERPRINTS;
-  const fingerprint = Array(32).fill('AB').join(':');
-  process.env.ANDROID_PACKAGE_NAME = 'com.railjourney.pnr';
-  process.env.ANDROID_SHA256_CERT_FINGERPRINTS = fingerprint;
-  try {
-    await withServer(async baseUrl => {
-      const response = await fetch(`${baseUrl}/.well-known/assetlinks.json`);
-      assert.equal(response.status, 200);
-      assert.deepEqual(await response.json(), [{
-        relation: ['delegate_permission/common.handle_all_urls'],
-        target: {
-          namespace: 'android_app',
-          package_name: 'com.railjourney.pnr',
-          sha256_cert_fingerprints: [fingerprint],
-        },
-      }]);
-    });
-  } finally {
-    if (originalPackageName === undefined) delete process.env.ANDROID_PACKAGE_NAME;
-    else process.env.ANDROID_PACKAGE_NAME = originalPackageName;
-    if (originalFingerprints === undefined) delete process.env.ANDROID_SHA256_CERT_FINGERPRINTS;
-    else process.env.ANDROID_SHA256_CERT_FINGERPRINTS = originalFingerprints;
-  }
-});
-
 test('PNR endpoint rejects short PNR values', async () => {
   await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/api/pnr/123`);

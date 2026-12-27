@@ -46,12 +46,10 @@ WhatsApp does not offer message text to the share sheet, so for a single message
 copy it and tap **Paste copied WhatsApp message** (or paste it straight into the
 PNR box). Images, PDFs and exported chats still use the share sheet.
 
-## Android
+## Install
 
-The website can be installed from a supported browser as a PWA. An Android
-Trusted Web Activity (TWA) and downloadable APK are not generated yet. See
-[PLAY_STORE.md](./PLAY_STORE.md) for the production-domain requirements,
-Bubblewrap build steps, Digital Asset Links setup, and Play Console checklist.
+The website can be installed from a supported browser as a PWA (Chrome menu, Install app).
+There is no Play Store app.
 
 ## Deployment
 
