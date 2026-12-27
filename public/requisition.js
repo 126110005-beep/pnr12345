@@ -482,7 +482,7 @@ function pnrHint(text, ok) {
 
 async function fetchPnr() {
   const pnr = $('pnr').value.trim();
-  if (!check('pnr') || !pnr) return;
+  if (!check('pnr') || !pnr) return false;
   const run = ++fillRun;
   const isCurrent = () => run === fillRun;
   const btn = $('fetchPnr');
@@ -513,10 +513,12 @@ async function fetchPnr() {
       ? 'Filled with sample data because the server is in mock mode (USE_MOCK=true).'
       : 'Filled from PNR status. Add the passenger name and mobile number, then check everything.')
       + dateWarning, !dateWarning);
+    return true;
   } catch (err) {
     if (!isCurrent()) return;
     pnrHint(err.message, false);
     rowOf('pnr').classList.add('bad');
+    return false;
   } finally {
     btn.disabled = false; AppIcons.setLabel(btn, 'Fetch details');
   }
@@ -805,8 +807,11 @@ async function createImageBlob() {
   const SANS = `'Manrope', system-ui, sans-serif`, SERIF = `'Fraunces', Georgia, serif`;
   try { await Promise.all([document.fonts.load(`700 18px Manrope`), document.fonts.load(`600 30px Fraunces`)]); } catch (e) {}
 
+  // Two different stations get a line each, so neither is shrunk to fit half a row.
+  const twoStations = shown('originFrom').toUpperCase() !== shown('from').toUpperCase();
   const rowHeight = r => {
     if (r.type === 'signature') return SIG;
+    if (r.id === 'originFrom' && twoStations) return ROW + 28;
     return ROW;
   };
   const H = HEAD + LOGO + ROWS.reduce((n, r) =>
@@ -876,13 +881,19 @@ async function createImageBlob() {
         const text = `${leftLabel} & ${rightLabel}: ${firstValue}`;
         fit(text, W - LW - 44, r.id === 'originDate' ? 18 : 17, 500);
         x.fillText(text, LW + half, mainY, W - LW - 44);
+      } else if (r.id === 'originFrom') {
+        [[leftLabel, firstValue, y + h / 2 - 17], [rightLabel, secondValue, y + h / 2 + 19]].forEach(([name, value, lineY]) => {
+          const text = `${name}: ${value}`;
+          fit(text, W - LW - 44, 18, 500);
+          x.fillText(text, LW + half, lineY, W - LW - 44);
+        });
       } else {
         const leftText = `${leftLabel}: ${firstValue}`;
         const rightText = `${rightLabel}: ${secondValue}`;
         const fieldWidth = half - 28;
-        fit(leftText, fieldWidth, r.id === 'originDate' ? 18 : 15, 500);
+        fit(leftText, fieldWidth, 18, 500);
         x.fillText(leftText, LW + half / 2, mainY, fieldWidth);
-        fit(rightText, fieldWidth, r.id === 'originDate' ? 18 : 15, 500);
+        fit(rightText, fieldWidth, 18, 500);
         x.fillText(rightText, LW + half + half / 2, mainY, fieldWidth);
       }
     } else {
@@ -1054,7 +1065,7 @@ $('fetchPnr').addEventListener('click', fetchPnr);
 async function useSharedPnr(pnr) {
   $('pnr').value = pnr;
   $('pnr').dispatchEvent(new Event('input', { bubbles: true }));
-  await fetchPnr();
+  return fetchPnr();
 }
 const pasteBox = $('pasteBox');
 $('pasteMessage').addEventListener('click', async () => {

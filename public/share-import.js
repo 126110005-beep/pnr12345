@@ -186,6 +186,12 @@
     });
   }
 
+  // `filled` is false when the lookup failed, so success is not claimed.
+  function report(pnr, filled, how) {
+    if (filled === false) show(`PNR ${pnr} was read, but its details could not be fetched. See the message under the PNR box.`, 'bad');
+    else show(`PNR ${pnr} ${how} and the form is filled below. Check every field.`, 'ok');
+  }
+
   // Finds the PNR in plain text (shared or pasted) and passes it on; asks when ambiguous.
   async function analyze(text, useCandidate) {
     const candidates = PnrExtract.extractPnrs(text);
@@ -196,12 +202,11 @@
     const chosen = PnrExtract.pickPnr(candidates);
     if (chosen) {
       show(`Found PNR ${chosen}. Fetching details…`, 'ok');
-      await useCandidate(chosen);
-      show(`PNR ${chosen} was found and the form is filled below. Check every field.`, 'ok');
+      report(chosen, await useCandidate(chosen), 'was found');
     } else {
       showChoices(candidates, pnr => {
         show(`Using PNR ${pnr}. Fetching details…`, 'ok');
-        Promise.resolve(useCandidate(pnr)).then(() => show(`PNR ${pnr} selected and the form is filled below. Check every field.`, 'ok'));
+        Promise.resolve(useCandidate(pnr)).then(filled => report(pnr, filled, 'selected'));
       });
     }
   }

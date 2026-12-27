@@ -198,6 +198,7 @@
       const mins = m[3] ? `${m[3]} मिनट ` : '';
       return `${hours}${mins}${m[1] === 'Arrived' ? 'देरी से पहुँची' : 'देरी से चल रही है'}`;
     }
+    if ((m = /^PNR (\d+) was read, but its details could not be fetched\./.exec(key))) return `PNR ${m[1]} पढ़ लिया गया, पर विवरण नहीं मिल सका। PNR बॉक्स के नीचे का संदेश देखें।`;
     if ((m = /^Updated (.+)$/.exec(key))) return `अपडेट: ${m[1]}`;
     if ((m = /^Last updated: (.+)$/.exec(key))) return `अंतिम अपडेट: ${m[1]}`;
     if ((m = /^(\d+) non-stopping stations?$/.exec(key))) return `${m[1]} बिना रुके निकलने वाले स्टेशन`;

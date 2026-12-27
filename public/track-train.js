@@ -130,6 +130,7 @@
   window.addEventListener('online', refreshIfDue);
 
   async function getData(url, resultId, label, view) {
+    const failed = `${label.charAt(0).toUpperCase()}${label.slice(1)} could not be loaded. Try again later.`;
     const result = $(resultId);
     liveRun = null;
     const auto = autoRunPending;
@@ -157,10 +158,10 @@
       if (sequence !== requestCounters[resultId]) return;
       autoRunPending = false;
       const errorText = error instanceof TypeError
-        ? `${label} could not be loaded. Try again later.`
+        ? failed
         : error instanceof Error && error.message
           ? error.message
-          : `${label} could not be loaded. Try again later.`;
+          : failed;
       result.replaceChildren();
       const message = document.createElement('p');
       message.className = 'result-error';

@@ -269,13 +269,20 @@ async function downloadStatusImage(shareInstead = false) {
   context.fillStyle = '#d9b66a';
   context.font = '700 18px Manrope, sans-serif';
   context.fillText('PNR STATUS', 48, 42);
+  // The PNR shares the small top line, so a long train name has the whole width to itself.
   context.fillStyle = '#ffffff';
-  context.font = '700 34px Manrope, sans-serif';
-  context.fillText(d.trainName ? `${d.trainNumber || ''} ${d.trainName}`.trim() : 'Train journey', 48, 92);
   context.textAlign = 'right';
   context.font = '700 24px Manrope, sans-serif';
-  context.fillText(`PNR ${d.pnr || ''}`, width - 48, 92);
+  context.fillText(`PNR ${d.pnr || ''}`, width - 48, 42);
   context.textAlign = 'left';
+  const title = d.trainName ? `${d.trainNumber || ''} ${d.trainName}`.trim() : 'Train journey';
+  let titleSize = 34;
+  context.font = `700 ${titleSize}px Manrope, sans-serif`;
+  while (titleSize > 18 && context.measureText(title).width > width - 96) {
+    titleSize -= 1;
+    context.font = `700 ${titleSize}px Manrope, sans-serif`;
+  }
+  context.fillText(title, 48, 92, width - 96);
 
   context.fillStyle = '#1b2438';
   context.font = '700 22px Manrope, sans-serif';

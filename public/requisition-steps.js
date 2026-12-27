@@ -78,6 +78,7 @@
     });
     // Show ticks for fields that already hold valid values (e.g. filled from the PNR lookup).
     requiredIn(current).forEach(id => { if (document.getElementById(id).value.trim()) check(id); });
+    fitAllInputText(); // a box cannot be measured while its step is hidden
     title.textContent = `Step ${current + 1} of ${STEPS.length}: ${STEPS[current].title}`;
     back.hidden = current === 0;
     next.hidden = current === REVIEW;
@@ -90,6 +91,11 @@
   const originalHint = pnrHint;
   pnrHint = (text, ok) => {
     originalHint(text, ok);
+    // The origin is filled from the train schedule after the ticket, and is not an edit.
+    if (fetched && /^Filled/.test(text)) {
+      ['originFrom', 'originDate'].forEach(id => { fetched[id] = valueOf(id); });
+      refreshCues();
+    }
     if (current === 0 && /^Filled/.test(text)) setTimeout(() => go(1), 500);
   };
   // A failed full validation (e.g. Share image) shows the step that holds the problem.
@@ -107,7 +113,10 @@
   check = id => {
     const ok = originalCheck(id);
     const row = rowOf(id);
-    if (row) row.classList.toggle('good', ok && !row.classList.contains('bad') && !!document.getElementById(id).value.trim());
+    // A row with two boxes is ticked only when both are filled (a hidden twin counts as filled).
+    const filled = row && [...row.querySelectorAll('input, select')]
+      .every(box => !REQUIRED.includes(box.id) || box.value.trim());
+    if (row) row.classList.toggle('good', ok && !row.classList.contains('bad') && !!filled);
     return ok;
   };
   document.getElementById('form').addEventListener('input', event => {
@@ -150,12 +159,14 @@
   }
 
   /* ---------- Source cues: fetched from the PNR or edited by hand ---------- */
+  // Only these come from a PNR; the signer's and passenger's details never do.
+  const TICKET_FIELDS = ['train', 'originDate', 'boardingDate', 'originFrom', 'from', 'to', 'berths', 'cls', 'pnr'];
   let fetched = null;
   const originalApplyApi = applyApi;
   applyApi = d => {
     originalApplyApi(d);
     fetched = {};
-    FIELDS.forEach(id => { fetched[id] = valueOf(id); });
+    TICKET_FIELDS.forEach(id => { fetched[id] = valueOf(id); });
     refreshCues();
   };
   function refreshCues() {

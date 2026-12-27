@@ -139,12 +139,11 @@
 @media print { .stepper, .step-title, .step-nav { display: none !important; } }
 
 /* Valid-field tick */
-.row.good .cell { position: relative; }
-.row.good > .cell::after {
-  content: '\2713'; position: absolute; top: 12px; right: 18px; display: grid; place-items: center; width: 20px; height: 20px;
-  border-radius: 50%; color: #fff; background: #17794a; font-size: 12px; font-weight: 800; pointer-events: none;
+.row.good > label::after, .row.good > .lab::after {
+  content: '\2713'; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 8px; vertical-align: middle;
+  border-radius: 50%; color: #fff; background: #17794a; font-size: 12px; font-weight: 800;
 }
-@media print { .row.good > .cell::after { display: none; } }
+@media print { .row.good > label::after, .row.good > .lab::after { display: none; } }
 
 /* Signature dialog full-screen on phones */
 @media (max-width: 560px) {
@@ -293,4 +292,24 @@ dialog { overscroll-behavior: contain; }
   input, select, textarea,
   .share-details input, .cell input, .cell select, .cell.station-pair input, .paste-bar textarea,
   .train-options input[type="date"] { font-size: 16px; }
+}
+
+/* ---------- PNR table on phones: all four columns on screen ---------- */
+@media screen and (max-width: 560px) {
+  .status-page table { table-layout: fixed; }
+  .status-page th, .status-page td { padding: 9px 5px; overflow-wrap: anywhere; }
+  .status-page th { letter-spacing: 0; }
+  .status-page th:first-child, .status-page td:first-child { width: 28px; padding-left: 10px; }
+  .status-page th:nth-child(3), .status-page td:nth-child(3) { width: 58px; }
+  .status-page td .status-pill { max-width: 100%; padding-left: 7px; padding-right: 7px; }
+}
+
+/* ---------- Form on phones ---------- */
+@media screen and (max-width: 560px) {
+  .field-pair { grid-template-columns: minmax(0, 1fr); }
+  .row.paired-equal .field-pair .paired-field { flex-basis: 100%; }
+  /* Compact share buttons, so the form stays visible behind them. */
+  body[data-step="review"] .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px; }
+  body[data-step="review"] .actions .btn { min-width: 0; min-height: 44px; padding: 6px; font-size: 13px; }
+  body[data-step="review"] .actions .btn.primary { grid-column: 1 / -1; }
 }
