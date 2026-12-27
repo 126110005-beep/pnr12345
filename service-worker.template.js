@@ -32,6 +32,7 @@ const APP_ASSETS = [
   '/app-icon-512.png',
   '/irlogo.png?v=865ca9d',
   '/privacy.html',
+  '/privacy.css',
 ];
 
 self.addEventListener('install', event => {

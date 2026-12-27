@@ -170,3 +170,11 @@ test('requisition submission API is removed', async () => {
     assert.equal(response.status, 404);
   });
 });
+
+test('the server and Vercel send the same security headers', async () => {
+  const { headers } = require('../vercel.json').headers.find(entry => entry.source === '/(.*)');
+  await withServer(async baseUrl => {
+    const response = await fetch(`${baseUrl}/health`);
+    headers.forEach(({ key, value }) => assert.equal(response.headers.get(key), value, key));
+  });
+});

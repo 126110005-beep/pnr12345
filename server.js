@@ -18,7 +18,24 @@ app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
 app.use(express.json({ limit: '500kb' }));
 
+// Which sources the pages may load from. Keep in step with vercel.json, which sets the same
+// headers on the files Vercel serves without this server (a test compares the two).
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",  // wasm, blob workers and data: are for reading shared screenshots
+  "worker-src 'self' blob:",
+  "style-src 'self' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data: blob:",
+  "connect-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 app.use((req, res, next) => {
+  res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');

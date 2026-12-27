@@ -68,7 +68,7 @@ test('Vercel adds the security headers to static pages as well as API routes', (
   const config = JSON.parse(fs.readFileSync(path.join(publicDir, '..', 'vercel.json'), 'utf8'));
   const rule = config.headers.find(entry => entry.source === '/(.*)');
   assert.deepEqual(rule.headers.map(header => header.key).sort(),
-    ['Permissions-Policy', 'Referrer-Policy', 'X-Content-Type-Options', 'X-Frame-Options']);
+    ['Content-Security-Policy', 'Permissions-Policy', 'Referrer-Policy', 'X-Content-Type-Options', 'X-Frame-Options']);
 });
 
 test('the privacy page has no unfinished placeholders and exists in both languages', () => {
@@ -79,4 +79,11 @@ test('the privacy page has no unfinished placeholders and exists in both languag
   const [english, hindi] = html.split('class="policy" lang="hi"');
   assert.equal((english.match(/<h2>/g) || []).length, (hindi.match(/<h2>/g) || []).length);
   assert.equal((english.match(/<li>/g) || []).length, (hindi.match(/<li>/g) || []).length);
+});
+
+test('no page has inline scripts, styles or event handlers, which the security policy blocks', () => {
+  fs.readdirSync(publicDir).filter(name => name.endsWith('.html')).forEach(name => {
+    const html = fs.readFileSync(path.join(publicDir, name), 'utf8');
+    assert.doesNotMatch(html, /<style|<script(?![^>]*\bsrc=)|\sstyle="|\son[a-z]+="/i, name);
+  });
 });
