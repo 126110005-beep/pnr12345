@@ -113,6 +113,8 @@ def search():
     try:
         return ok(client.search(q))
     except NTESError as e:
+        if re.search(r"\bNo match found\b", str(e), re.IGNORECASE):
+            return ok({"Trains": []})
         return fail(e)
 
 
