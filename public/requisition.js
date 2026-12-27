@@ -5,35 +5,7 @@ const $ = id => document.getElementById(id);
 const form = $('form');
 const statusEl = $('status');
 const fitTextContext = document.createElement('canvas').getContext('2d');
-const stationMetadataByField = Object.create(null);
-const stationLookupSequence = Object.create(null);
 const stationTimers = Object.create(null);
-
-function stationMetadataText(details) {
-  if (!details) return '';
-  const namedCode = (name, code) => name
-    ? `${name}${code ? ` (${code})` : ''}`
-    : code || '';
-  return [
-    namedCode(details.zoneName, details.zoneCode) && `Zone: ${namedCode(details.zoneName, details.zoneCode)}`,
-    namedCode(details.divisionName, details.divisionCode) && `Division: ${namedCode(details.divisionName, details.divisionCode)}`,
-  ].filter(Boolean).join(' | ');
-}
-
-function setStationMetadata(id, details) {
-  const metadata = stationMetadataText(details) ? details : null;
-  stationMetadataByField[id] = metadata;
-  const line = $(`${id}Metadata`);
-  if (line) line.textContent = stationMetadataText(metadata);
-}
-
-function createStationMetadata(id) {
-  const line = document.createElement('small');
-  line.className = 'station-metadata';
-  line.id = `${id}Metadata`;
-  line.setAttribute('aria-live', 'polite');
-  return line;
-}
 
 function fitInputText(input) {
   if (!input || !input.getClientRects().length) return;
@@ -188,12 +160,10 @@ function buildRows() {
         const hint = document.createElement('p');
         hint.className = 'hint';
         hint.id = `${field.id}Hint`;
-        const metadata = stationGroup ? createStationMetadata(field.id) : null;
-        input.setAttribute('aria-describedby', metadata ? `${hint.id} ${metadata.id}` : hint.id);
+        input.setAttribute('aria-describedby', hint.id);
         input.addEventListener('input', () => refreshPairedField(
           dateGroup ? PAIRED_FIELDS[0] : PAIRED_FIELDS[1], field.id));
         group.append(label, input);
-        if (metadata) group.appendChild(metadata);
         group.appendChild(hint);
         cell.appendChild(group);
       });
@@ -230,8 +200,7 @@ function buildRows() {
     const hint = document.createElement('p');
     hint.className = 'hint';
     hint.id = `${r.id}Hint`;
-    const metadata = r.id === 'to' ? createStationMetadata(r.id) : null;
-    el.setAttribute('aria-describedby', metadata ? `${hint.id} ${metadata.id}` : hint.id);
+    el.setAttribute('aria-describedby', hint.id);
 
     if (r.fetch) {
       const wrap = document.createElement('div');
@@ -243,7 +212,6 @@ function buildRows() {
       cell.append(wrap, hint);
     } else {
       cell.append(el);
-      if (metadata) cell.appendChild(metadata);
       cell.appendChild(hint);
     }
 
@@ -252,32 +220,18 @@ function buildRows() {
   });
 }
 
-async function loadStations(query, sourceId) {
-  const requestSequence = sourceId
-    ? (stationLookupSequence[sourceId] = (stationLookupSequence[sourceId] || 0) + 1)
-    : 0;
+async function loadStations(query) {
   if (!navigator.onLine) {
-    if (sourceId && stationLookupSequence[sourceId] === requestSequence) setStationMetadata(sourceId, null);
     say('Station suggestions need internet. Enter the station manually.', true);
     return;
   }
   try {
     const res = await fetch('/api/stations?q=' + encodeURIComponent(query || ''));
     if (!res.ok) {
-      if (sourceId && stationLookupSequence[sourceId] === requestSequence) setStationMetadata(sourceId, null);
       say('Station suggestions could not be loaded. Enter the station manually.', true);
       return;
     }
     const stations = await res.json();
-    if (sourceId) {
-      const search = String(query || '').trim().toUpperCase();
-      const current = $(sourceId).value.trim().split(/\s+-\s*/)[0].toUpperCase();
-      if (stationLookupSequence[sourceId] === requestSequence && current === search) {
-        const match = stations.find(station =>
-          station.code.toUpperCase() === search || station.name.toUpperCase() === search);
-        setStationMetadata(sourceId, match || null);
-      }
-    }
     const list = $('stationList');
     list.innerHTML = '';
     stations.forEach(({ code, name }) => {
@@ -286,15 +240,13 @@ async function loadStations(query, sourceId) {
       list.appendChild(option);
     });
   } catch (e) {
-    if (sourceId && stationLookupSequence[sourceId] === requestSequence) setStationMetadata(sourceId, null);
     say('Station suggestions could not be loaded. Enter the station manually.', true);
   }
 }
 
-function loadStationMetadataIfMissing(id) {
-  if (stationMetadataByField[id]) return;
+function loadStationSuggestionsIfPresent(id) {
   const code = $(id).value.trim().split(/\s+-\s*/)[0];
-  if (code) loadStations(code, id);
+  if (code) loadStations(code);
 }
 
 async function loadTrains(query) {
@@ -457,10 +409,7 @@ function applyApi(d) {
   setApiVal('originFrom', '');
   setApiVal('from', formatStation(d.from, d.fromName));
   setApiVal('to', formatStation(d.to, d.toName));
-  setStationMetadata('originFrom', null);
-  setStationMetadata('from', d.boardingStationDetails);
-  setStationMetadata('to', d.toStationDetails);
-  ['from', 'to'].forEach(loadStationMetadataIfMissing);
+  ['from', 'to'].forEach(loadStationSuggestionsIfPresent);
   if (d.passengers && d.passengers.length) setVal('berths', d.passengers.length);
   refreshPairedFields();
   fitAllInputText();
@@ -481,7 +430,7 @@ async function fillOriginDateFromSchedule(d) {
   const originStop = stations[0];
   if (originStop.StationCode) {
     setApiVal('originFrom', formatStation(originStop.StationCode, originStop.StationName));
-    await loadStations(originStop.StationCode, 'originFrom');
+    await loadStations(originStop.StationCode);
   }
   refreshPairedFields();
   if (!boardingDate || !boardingCode) return !!originStop.StationCode;
@@ -592,8 +541,7 @@ async function loadPnr(pnr) {
     pnrHint('Filled from your earlier PNR status check. Add the passenger name and mobile number.' + dateWarning, !dateWarning);
   }
   if (hasSavedForm && !e.api) {
-    ['originFrom', 'from', 'to'].forEach(id => setStationMetadata(id, null));
-    ['originFrom', 'from', 'to'].forEach(loadStationMetadataIfMissing);
+    ['originFrom', 'from', 'to'].forEach(loadStationSuggestionsIfPresent);
   }
   form.querySelectorAll('.row').forEach(r => r.classList.remove('bad'));
   refreshPairedFields();
@@ -804,10 +752,7 @@ async function createImageBlob() {
 
   const rowHeight = r => {
     if (r.type === 'signature') return SIG;
-    const hasMetadata = r.id === 'originFrom'
-      ? stationMetadataByField.originFrom || stationMetadataByField.from
-      : r.id === 'to' && stationMetadataByField.to;
-    return hasMetadata ? ROW + 22 : ROW;
+    return ROW;
   };
   const H = HEAD + LOGO + ROWS.reduce((n, r) =>
     n + (r.id === 'boardingDate' || r.id === 'from' ? 0 : r.type === 'bar' ? BAR : rowHeight(r)), 0);
@@ -886,45 +831,12 @@ async function createImageBlob() {
         fit(rightText, fieldWidth, r.id === 'originDate' ? 18 : 15, 500);
         x.fillText(rightText, LW + half + half / 2, mainY, fieldWidth);
       }
-      if (stationGroup && h > ROW) {
-        const originMetadata = stationMetadataText(stationMetadataByField.originFrom);
-        const boardingMetadata = stationMetadataText(stationMetadataByField.from);
-        if (firstValue && firstValue.toUpperCase() === secondValue.toUpperCase()) {
-          const details = originMetadata && originMetadata === boardingMetadata
-            ? originMetadata
-            : [
-              originMetadata && `Originating: ${originMetadata}`,
-              boardingMetadata && `Boarding: ${boardingMetadata}`,
-            ].filter(Boolean).join(' | ');
-          if (details) {
-            x.fillStyle = '#667085'; fit(details, W - LW - 44, 8, 500);
-            x.fillText(details, LW + half, y + h - 7, W - LW - 44);
-          }
-        } else {
-          const fieldWidth = half - 28;
-          if (originMetadata) {
-            x.fillStyle = '#667085'; fit(originMetadata, fieldWidth, 8, 500);
-            x.fillText(originMetadata, LW + half / 2, y + h - 7, fieldWidth);
-          }
-          if (boardingMetadata) {
-            x.fillStyle = '#667085'; fit(boardingMetadata, fieldWidth, 8, 500);
-            x.fillText(boardingMetadata, LW + half + half / 2, y + h - 7, fieldWidth);
-          }
-        }
-      }
     } else {
       const text = shown(r.id);
       const fieldWidth = W - LW - 44;
       x.fillStyle = '#1b2438'; fit(text, fieldWidth, 22, 500);
       x.textAlign = 'center';
       x.fillText(text, LW + (W - LW) / 2, y + ROW / 2 + 1, fieldWidth);
-      if (r.id === 'to' && h > ROW) {
-        const details = stationMetadataText(stationMetadataByField.to);
-        if (details) {
-          x.fillStyle = '#667085'; fit(details, fieldWidth, 8, 500);
-          x.fillText(details, LW + (W - LW) / 2, y + h - 7, fieldWidth);
-        }
-      }
     }
     y += h;
   }
@@ -987,7 +899,6 @@ $('reset').addEventListener('click', () => {
     if (SIGNER[id] === undefined) $(id).value = '';
     $(id).removeAttribute('aria-invalid');
   });
-  ['originFrom', 'from', 'to'].forEach(id => setStationMetadata(id, null));
   form.querySelectorAll('.row').forEach(r => { r.classList.remove('bad'); const h = r.querySelector('.hint'); if (h) { h.textContent = ''; h.classList.remove('ok'); } });
   refreshPairedFields();
   fitAllInputText();
@@ -1031,7 +942,7 @@ $('train').setAttribute('list', 'trainList');
 loadStations();
 ['originFrom', 'from', 'to'].forEach(id => {
   const value = $(id).value.trim();
-  if (value) loadStations(value.split(/\s+-\s*/)[0], id);
+  if (value) loadStations(value.split(/\s+-\s*/)[0]);
 });
 try { const s = localStorage.getItem(SIG_KEY); if (s) setSignature(s); } catch (e) {}
 
@@ -1053,11 +964,10 @@ $('pnr').addEventListener('input', e => {
 });
 ['originFrom', 'from', 'to'].forEach(id => $(id).addEventListener('input', e => {
   e.target.value = e.target.value.toUpperCase();
-  setStationMetadata(id, null);
   clearTimeout(stationTimers[id]);
   stationTimers[id] = setTimeout(() => {
     const query = e.target.value.replace(/^\s*/, '').split(/\s+-\s*/)[0];
-    loadStations(query, id);
+    loadStations(query);
   }, 150);
 }));
 let trainTimer;
