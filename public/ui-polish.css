@@ -209,3 +209,20 @@ button:active:not(:disabled), .btn:active, .button:active { transform: scale(0.9
 /* Live train page: the copy button is a small right-aligned action, not a bar */
 .train-page .section-jump { display: flex; justify-content: flex-end; padding: 0; margin: 0 0 8px; background: none; border: 0; box-shadow: none; position: static; }
 .train-page .section-jump .mini-btn { width: auto; flex: none; }
+
+/* ---------- Home: how it works demo ---------- */
+.how-demo { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 8px; width: 100%; max-width: 560px; margin: 0 auto 18px; padding: 14px; text-align: center; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(224, 189, 121, 0.25); border-radius: 16px; }
+.how-step { display: grid; justify-items: center; gap: 8px; opacity: 0.45; animation: how-focus 9s infinite; }
+.how-step.s2 { animation-delay: 3s; } .how-step.s3 { animation-delay: 6s; }
+.how-step small { color: #c9d5ea; font-size: 11px; line-height: 1.3; }
+.how-badge { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #1c1405; background: #d0aa62; font-size: 12px; font-weight: 800; }
+.how-arrow { color: #d0aa62; font-size: 20px; }
+.how-chat { display: grid; gap: 2px; padding: 8px 10px; text-align: left; color: #14284b; background: #dcf8c6; border-radius: 10px 10px 10px 2px; font-size: 11px; line-height: 1.35; }
+.how-chat b { font-size: 11px; color: #0b6b5b; }
+.how-fetch, .how-form { display: grid; gap: 5px; width: 100%; padding: 8px; background: #fbfaf6; border-radius: 8px; }
+.how-fetch i, .how-form i { display: block; height: 7px; border-radius: 4px; background: #d6cdb8; }
+.how-fetch i:nth-child(1) { width: 90%; } .how-fetch i:nth-child(2) { width: 60%; } .how-fetch i:nth-child(3) { width: 75%; }
+.how-form i { background: #f2e27a; } .how-form i:nth-child(2) { width: 80%; } .how-form i:nth-child(3) { width: 65%; } .how-form i:nth-child(4) { width: 90%; }
+@keyframes how-focus { 0%, 5% { opacity: 0.45; transform: none; } 12%, 30% { opacity: 1; transform: translateY(-2px); } 38%, 100% { opacity: 0.45; transform: none; } }
+@media (max-width: 480px) { .how-demo { grid-template-columns: 1fr; } .how-arrow { transform: rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) { .how-step { animation: none; opacity: 1; } }

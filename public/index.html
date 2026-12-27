@@ -40,7 +40,7 @@
     <header class="hero">
       <p class="eyebrow">Railway enquiry made simple</p>
       <h1>PNR <span>Status</span></h1>
-      <p>Enter your 10-digit PNR to see the current booking status.</p>
+      <p>Enter a 10-digit PNR for booking status, or a train number to see where it is running now.</p>
     </header>
 
     <datalist id="pnrList"></datalist>
@@ -49,7 +49,7 @@
 
     <form id="pnrForm" class="search" novalidate>
       <div class="search-field">
-        <input id="pnr" type="text" inputmode="numeric" maxlength="10" placeholder="10-digit PNR" autocomplete="off" list="pnrList" aria-label="PNR number" />
+        <input id="pnr" type="text" inputmode="numeric" maxlength="10" placeholder="PNR or train number" autocomplete="off" list="pnrList" aria-label="PNR number or train number" />
         <button id="pasteBtn" class="paste-btn" type="button" data-icon="clipboard" data-icon-only aria-label="Paste PNR or WhatsApp message" title="Paste PNR or WhatsApp message"></button>
       </div>
       <button id="go" class="go" type="submit" data-icon="search">Check status</button>
@@ -60,6 +60,19 @@
       <span class="sk sk-route"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span>
     </section>
     <section id="emptyState" class="empty-state">
+      <section class="how-demo" aria-label="How WhatsApp to quota form works">
+        <div class="how-step s1"><span class="how-badge">1</span>
+          <div class="how-chat"><b>Ravi</b><span>Ticket booked ✅<br>PNR 2101234567 · 12046</span></div>
+          <small>Copy or share the message</small></div>
+        <div class="how-arrow" aria-hidden="true">→</div>
+        <div class="how-step s2"><span class="how-badge">2</span>
+          <div class="how-fetch"><i></i><i></i><i></i></div>
+          <small>PNR is found and fetched</small></div>
+        <div class="how-arrow" aria-hidden="true">→</div>
+        <div class="how-step s3"><span class="how-badge">3</span>
+          <div class="how-form"><i></i><i></i><i></i><i></i></div>
+          <small>Quota form is filled</small></div>
+      </section>
       <svg viewBox="0 0 120 80" width="120" height="80" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M14 20h92a6 6 0 0 1 6 6v6a8 8 0 0 0 0 16v6a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6v-6a8 8 0 0 0 0-16v-6a6 6 0 0 1 6-6z"/>
         <path d="M78 20v8M78 36v8M78 52v8" stroke-dasharray="1 6"/>

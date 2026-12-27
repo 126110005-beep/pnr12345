@@ -71,7 +71,7 @@ const USE_MOCK = String(process.env.USE_MOCK || '').toLowerCase() === 'true';
 
 // Serve the frontend files from public/.
 app.get('/', (req, res) => {
-  res.redirect('/requisition.html');
+  res.redirect('/index.html');
 });
 
 app.get('/health', (req, res) => {

@@ -695,7 +695,16 @@ $('pnr').addEventListener('input', e => {
   e.target.value = e.target.value.replace(/\D/g, '');
   e.target.removeAttribute('aria-invalid');
 });
-$('pnrForm').addEventListener('submit', e => { e.preventDefault(); check($('pnr').value.trim()); });
+// One box for everything: 10 digits is a PNR, 4-6 digits is a train number.
+$('pnrForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const value = $('pnr').value.trim();
+  if (/^\d{4,6}$/.test(value)) {
+    window.location.href = 'train-enquiries.html?train=' + encodeURIComponent(value);
+    return;
+  }
+  check(value);
+});
 $('refresh').addEventListener('click', refreshStatus);
 $('notify').addEventListener('click', toggleAlerts);
 $('copySummary').addEventListener('click', copyJourneySummary);

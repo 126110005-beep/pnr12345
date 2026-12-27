@@ -624,4 +624,11 @@
 
   suggestions('runningTrain', '/api/trains', 'train');
   $('copyTrainResults').addEventListener('click', copyTrainResults);
+
+  // Arriving from the home box with ?train=12046 checks that train straight away.
+  const requestedTrain = trainNumber(new URLSearchParams(window.location.search).get('train') || '');
+  if (requestedTrain) {
+    fields.runningTrain.value = requestedTrain;
+    $('runningForm').requestSubmit();
+  }
 })();
