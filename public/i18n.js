@@ -21,6 +21,10 @@
   "Enter a 10-digit PNR for booking status, or a train number to see where it is running now.": "बुकिंग स्थिति के लिए 10 अंकों का PNR डालें, या ट्रेन अभी कहाँ चल रही है यह देखने के लिए ट्रेन नंबर डालें।",
   "Favourite trains": "पसंदीदा ट्रेनें",
   "Favourites": "पसंदीदा",
+  "Saved trains": "सहेजी गई ट्रेनें",
+  "Recent search": "हाल की खोज",
+  "Train number or name": "ट्रेन नंबर या नाम",
+  "Live train status comes from NTES and may be delayed by a few minutes. Confirm time-sensitive information with official railway channels.": "लाइव ट्रेन स्थिति NTES से आती है और कुछ मिनट देर से हो सकती है। समय-संवेदनशील जानकारी की पुष्टि आधिकारिक रेलवे माध्यमों से करें।",
   "Saved PNRs": "सहेजे गए PNR",
   "Export": "निर्यात",
   "Import": "आयात",
@@ -161,7 +165,9 @@
   "@Close": "बंद करें",
   "@Favourite trains": "पसंदीदा ट्रेनें",
   "@Quick dates": "तेज़ तारीखें",
-  "@Train tools": "ट्रेन के उपकरण"
+  "@Train tools": "ट्रेन के उपकरण",
+  "@Train number or name": "ट्रेन नंबर या नाम",
+  "@Saved trains": "सहेजी गई ट्रेनें"
 };
   const STEPS = {"Start with the PNR": "PNR से शुरू करें", "Check the journey": "यात्रा जाँचें", "Passenger details": "यात्री का विवरण", "Sign the request": "अनुरोध पर हस्ताक्षर करें", "Review and share": "समीक्षा करें और शेयर करें"};
   const SKIP = '.sheet, #rows, canvas, script, style, code';

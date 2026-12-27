@@ -19,7 +19,7 @@
 
   function showMessage(message, isError = false) {
     $('pageMessage').textContent = message || '';
-    $('pageMessage').classList.toggle('error', isError);
+    $('pageMessage').classList.toggle('err', isError);
   }
 
   async function copyTrainResults() {
@@ -492,28 +492,69 @@
     try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch (error) { /* optional */ }
     renderFavourites();
   }
+  // One glass-card strip of favourite and recent trains, in the same style as Saved PNRs.
+  const RECENT_KEY = 'rail-journey-recent-searches-v1';
+  function readRecentTrains() {
+    try {
+      const data = JSON.parse(localStorage.getItem(RECENT_KEY)) || {};
+      return (data.runningForm || []).map(item => (item.values && item.values.runningTrain) || '').filter(Boolean);
+    } catch (error) { return []; }
+  }
   function renderFavourites() {
-    const box = $('favTrains');
+    const box = $('savedTrains');
     box.replaceChildren();
-    const list = readFavourites();
-    box.hidden = !list.length;
-    if (!list.length) return;
-    const label = document.createElement('span');
-    label.textContent = 'Favourites';
-    box.appendChild(label);
-    list.forEach(item => {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'chip-btn';
-      chip.textContent = `★ ${item.number}`;
-      chip.title = item.name || '';
-      chip.addEventListener('click', () => {
+    const favourites = readFavourites();
+    const known = new Set(favourites.map(item => item.number));
+    const recents = readRecentTrains()
+      .map(text => /^\d{4,6}/.exec(text))
+      .filter(Boolean)
+      .map(match => match[0])
+      .filter((number, index, all) => !known.has(number) && all.indexOf(number) === index)
+      .map(number => ({ number, name: '', recent: true }));
+    const items = [...favourites, ...recents].slice(0, 8);
+    box.hidden = !items.length;
+    if (!items.length) return;
+
+    const head = document.createElement('div');
+    head.className = 'hist-head';
+    const title = document.createElement('span');
+    title.textContent = 'Saved trains';
+    head.appendChild(title);
+    const list = document.createElement('div');
+    list.className = 'hist-list';
+    items.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'hist-item';
+      const pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = 'hist-pick';
+      const number = document.createElement('span');
+      number.className = 'hist-pnr';
+      number.textContent = `${item.recent ? '' : '\u2605 '}${item.number}`;
+      const sub = document.createElement('span');
+      sub.className = 'hist-sub';
+      sub.textContent = item.name || 'Recent search';
+      pick.append(number, sub);
+      pick.addEventListener('click', () => {
         fields.runningTrain.value = item.number;
         $('runningForm').requestSubmit();
       });
-      box.appendChild(chip);
+      card.appendChild(pick);
+      list.appendChild(card);
     });
+    box.append(head, list);
   }
+  window.addEventListener('recents-updated', renderFavourites);
+
+  // The results card and the copy button only appear once there is something to show.
+  const resultsBox = $('runningResults');
+  function syncResultVisibility() {
+    const hasResults = resultsBox.children.length > 0;
+    $('trainResults').hidden = !hasResults;
+    $('resultTools').hidden = !hasResults;
+  }
+  new MutationObserver(syncResultVisibility).observe(resultsBox, { childList: true });
+  syncResultVisibility();
 
   function appendRunningResult(container, data) {
     const selectedDate = fields.runningDate.value || localDateValue(new Date());

@@ -46,6 +46,7 @@
 
   function render(formId) {
     const form = $(formId);
+    if (formId === 'runningForm') { window.dispatchEvent(new Event('recents-updated')); return; }
     let box = form.nextElementSibling;
     if (!box || !box.classList.contains('recent-chips')) {
       box = document.createElement('div');

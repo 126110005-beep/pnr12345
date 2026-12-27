@@ -7,17 +7,22 @@
   <title>Live Train Status</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="app-icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="train-enquiries.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="icons.css" />
+  <link rel="stylesheet" href="status.css" />
+  <link rel="stylesheet" href="history.css" />
+  <link rel="stylesheet" href="train-enquiries.css" />
   <link rel="stylesheet" href="premium.css" />
   <link rel="stylesheet" href="ui-polish.css" />
   <link rel="stylesheet" href="theme.css" />
   <script src="theme.js"></script>
   <script src="i18n.js"></script>
 </head>
-<body class="train-page">
+<body class="status-page train-live">
   <a class="skip-link" href="#main">Skip to live train status</a>
-  <main class="wrap" id="main">
+  <main class="wrap" id="main" tabindex="-1">
     <nav class="topnav" aria-label="Main navigation">
       <a class="brand" href="index.html" aria-label="Rail Journey home">
         <img src="app-icon.svg" alt="" width="38" height="38" />
@@ -31,38 +36,39 @@
           <a href="privacy.html">Privacy policy</a>
         </div>
       </details>
+      <button id="installApp" class="install-btn" type="button" data-icon="download" hidden>Install app</button>
+      <span class="install-hint">Install from your browser menu or choose Add to Home Screen.</span>
     </nav>
+    <p id="connectionStatus" class="connection-status" role="status" aria-live="polite"></p>
+
     <header class="hero">
       <p class="eyebrow">Live status through the NTES service</p>
       <h1>Live <span>Train</span></h1>
       <p>Check where your train is running right now and see its route.</p>
     </header>
-    <details class="info-note">
-      <summary data-icon="info">About live data</summary>
-      <p>Live enquiries use the NTES service through this app's backend. Results can be delayed, incomplete, or unavailable. Confirm time-sensitive information with official railway channels.</p>
-    </details>
-    <p id="pageMessage" class="message" role="status" aria-live="polite"></p>
 
-    <nav class="feature-nav section-jump" aria-label="Train tools">
-      <button id="copyTrainResults" class="mini-btn" type="button" data-icon="copy">Copy visible results</button>
-    </nav>
+    <section id="savedTrains" class="history" hidden aria-label="Saved trains"></section>
 
-    <section class="panel" id="running" tabindex="-1" aria-labelledby="runningTitle">
-      <div class="section-head"><div><p class="eyebrow">Spot your train</p><h2 id="runningTitle">Live train running status</h2></div></div>
-      <div id="favTrains" class="fav-trains" hidden aria-label="Favourite trains"></div>
-      <form id="runningForm" class="form-grid" novalidate>
-        <label>Train No./Name
-          <input id="runningTrain" list="trainList" inputmode="numeric" placeholder="Train No./Name" required />
-        </label>
-        <label id="runningDateField">Journey date <input id="runningDate" type="date" required /></label>
-        <button class="button secondary" type="submit" data-icon="search">Check running status</button>
-        <button class="button secondary" id="routeStations" type="button" data-icon="route">Show train route</button>
-      </form>
-      <p class="subtext">Data marked as dynamic is subject to change. Confirm time-sensitive information with official railway channels.</p>
+    <form id="runningForm" class="search" novalidate>
+      <div class="search-field">
+        <input id="runningTrain" list="trainList" inputmode="numeric" placeholder="Train number or name" autocomplete="off" aria-label="Train number or name" required />
+      </div>
+      <button id="go" class="go" type="submit" data-icon="search">Check status</button>
+    </form>
+    <div class="train-options">
+      <label id="runningDateField">Journey date <input id="runningDate" type="date" required /></label>
+      <button class="mini-btn" id="routeStations" type="button" data-icon="route">Show train route</button>
+    </div>
+    <p id="pageMessage" class="msg" role="status" aria-live="polite"></p>
+
+    <section id="trainResults" class="card train-results" aria-label="Train running status" hidden>
       <div id="runningResults" class="result-area" role="region" aria-label="Train running status" aria-live="polite"></div>
     </section>
+    <div id="resultTools" class="train-result-tools" hidden>
+      <button id="copyTrainResults" class="mini-btn" type="button" data-icon="copy">Copy visible results</button>
+    </div>
 
-    <p class="api-note">Live train status depends on the NTES service.</p>
+    <p class="api-note">Live train status comes from NTES and may be delayed by a few minutes. Confirm time-sensitive information with official railway channels.</p>
     <datalist id="trainList"></datalist>
   </main>
   <script src="icons.js"></script>

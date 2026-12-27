@@ -70,7 +70,6 @@ html[data-theme="light"] .paste-bar, html[data-theme="light"] .paste-bar span { 
 html[data-theme="light"] .share-choice { color: #14284b; background: #fff; border-color: rgba(20, 40, 75, 0.3); }
 html[data-theme="light"] .note, html[data-theme="light"] .status { color: #3e4a60; }
 /* Train page */
-html[data-theme="light"] .fav-trains > span { color: #8a641f; }
 html[data-theme="light"] .feature-nav .mini-btn { color: #14284b; }
 html[data-theme="light"] .chip-btn { color: #14284b; }
 
@@ -118,3 +117,7 @@ html[lang="hi"] body { font-family: 'Manrope', 'Noto Sans Devanagari', 'Nirmala 
 html[data-theme="light"] .dropdown-menu > summary, html[data-theme="light"] .site-menu summary { color: #14284b; background: rgba(255, 255, 255, 0.85); border-color: rgba(20, 40, 75, 0.25); }
 html[data-theme="light"] .dropdown-menu-panel { background: #fff; border-color: rgba(20, 40, 75, 0.2); }
 html[data-theme="light"] .dropdown-menu-panel a { color: #14284b; }
+
+html[data-theme="light"] .train-options label { color: #8a641f; }
+html[data-theme="light"] .train-live .api-note { color: #55627a; }
+.run-distance { color: #4a5568; }
