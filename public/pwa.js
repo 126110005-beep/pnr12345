@@ -6,9 +6,8 @@
   function updateConnectionStatus() {
     if (!connectionStatus) return;
     const online = navigator.onLine;
-    connectionStatus.textContent = online
-      ? 'Browser reports online. PNR lookups may still be unavailable if the service is unreachable.'
-      : 'Browser reports offline. PNR lookups need internet; requisition forms can still be filled and downloaded as images.';
+    // Quiet when everything is fine: only show a short pill while offline.
+    connectionStatus.textContent = online ? '' : 'You are offline. Live lookups need internet; the form can still be filled.';
     connectionStatus.classList.toggle('offline', !online);
   }
 
@@ -64,7 +63,6 @@
       })
       .catch(error => {
         console.error('Offline app support could not be registered:', error);
-        if (connectionStatus) connectionStatus.textContent += ' Offline support could not be initialized.';
       });
   }
 })();

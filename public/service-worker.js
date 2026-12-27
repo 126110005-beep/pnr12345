@@ -20,6 +20,7 @@ const APP_ASSETS = [
   '/premium.css',
   '/navigation.js',
   '/pwa.js',
+  '/tabbar.js',
   '/pnr-extract.js',
   '/share-import.js',
   '/manifest.webmanifest',
