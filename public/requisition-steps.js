@@ -116,7 +116,7 @@
     // A row with two boxes is ticked only when both are filled (a hidden twin counts as filled).
     const filled = row && [...row.querySelectorAll('input, select')]
       .every(box => !REQUIRED.includes(box.id) || box.value.trim());
-    if (row) row.classList.toggle('good', ok && !row.classList.contains('bad') && !!filled);
+    if (row) row.classList.toggle('good', ok && !row.classList.contains('bad') && !row.querySelector('.hint.warn') && !!filled);
     return ok;
   };
   document.getElementById('form').addEventListener('input', event => {

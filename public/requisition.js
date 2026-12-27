@@ -94,18 +94,19 @@ const RULES = {
   to: v => /^[A-Za-z0-9]{1,6}(?:\s*-\s*[^\r\n]+)?$/.test(v) || 'Use the station code or code and full name.',
 };
 
-// Checks the two journey dates against each other and today. Values are DD-MM-YYYY; `today` is a
-// Date. A train may have started days ago, so only the boarding date has to be today or later.
-function dateProblem(id, originDate, boardingDate, today = new Date()) {
+// The two journey dates are DD-MM-YYYY. A wrong order is an error and stops the form. A journey
+// date that has passed is only a warning: forms are sometimes made or re-sent after travel.
+const dayOf = value => { const [d, m, y] = value.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+function dateProblem(id, originDate, boardingDate) {
+  if (id !== 'boardingDate' || dateRule(boardingDate) !== true || dateRule(originDate) !== true) return '';
+  return dayOf(boardingDate) < dayOf(originDate) ? 'The boarding date cannot be before the originating date.' : '';
+}
+// `today` is a Date. A train may have started days ago, so only the boarding date counts.
+function dateWarning(id, originDate, boardingDate, today = new Date()) {
   if ((id !== 'originDate' && id !== 'boardingDate') || dateRule(boardingDate) !== true) return '';
-  const day = value => { const [d, m, y] = value.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
-  const passed = day(boardingDate) < new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  if (dayOf(boardingDate) >= new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) return '';
   // Equal dates share one visible box (the originating date), so the message has to show there.
-  if (passed && (id === 'boardingDate' || originDate === boardingDate)) return 'This journey date has already passed.';
-  if (id === 'boardingDate' && dateRule(originDate) === true && day(boardingDate) < day(originDate)) {
-    return 'The boarding date cannot be before the originating date.';
-  }
-  return '';
+  return id === 'boardingDate' || originDate === boardingDate ? 'This journey date has already passed.' : '';
 }
 
 /* ---------- Build the rows ---------- */
@@ -326,14 +327,20 @@ function check(id) {
   let msg = '';
   if (!v && REQUIRED.includes(id)) msg = 'This field is required.';
   else if (v && RULES[id]) { const r = RULES[id](v); if (r !== true) msg = r; }
-  if (!msg && v) msg = dateProblem(id, $('originDate').value.trim(), $('boardingDate').value.trim());
+  let warning = '';
+  if (!msg && v) {
+    const dates = [$('originDate').value.trim(), $('boardingDate').value.trim()];
+    msg = dateProblem(id, ...dates);
+    if (!msg) warning = dateWarning(id, ...dates);
+  }
   const row = rowOf(id);
   $(id).setAttribute('aria-invalid', String(!!msg));
   // Date and station rows hold two fields: the row stays marked while either one is wrong.
   row.classList.toggle('bad', !!row.querySelector('[aria-invalid="true"]'));
   const hint = $(`${id}Hint`);
-  hint.textContent = msg;
+  hint.textContent = msg || warning;
   hint.classList.remove('ok');
+  hint.classList.toggle('warn', !!warning);
   return !msg;
 }
 

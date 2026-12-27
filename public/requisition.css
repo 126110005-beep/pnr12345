@@ -156,6 +156,7 @@ body {
 .hint:empty { display: none; }
 .row.bad .hint { color: var(--err); }
 .hint.ok { color: var(--ok); }
+.hint.warn { color: #7a4d00; font-weight: 700; }
 
 .with-btn { display: flex; gap: 8px; }
 .fetch {

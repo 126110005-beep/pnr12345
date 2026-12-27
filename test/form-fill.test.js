@@ -141,17 +141,23 @@ test('values the user did not touch follow a newer ticket status', async () => {
   assert.equal(page.$('cls').value, 'EC'); // changed by hand, so kept
 });
 
-test('journey dates must not be in the past or in the wrong order', () => {
+test('boarding before the originating date is an error', () => {
   const { dateProblem } = new Function(`${definitions}\nreturn { dateProblem };`)();
+  assert.match(dateProblem('boardingDate', '07-01-2027', '06-01-2027'), /cannot be before/);
+  assert.equal(dateProblem('boardingDate', '03-01-2027', '06-01-2027'), '');
+  assert.equal(dateProblem('boardingDate', '', '06-01-2027'), '');
+  assert.equal(dateProblem('originDate', '06-01-2027', ''), '');
+});
+
+test('a journey date that has passed warns but does not block the form', () => {
+  const { dateProblem, dateWarning } = new Function(`${definitions}\nreturn { dateProblem, dateWarning };`)();
   const today = new Date(2027, 0, 5, 22, 30);
-  const problem = (id, origin, boarding) => dateProblem(id, origin, boarding, today);
-  assert.equal(problem('boardingDate', '05-01-2027', '05-01-2027'), ''); // today is fine
-  assert.equal(problem('boardingDate', '03-01-2027', '06-01-2027'), ''); // started earlier, boarding later
-  assert.equal(problem('originDate', '03-01-2027', '06-01-2027'), '');
-  assert.match(problem('boardingDate', '03-01-2027', '04-01-2027'), /already passed/);
-  assert.match(problem('originDate', '04-01-2027', '04-01-2027'), /already passed/);
-  assert.match(problem('boardingDate', '07-01-2027', '06-01-2027'), /cannot be before/);
-  assert.equal(problem('boardingDate', '', '06-01-2027'), '');
-  assert.equal(problem('originDate', '06-01-2027', ''), '');
-  assert.equal(problem('train', '01-01-2020', '01-01-2020'), '');
+  const warning = (id, origin, boarding) => dateWarning(id, origin, boarding, today);
+  assert.equal(dateProblem('boardingDate', '03-01-2027', '04-01-2027'), ''); // not an error
+  assert.match(warning('boardingDate', '03-01-2027', '04-01-2027'), /already passed/);
+  assert.match(warning('originDate', '04-01-2027', '04-01-2027'), /already passed/);
+  assert.equal(warning('originDate', '03-01-2027', '04-01-2027'), '');
+  assert.equal(warning('boardingDate', '05-01-2027', '05-01-2027'), ''); // today is fine
+  assert.equal(warning('boardingDate', '03-01-2027', '06-01-2027'), ''); // started earlier, boarding later
+  assert.equal(warning('train', '01-01-2020', '01-01-2020'), '');
 });
