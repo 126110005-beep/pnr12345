@@ -28,22 +28,22 @@
 .run-stop.is-nonstop .run-stop-card { padding:8px 12px; background:#f8f6f1; }
 .run-stop-head { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
 .run-stop-head > strong { color:var(--navy); font-size:14px; }
-.run-tag { padding:3px 7px; color:#705117; background:#f4e3b9; border-radius:5px; font-size:10px; font-weight:800; }
+.run-tag { padding:3px 7px; color:#705117; background:#f4e3b9; border-radius:5px; font-size:12px; font-weight:800; }
 .run-tag.current { color:#31552a; background:#e2efd9; }
-.run-distance { margin-left:auto; color:var(--muted); font-size:11px; }
+.run-distance { margin-left:auto; color:var(--muted); font-size:12px; }
 .run-stop-times { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:8px; }
 .run-time { display:grid; grid-template-columns:auto 1fr; align-items:baseline; gap:2px 8px; padding:7px 9px; background:#fff; border-radius:7px; }
-.run-time > span { color:var(--muted); font-size:11px; }
+.run-time > span { color:var(--muted); font-size:12px; }
 .run-time > strong { justify-self:end; color:var(--navy); font-size:13px; }
-.run-time > small { grid-column:1 / -1; color:#526044; font-size:11px; }
+.run-time > small { grid-column:1 / -1; color:#526044; font-size:12px; }
 .run-time .run-time-status { color:#426839; font-weight:800; text-align:right; }
-.run-platform { margin:7px 0 0; color:var(--navy); font-size:11px; font-weight:700; }
-.run-coach { margin-top:7px; color:var(--navy); font-size:11px; }
+.run-platform { margin:7px 0 0; color:var(--navy); font-size:12px; font-weight:700; }
+.run-coach { margin-top:7px; color:var(--navy); font-size:12px; }
 .run-coach summary { width:max-content; cursor:pointer; font-weight:800; }
 .run-coach p { margin:6px 0 0; overflow-wrap:anywhere; color:var(--muted); line-height:1.5; }
 .result-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:7px; }
 .result-item { min-width:0; margin:0; padding:7px 9px; background:#fff; border-radius:7px; overflow-wrap:anywhere; }
-.result-item span { display:block; color:var(--muted); font-size:11px; }
+.result-item span { display:block; color:var(--muted); font-size:12px; }
 .result-item strong { display:block; margin-top:2px; color:var(--navy); font-size:14px; }
 .result-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
 .result-actions button { min-height:36px; padding:6px 9px; color:#fff; background:var(--navy); border:0; border-radius:7px; font:inherit; font-size:12px; font-weight:800; cursor:pointer; }

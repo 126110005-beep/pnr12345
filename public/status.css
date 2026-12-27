@@ -69,7 +69,7 @@ body {
 .arrow { font-size: 26px; color: var(--brass); }
 .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 20px 16px; }
 .meta div { padding: 9px 11px; background: #f5efdf; border: 1px solid #e6dbc4; border-radius: 10px; }
-.meta dt { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--navy); }
+.meta dt { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--navy); }
 .meta dd { margin: 0; font-weight: 600; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 10px 20px; text-align: left; border-top: 1px solid var(--rule); font-size: 15px; }
@@ -113,7 +113,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: 
 .journey-timeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .journey-timeline li { min-width: 0; padding: 9px 10px; background: #e7edf7; border-radius: 9px; }
 .journey-timeline li span, .journey-timeline li strong { display: block; }
-.journey-timeline li span { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.journey-timeline li span { color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; }
 .journey-timeline li strong { margin-top: 3px; color: var(--navy); font-size: 13px; overflow-wrap: anywhere; }
 .quota-status { margin: 0 20px 16px; padding: 10px 12px; color: var(--ink); background: #fff4d6; border-left: 4px solid var(--brass); border-radius: 8px; }
 .quota-status h2 { margin: 0 0 3px; color: var(--navy); font-size: 13px; }
@@ -130,7 +130,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: 
 .status-history { padding: 0 20px 14px; color: var(--ink); }
 .status-history ol { margin: 8px 0 0; padding-left: 20px; }
 .status-history li { margin: 6px 0; font-size: 13px; }
-.status-history time { display: block; color: var(--muted); font-size: 11px; }
+.status-history time { display: block; color: var(--muted); font-size: 12px; }
 button, a, input, summary { touch-action: manipulation; }
 :focus-visible { outline: 3px solid #ffe08a; outline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) {

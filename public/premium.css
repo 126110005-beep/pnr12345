@@ -225,7 +225,7 @@
   min-width: 0;
   overflow: hidden;
   color: #596579;
-  font-size: 11px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -491,7 +491,7 @@ body {
 
 .brand-text small {
   color: #a9b8cf;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -507,7 +507,7 @@ body {
 .status-page .hero .eyebrow {
   margin: 0 0 10px;
   color: #e0bd79;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -529,7 +529,7 @@ body {
 .home-links-head .eyebrow {
   margin: 0 0 5px;
   color: #e0bd79;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -701,7 +701,7 @@ body {
   }
   .tabbar a {
     flex-direction: column; gap: 3px; min-height: 54px; padding: 6px 2px;
-    border-radius: 12px; color: #a9b8cf; font-size: 11px; font-weight: 700;
+    border-radius: 12px; color: #a9b8cf; font-size: 12px; font-weight: 700;
     letter-spacing: 0.02em; text-decoration: none; -webkit-tap-highlight-color: transparent;
   }
   .tabbar a .ui-icon { width: 22px; height: 22px; }

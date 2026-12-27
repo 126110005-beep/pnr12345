@@ -30,7 +30,12 @@ const APP_ASSETS = [
   '/app-icon.svg',
   '/app-icon-192.png',
   '/app-icon-512.png',
-  '/irlogo.png?v=865ca9d',
+  '/irlogo.webp',
+  '/fonts.css',
+  '/fonts/fraunces-latin-ext-v40.woff2',
+  '/fonts/fraunces-latin-v40.woff2',
+  '/fonts/manrope-latin-ext-v23.woff2',
+  '/fonts/manrope-latin-v23.woff2',
   '/privacy.html',
   '/privacy.css',
 ];
@@ -99,18 +104,21 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
+    // One copy per page: ?pnr= and ?train= only change what the page's script looks up.
+    const page = url.pathname === '/' ? '/index.html'
+      : url.pathname === '/train-enquiries.html' ? '/track-train.html' : url.pathname;
     event.respondWith(
       fetch(request).then(async response => {
-        if (response.ok) {
+        if (response.ok && !response.redirected) {
           const cache = await caches.open(CACHE_NAME);
-          await cache.put(request, response.clone());
+          await cache.put(page, response.clone());
         }
         return response;
       }).catch(async () => {
-        const cached = await caches.match(request);
+        const cached = await caches.match(page);
         if (cached) return cached;
-        const form = await caches.match('/requisition.html');
-        return form || new Response('Offline. Reconnect to load the app.', {
+        const home = await caches.match('/index.html');
+        return home || new Response('Offline. Reconnect to load the app.', {
           status: 503,
           headers: { 'Content-Type': 'text/plain; charset=utf-8' },
         });
