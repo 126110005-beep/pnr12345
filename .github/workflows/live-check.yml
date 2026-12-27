@@ -1,0 +1,24 @@
+name: Live site check
+
+# Opens the live site like a visitor would. When a check keeps failing, the run fails and
+# GitHub emails the person who last changed this schedule.
+on:
+  schedule:
+    - cron: "23 */3 * * *" # every 3 hours
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: live-check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: node scripts/check-live.js

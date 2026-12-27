@@ -1,0 +1,48 @@
+// Own process: the service address is read when the module loads.
+process.env.TURSO_DATABASE_URL = '';
+process.env.TURSO_AUTH_TOKEN = '';
+process.env.NTES_SERVICE_URL = 'http://service.test';
+delete process.env.VERCEL;
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const rail = require('../rail-enquiries');
+
+async function failure(answer) {
+  const original = { fetch: globalThis.fetch, error: console.error };
+  const logged = [];
+  globalThis.fetch = answer;
+  console.error = (...args) => logged.push(args.join(' '));
+  try {
+    await rail.trainSchedule('12951');
+  } catch (error) {
+    return { message: error.message, status: error.statusCode, logged: logged.join('\n') };
+  } finally {
+    globalThis.fetch = original.fetch;
+    console.error = original.error;
+  }
+  throw new Error('the lookup should have failed');
+}
+const reply = (status, body) => async () => new Response(JSON.stringify(body), { status });
+
+test('when the train service is down, visitors never see setup instructions', async () => {
+  const result = await failure(async () => { throw new TypeError('connect ECONNREFUSED'); });
+  assert.equal(result.status, 503);
+  assert.match(result.message, /not available right now/);
+  assert.doesNotMatch(result.message, /python|NTES_|http/i);
+  assert.match(result.logged, /ECONNREFUSED/); // still in the log for the developer
+});
+
+test('internal service problems are logged, not shown', async () => {
+  const result = await failure(reply(401, { error: 'NTES service authorization required.' }));
+  assert.equal(result.status, 502);
+  assert.doesNotMatch(result.message, /authorization/i);
+  assert.match(result.logged, /HTTP 401/);
+});
+
+test('messages written for visitors are passed on', async () => {
+  assert.deepEqual(
+    await failure(reply(404, { error: 'No train with the number 99999 was found.' })).then(r => [r.status, r.message]),
+    [404, 'No train with the number 99999 was found.']);
+  assert.equal((await failure(reply(503, { error: 'Many PNRs are being checked right now.' }))).status, 503);
+});

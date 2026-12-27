@@ -30,6 +30,14 @@ const CACHE_TIMES = {
   search: 6 * 60 * 60 * 1000,
 };
 
+const UNAVAILABLE = 'The railway service is not available right now. Please try again in a few minutes.';
+
+// Setup and network details are for the log; visitors get a message they can act on.
+function unavailable(detail, statusCode = 503) {
+  console.error('Train data service:', detail);
+  return new RailApiError(UNAVAILABLE, statusCode);
+}
+
 class RailApiError extends Error {
   constructor(message, statusCode = 502) {
     super(message);
@@ -56,10 +64,10 @@ function providerDate(value) {
 // Calls the local NTES service. Returns the raw `data` plus fetch metadata.
 async function callService(path, { cacheKey, ttl, timeoutMs = 90000 } = {}) {
   if (!SERVICE_URL) {
-    throw new RailApiError('NTES_SERVICE_URL is not configured for this deployment.', 503);
+    throw unavailable('NTES_SERVICE_URL is not configured for this deployment.');
   }
   if (process.env.VERCEL && !SERVICE_TOKEN) {
-    throw new RailApiError('NTES_SERVICE_TOKEN is not configured for this deployment.', 503);
+    throw unavailable('NTES_SERVICE_TOKEN is not configured for this deployment.');
   }
 
   if (cacheKey) {
@@ -82,8 +90,7 @@ async function callService(path, { cacheKey, ttl, timeoutMs = 90000 } = {}) {
     if (error.name === 'AbortError') {
       throw new RailApiError('The train data service took too long to respond.', 504);
     }
-    throw new RailApiError(
-      'Train data service is not running. Start it with: python ntes_service/app.py', 503);
+    throw unavailable(`could not connect (${error.message}). Locally, start it with: python ntes_service/app.py`);
   } finally {
     clearTimeout(timer);
   }
@@ -91,8 +98,9 @@ async function callService(path, { cacheKey, ttl, timeoutMs = 90000 } = {}) {
   let body = {};
   try { body = await response.json(); } catch { /* non-JSON error page */ }
   if (!response.ok) {
-    const status = [400, 404].includes(response.status) ? response.status : 502;
-    throw new RailApiError(body.error || `Train data service returned HTTP ${response.status}.`, status);
+    // These carry a message written for visitors: bad input, nothing found, or busy.
+    if ([400, 404, 503].includes(response.status) && body.error) throw new RailApiError(body.error, response.status);
+    throw unavailable(`HTTP ${response.status} ${body.error || ''}`.trim(), 502);
   }
 
   const result = { data: body.data, fetchedAt: new Date().toISOString() };

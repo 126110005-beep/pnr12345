@@ -1,9 +1,11 @@
 import os
+import threading
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
 
-from app import IST, app, client, now_ist
+import app as service
+from app import BUSY, IST, PNR_NOT_FOUND, UNAVAILABLE, app, client, now_ist, pnr_client
 from ntes import NTESError
 
 
@@ -23,7 +25,7 @@ class TrainSearchTests(unittest.TestCase):
                 response = app.test_client().get("/search?q=12046")
 
         self.assertEqual(response.status_code, 502)
-        self.assertEqual(response.get_json(), {"error": "service unavailable"})
+        self.assertEqual(response.get_json(), {"error": UNAVAILABLE})
 
 
 class ServiceGuardTests(unittest.TestCase):
@@ -58,6 +60,100 @@ class ServiceGuardTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 404)
         self.assertIn("error", response.get_json())
+
+
+class FriendlyErrorTests(unittest.TestCase):
+    def get(self, path, method, error):
+        with patch.dict(os.environ, {"NTES_SERVICE_TOKEN": ""}):
+            with patch.object(client, method, side_effect=NTESError(error)):
+                return app.test_client().get(path)
+
+    def test_an_unknown_train_number_is_not_found(self):
+        raw = "request failed: Invalid Train No./Name 99999 !"
+        for path, method in (("/schedule/99999", "schedule"), ("/live/99999?date=2026-12-28", "live_status")):
+            with self.subTest(path=path):
+                response = self.get(path, method, raw)
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(response.get_json(), {"error": "No train with the number 99999 was found."})
+
+    def test_raw_railway_errors_are_not_shown(self):
+        response = self.get("/schedule/12951", "schedule", "request failed: HTTPSConnectionPool(host='x')")
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.get_json(), {"error": UNAVAILABLE})
+
+
+class PnrLookupTests(unittest.TestCase):
+    PNR = "/pnr/2101234567"
+
+    def setUp(self):
+        env = patch.dict(os.environ, {"NTES_SERVICE_TOKEN": ""})
+        sleep = patch.object(service.time, "sleep")
+        env.start()
+        self.sleep = sleep.start()
+        self.addCleanup(env.stop)
+        self.addCleanup(sleep.stop)
+
+    def test_a_missed_captcha_is_retried(self):
+        answers = [NTESError("captcha not matched"), {"errorMessage": "SERVER CONNECTION FAILED"}, {"trainNumber": "12046"}]
+        with patch.object(pnr_client, "pnr_status", side_effect=answers) as lookup:
+            response = app.test_client().get(self.PNR)
+        self.assertEqual(response.get_json(), {"data": {"trainNumber": "12046"}})
+        self.assertEqual(lookup.call_count, 3)
+
+    def test_an_unknown_pnr_is_not_retried(self):
+        with patch.object(pnr_client, "pnr_status", return_value={"errorMessage": "Flushed Pnr Or Pnr Not Yet Generated"}) as lookup:
+            response = app.test_client().get(self.PNR)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.get_json(), {"error": PNR_NOT_FOUND})
+        self.assertEqual(lookup.call_count, 1)
+
+    def test_attempts_stop_and_the_reason_stays_private(self):
+        with patch.object(pnr_client, "pnr_status", side_effect=NTESError("captcha solve failed")) as lookup:
+            response = app.test_client().get(self.PNR)
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.get_json(), {"error": UNAVAILABLE})
+        self.assertEqual(lookup.call_count, service.PNR_ATTEMPTS)
+
+    def test_no_new_attempt_starts_after_the_time_limit(self):
+        clock = iter([0, 59, 59, 59])
+        with patch.object(service.time, "monotonic", side_effect=lambda: next(clock)):
+            with patch.object(pnr_client, "pnr_status", side_effect=NTESError("timed out")) as lookup:
+                service_response = self._find()
+        self.assertEqual(service_response[1], 502)
+        self.assertEqual(lookup.call_count, 2)
+
+    def _find(self):
+        with app.app_context():
+            return service.find_pnr("2101234567")
+
+    def test_lookups_run_side_by_side(self):
+        together = threading.Barrier(service.PNR_AT_ONCE, timeout=5)
+
+        def lookup(_pnr):
+            together.wait()  # only passes if every slot is in use at the same moment
+            return {"trainNumber": "12046"}
+
+        statuses = []
+        with patch.object(pnr_client, "pnr_status", side_effect=lookup):
+            threads = [threading.Thread(target=lambda: statuses.append(app.test_client().get(self.PNR).status_code))
+                       for _ in range(service.PNR_AT_ONCE)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(10)
+        self.assertEqual(statuses, [200] * service.PNR_AT_ONCE)
+
+    def test_a_full_queue_answers_busy_instead_of_hanging(self):
+        with patch.object(service, "PNR_WAIT_SECONDS", 0.01):
+            for _ in range(service.PNR_AT_ONCE):
+                service.pnr_slots.acquire()
+            try:
+                response = app.test_client().get(self.PNR)
+            finally:
+                for _ in range(service.PNR_AT_ONCE):
+                    service.pnr_slots.release()
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.get_json(), {"error": BUSY})
 
 
 class InputValidationTests(unittest.TestCase):

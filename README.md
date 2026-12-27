@@ -5,7 +5,7 @@ status lookup, train tracking (current position, distance covered and upcoming s
 
 ## Run locally
 
-Requirements: Node.js 18+ and Python 3.
+Requirements: Node.js 26 and Python 3.12 or newer.
 
 ```powershell
 npm install
@@ -59,6 +59,13 @@ ntes_service/venv/Scripts/python.exe -m unittest discover -s ntes_service
 
 GitHub Actions runs both suites on every push and pull request
 (`.github/workflows/test.yml`). Vercel deploys separately and does not wait for them.
+
+## Live site check
+
+GitHub runs `scripts/check-live.js` every 3 hours. It tests the website, train
+tracking and PNR lookup, and GitHub emails you if one keeps failing. Run it
+yourself with `node scripts/check-live.js`. GitHub pauses scheduled checks after
+60 days without repository activity; turn it back on from the Actions tab.
 
 ## Deployment
 

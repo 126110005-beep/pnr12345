@@ -15,7 +15,19 @@ from ntes import NTESClient, NTESError
 
 app = Flask(__name__)
 client = NTESClient(timeout=25, retries=2)
-pnr_lock = threading.Lock()  # PNR uses a captcha session; do one at a time
+
+# PNR lookups. Each attempt opens its own railway session, so a few can run side by side. The
+# library's own retries are off: the loop in pnr_status() retries instead, within a time limit.
+pnr_client = NTESClient(timeout=15, retries=0)
+PNR_AT_ONCE = 3        # stay gentle on the railway site
+PNR_WAIT_SECONDS = 25  # longest wait for a free slot before saying we are busy
+PNR_TRY_SECONDS = 60   # stop starting new attempts after this
+PNR_ATTEMPTS = 8
+pnr_slots = threading.BoundedSemaphore(PNR_AT_ONCE)
+
+UNAVAILABLE = "The railway service is not responding right now. Please try again in a few minutes."
+BUSY = "Many PNRs are being checked right now. Please try again in a minute."
+PNR_NOT_FOUND = "This PNR was not found. Check the number: it may be too old, or not generated yet."
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -41,6 +53,15 @@ def ntes_date(value):
         y, mo, d = int(m[1]), int(m[2]), int(m[3])
     datetime(y, mo, d)  # raises ValueError for impossible dates
     return f"{d:02d}-{MONTHS[mo - 1]}-{y}"
+
+
+def railway_error(error, train_no=None):
+    """Turns a raw NTES error into a message for people; the original goes to the log."""
+    text = str(error)
+    if re.search(r"invalid train|no match found", text, re.IGNORECASE):
+        return fail(f"No train with the number {train_no} was found." if train_no else "No train was found.", 404)
+    app.logger.warning("NTES request failed: %s", text)
+    return fail(UNAVAILABLE, 502)
 
 
 @app.errorhandler(Exception)
@@ -77,24 +98,32 @@ def require_service_token():
 def pnr_status(pnr):
     if not re.fullmatch(r"\d{10}", pnr):
         return fail("PNR must be exactly 10 digits.", 400)
-    last = "PNR service is unavailable."
-    with pnr_lock:
-        for attempt in range(1, 5):
-            try:
-                data = client.pnr_status(pnr)
-                msg = data.get("errorMessage") if isinstance(data, dict) else None
-                if not msg:
-                    return ok(data)
-            except NTESError as e:
-                msg = str(e)
-            except Exception as e:  # captcha/Pillow/network problems
-                msg = f"{type(e).__name__}: {e}"
-            last = msg
-            low = msg.lower()
-            if "not valid" in low or "flushed" in low or "not yet generated" in low:
-                return fail(msg, 404)  # retrying will not help
-            time.sleep(2 * attempt)
-    return fail(last, 502)
+    if not pnr_slots.acquire(timeout=PNR_WAIT_SECONDS):
+        return fail(BUSY, 503)
+    try:
+        return find_pnr(pnr)
+    finally:
+        pnr_slots.release()
+
+
+def find_pnr(pnr):
+    started = time.monotonic()
+    for attempt in range(1, PNR_ATTEMPTS + 1):
+        try:
+            data = pnr_client.pnr_status(pnr)
+            message = data.get("errorMessage") if isinstance(data, dict) else "unexpected answer"
+            if not message:
+                return ok(data)
+        except Exception as e:  # captcha, Pillow or network problems
+            message = f"{type(e).__name__}: {e}"
+        if re.search(r"not valid|flushed|not yet generated", message, re.IGNORECASE):
+            return fail(PNR_NOT_FOUND, 404)  # retrying will not help
+        app.logger.warning("PNR attempt %d failed: %s", attempt, message)
+        pause = min(attempt, 4)
+        if attempt == PNR_ATTEMPTS or time.monotonic() - started + pause > PNR_TRY_SECONDS:
+            break
+        time.sleep(pause)
+    return fail(UNAVAILABLE, 502)
 
 
 @app.get("/search")
@@ -109,7 +138,7 @@ def search():
     except NTESError as e:
         if re.search(r"\bNo match found\b", str(e), re.IGNORECASE):
             return ok({"Trains": []})
-        return fail(e)
+        return railway_error(e)
 
 
 @app.get("/schedule/<train_no>")
@@ -119,7 +148,7 @@ def schedule(train_no):
     try:
         return ok(client.schedule(train_no))
     except NTESError as e:
-        return fail(e)
+        return railway_error(e, train_no)
 
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -199,7 +228,7 @@ def live(train_no):
     except NoRunFound as e:
         return fail(e, 404)
     except NTESError as e:
-        return fail(e)
+        return railway_error(e, train_no)
 
 
 if __name__ == "__main__":
