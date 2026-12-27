@@ -61,9 +61,9 @@
     return [
       `*${String(trip.train || '').trim() || 'Train journey'}*`,
       originParts.length && `*Origin:* ${originParts.join(' · ')}`,
-      origin.codes.length && origin.codes.map(code => `_${code}_`).join('\n'),
+      origin.codes.length && `_${origin.codes.join(' | ')}_`,
       destinationParts.length && `*To:* ${destinationParts.join(' · ')}`,
-      destination.codes.length && destination.codes.map(code => `_${code}_`).join('\n'),
+      destination.codes.length && `_${destination.codes.join(' | ')}_`,
       travelDetails,
       'PNR/contact omitted for privacy.',
     ].filter(Boolean).join('\n');
