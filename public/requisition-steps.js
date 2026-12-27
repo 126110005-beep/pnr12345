@@ -68,7 +68,7 @@
     return !first;
   }
 
-  function go(index) {
+  let go = function go(index) {
     current = Math.max(0, Math.min(REVIEW, index));
     document.body.dataset.step = STEPS[current].key;
     rows.forEach(row => { row.classList.toggle('step-hidden', current !== REVIEW && Number(row.dataset.step) !== current); });
@@ -83,7 +83,7 @@
     next.hidden = current === REVIEW;
     next.textContent = current === REVIEW - 1 ? 'Review' : 'Next';
     stepper.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }
+  };
 
   /* ---------- Hooks into the existing form ---------- */
   // Jump to the journey step once a PNR lookup has filled the form.
@@ -117,6 +117,137 @@
       if (row && row.classList.contains('good')) row.classList.remove('good');
     }
   });
+
+
+  /* ---------- Live preview ---------- */
+  const PREVIEW = [
+    ['Train', ['train']], ['Journey date', ['boardingDate']], ['From', ['from']], ['To', ['to']],
+    ['Berths', ['berths']], ['Class', ['cls']], ['PNR', ['pnr']], ['Passenger', ['passenger']], ['Mobile', ['mobile']],
+  ];
+  const preview = document.createElement('aside');
+  preview.className = 'live-preview no-print';
+  preview.setAttribute('aria-label', 'Live preview of the form');
+  const previewTitle = document.createElement('h2');
+  previewTitle.textContent = 'Preview';
+  const previewList = document.createElement('dl');
+  preview.append(previewTitle, previewList);
+  nav.before(preview);
+  const valueOf = id => { const el = document.getElementById(id); return el ? (el.value || '').trim() : ''; };
+  function renderPreview() {
+    const activeFields = current === REVIEW ? [] : STEPS[current].fields;
+    preview.hidden = current === REVIEW;
+    previewList.replaceChildren();
+    PREVIEW.forEach(([label, ids]) => {
+      const value = ids.map(valueOf).filter(Boolean).join(' ');
+      const row = document.createElement('div');
+      if (ids.some(id => activeFields.includes(id))) row.className = 'now';
+      const dt = document.createElement('dt'); dt.textContent = label;
+      const dd = document.createElement('dd'); dd.textContent = value || '\u2014';
+      if (!value) dd.className = 'empty';
+      row.append(dt, dd);
+      previewList.appendChild(row);
+    });
+  }
+
+  /* ---------- Source cues: fetched from the PNR or edited by hand ---------- */
+  let fetched = null;
+  const originalApplyApi = applyApi;
+  applyApi = d => {
+    originalApplyApi(d);
+    fetched = {};
+    FIELDS.forEach(id => { fetched[id] = valueOf(id); });
+    refreshCues();
+  };
+  function refreshCues() {
+    document.querySelectorAll('.src-chip').forEach(chip => chip.remove());
+    if (!fetched) return;
+    FIELDS.forEach(id => {
+      if (!fetched[id]) return;
+      const hint = document.getElementById(`${id}Hint`);
+      if (!hint) return;
+      const edited = valueOf(id) !== fetched[id];
+      const chip = document.createElement('span');
+      chip.className = 'src-chip' + (edited ? ' edited' : '');
+      chip.textContent = edited ? 'Edited' : 'From PNR';
+      if (edited) {
+        const reset = document.createElement('button');
+        reset.type = 'button';
+        reset.textContent = 'Undo';
+        reset.setAttribute('aria-label', 'Restore the value fetched from the PNR');
+        reset.addEventListener('click', () => {
+          const el = document.getElementById(id);
+          el.value = fetched[id];
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          check(id);
+          refreshCues();
+          renderPreview();
+        });
+        chip.appendChild(reset);
+      }
+      hint.after(chip);
+    });
+  }
+
+  /* ---------- Signature library ---------- */
+  const SIGS_KEY = 'ns871a-signature-library';
+  const readSigs = () => { try { const v = JSON.parse(localStorage.getItem(SIGS_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const writeSigs = list => { try { localStorage.setItem(SIGS_KEY, JSON.stringify(list.slice(0, 5))); } catch (e) { /* optional */ } };
+  const library = document.createElement('div');
+  library.className = 'sig-library no-print';
+  const sigCell = document.querySelector('#rows .sig-cell');
+  if (sigCell) sigCell.appendChild(library);
+  function renderLibrary() {
+    library.replaceChildren();
+    const list = readSigs();
+    library.hidden = list.length < 2;
+    if (list.length < 2) return;
+    const label = document.createElement('span');
+    label.textContent = 'Saved signatures';
+    library.appendChild(label);
+    list.forEach(url => {
+      const item = document.createElement('span');
+      item.className = 'sig-thumb';
+      const pick = document.createElement('button');
+      pick.type = 'button';
+      pick.setAttribute('aria-label', 'Use this saved signature');
+      const img = new Image(); img.src = url; img.alt = '';
+      pick.appendChild(img);
+      pick.addEventListener('click', () => setSignature(url));
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'sig-del';
+      del.setAttribute('aria-label', 'Delete this saved signature');
+      del.textContent = '\u00d7';
+      del.addEventListener('click', () => { writeSigs(readSigs().filter(u => u !== url)); renderLibrary(); });
+      item.append(pick, del);
+      library.appendChild(item);
+    });
+  }
+  const originalSetSignature = setSignature;
+  setSignature = url => {
+    originalSetSignature(url);
+    if (url) writeSigs([url, ...readSigs().filter(u => u !== url)]);
+    renderLibrary();
+  };
+  renderLibrary();
+
+  /* ---------- Save as PDF (uses the browser's print dialog) ---------- */
+  const pdfButton = document.getElementById('savePdf');
+  if (pdfButton) {
+    pdfButton.addEventListener('click', () => {
+      if (!validateAll()) return;
+      say('In the print dialog choose "Save as PDF".');
+      window.print();
+    });
+  }
+
+  document.getElementById('form').addEventListener('input', () => { renderPreview(); refreshCues(); });
+  document.getElementById('form').addEventListener('change', () => { renderPreview(); refreshCues(); });
+  // Programmatic fills (PNR fetch, saved entries) do not fire events, so keep the preview in sync.
+  setInterval(() => { if (!document.hidden) renderPreview(); }, 700);
+  const goWithPreview = go;
+  go = index => { goWithPreview(index); renderPreview(); refreshCues(); };
+  renderPreview();
 
   go(0);
 })();

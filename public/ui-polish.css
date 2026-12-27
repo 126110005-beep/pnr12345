@@ -248,3 +248,25 @@ button:active:not(:disabled), .btn:active, .button:active { transform: scale(0.9
 .fav-trains { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .fav-trains[hidden] { display: none; }
 .fav-trains > span { color: #8a641f; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* ---------- Requisition: live preview, source cues, signature library ---------- */
+.live-preview { margin-top: 14px; padding: 14px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(224, 189, 121, 0.28); border-radius: 14px; }
+.live-preview[hidden] { display: none; }
+.live-preview h2 { margin: 0 0 8px; color: #d9b66a; font: 800 12px/1 'Manrope', sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
+.live-preview dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 0; }
+.live-preview dl > div { min-width: 0; padding: 6px 8px; border-radius: 8px; }
+.live-preview dl > div.now { background: rgba(224, 189, 121, 0.14); }
+.live-preview dt { color: #a9b8cf; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+.live-preview dd { margin: 2px 0 0; color: #fff; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.live-preview dd.empty { color: #6f7f99; }
+.src-chip { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; width: fit-content; margin: 6px 0 0; padding: 2px 9px; color: #0b6b3d; background: #dff5e8; border-radius: 999px; font-size: 11px; font-weight: 800; }
+.src-chip.edited { color: #8a4b00; background: #fff0d1; }
+.src-chip button { padding: 0; color: inherit; background: none; border: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+.sig-library { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.sig-library[hidden] { display: none; }
+.sig-library > span:first-child { color: #667085; font-size: 12px; font-weight: 800; }
+.sig-thumb { position: relative; display: inline-block; }
+.sig-thumb > button:first-child { width: 84px; height: 44px; padding: 2px; background: #fff; border: 1px solid #cdbd9d; border-radius: 8px; cursor: pointer; }
+.sig-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.sig-del { position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; padding: 0; color: #fff; background: #a3261c; border: 0; border-radius: 50%; font-size: 14px; line-height: 1; cursor: pointer; }
+@media print { .live-preview, .src-chip, .sig-library { display: none !important; } }
