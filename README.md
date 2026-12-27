@@ -42,6 +42,10 @@ apps pick up the share option after Chrome refreshes the app manifest, which
 can take a day; reinstalling applies it immediately. iOS does not support
 share targets for web apps.
 
+WhatsApp does not offer message text to the share sheet, so for a single message
+copy it and tap **Paste copied WhatsApp message** (or paste it straight into the
+PNR box). Images, PDFs and exported chats still use the share sheet.
+
 ## Android
 
 The website can be installed from a supported browser as a PWA. An Android

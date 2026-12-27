@@ -186,6 +186,26 @@
     });
   }
 
+  // Finds the PNR in plain text (shared or pasted) and passes it on; asks when ambiguous.
+  async function analyze(text, useCandidate) {
+    const candidates = PnrExtract.extractPnrs(text);
+    if (!candidates.length) {
+      show('No 10-digit PNR was found in that content. Type the PNR manually below.', 'bad');
+      return;
+    }
+    const chosen = PnrExtract.pickPnr(candidates);
+    if (chosen) {
+      show(`Found PNR ${chosen}. Fetching details…`, 'ok');
+      await useCandidate(chosen);
+      show(`PNR ${chosen} was found and the form is filled below. Check every field.`, 'ok');
+    } else {
+      showChoices(candidates, pnr => {
+        show(`Using PNR ${pnr}. Fetching details…`, 'ok');
+        Promise.resolve(useCandidate(pnr)).then(() => show(`PNR ${pnr} selected and the form is filled below. Check every field.`, 'ok'));
+      });
+    }
+  }
+
   async function run(useCandidate) {
     show('Reading the shared content for a PNR…');
     try {
@@ -206,27 +226,12 @@
       }
       if (ocrWorkerPromise) ocrWorkerPromise.then(w => w.terminate()).catch(() => {});
 
-      const candidates = PnrExtract.extractPnrs(text);
-      if (!candidates.length) {
-        show('No 10-digit PNR was found in the shared content. Type the PNR manually below.', 'bad');
-        return;
-      }
-      const chosen = PnrExtract.pickPnr(candidates);
-      if (chosen) {
-        show(`Found PNR ${chosen}. Fetching details…`, 'ok');
-        await useCandidate(chosen);
-        show(`PNR ${chosen} was found in the shared content and the form is filled below. Check every field.`, 'ok');
-      } else {
-        showChoices(candidates, pnr => {
-          show(`Using PNR ${pnr}. Fetching details…`, 'ok');
-          Promise.resolve(useCandidate(pnr)).then(() => show(`PNR ${pnr} selected and the form is filled below. Check every field.`, 'ok'));
-        });
-      }
+      await analyze(text, useCandidate);
     } catch (error) {
       console.error('Share import failed:', error);
       show('The shared content could not be read. Type the PNR manually below.', 'bad');
     }
   }
 
-  window.ShareImport = { run, fileText };
+  window.ShareImport = { run, analyze, show, fileText };
 })();

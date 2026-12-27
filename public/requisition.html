@@ -41,6 +41,11 @@
     <datalist id="stationList"></datalist>
     <datalist id="trainList"></datalist>
     <!-- Saved PNRs: click one to bring back everything you entered for it -->
+    <div class="paste-bar no-print">
+      <button id="pasteMessage" type="button" class="share-choice">Paste copied WhatsApp message</button>
+      <span>Copy the message in WhatsApp, then tap here to fill the form from its PNR.</span>
+      <textarea id="pasteBox" rows="3" placeholder="Paste the message here" aria-label="Paste the message here" hidden></textarea>
+    </div>
     <section id="shareImport" class="share-import no-print" role="status" aria-live="polite" hidden></section>
     <section id="history" class="history no-print" hidden></section>
 

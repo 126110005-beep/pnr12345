@@ -988,6 +988,40 @@ FIELDS.forEach(id => {
 });
 $('fetchPnr').addEventListener('click', fetchPnr);
 
+// WhatsApp cannot share message text to other apps, so text arrives by pasting it.
+async function useSharedPnr(pnr) {
+  $('pnr').value = pnr;
+  $('pnr').dispatchEvent(new Event('input', { bubbles: true }));
+  await fetchPnr();
+}
+const pasteBox = $('pasteBox');
+$('pasteMessage').addEventListener('click', async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text.trim()) throw new Error('empty');
+    pasteBox.hidden = true;
+    await ShareImport.analyze(text, useSharedPnr);
+  } catch (error) {
+    pasteBox.hidden = false;
+    pasteBox.focus();
+    ShareImport.show('Clipboard access was blocked or empty. Paste the message into the box below.');
+  }
+});
+pasteBox.addEventListener('paste', event => {
+  const text = (event.clipboardData && event.clipboardData.getData('text')) || '';
+  if (!text.trim()) return;
+  event.preventDefault();
+  pasteBox.value = text;
+  ShareImport.analyze(text, useSharedPnr);
+});
+// Pasting a whole message into the PNR box picks out the PNR instead of mangling the digits.
+$('pnr').addEventListener('paste', event => {
+  const text = (event.clipboardData && event.clipboardData.getData('text')) || '';
+  if (/^\s*\d{10}\s*$/.test(text) || !PnrExtract.extractPnrs(text).length) return;
+  event.preventDefault();
+  ShareImport.analyze(text, useSharedPnr);
+});
+
 // Opened through the share sheet (e.g. WhatsApp -> Rail Journey): find the PNR and fill the form.
 (function handleShare() {
   const status = new URLSearchParams(location.search).get('share');
@@ -1002,11 +1036,7 @@ $('fetchPnr').addEventListener('click', fetchPnr);
       : 'The shared content could not be received. Type the PNR manually below.';
     return;
   }
-  ShareImport.run(async pnr => {
-    $('pnr').value = pnr;
-    $('pnr').dispatchEvent(new Event('input', { bubbles: true }));
-    await fetchPnr();
-  });
+  ShareImport.run(useSharedPnr);
 })();
 $('pnr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fetchPnr(); } });
 
