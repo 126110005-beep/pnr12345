@@ -4,7 +4,6 @@
     { href: 'index.html', icon: 'ticket', label: 'PNR' },
     { href: 'requisition.html', icon: 'clipboard', label: 'Form' },
     { href: 'train-enquiries.html', icon: 'train', label: 'Trains' },
-    { href: 'journey-tools.html', icon: 'route', label: 'Tools' },
   ];
   const current = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
 

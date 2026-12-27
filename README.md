@@ -2,7 +2,7 @@
 
 Rail Journey is an open-source railway enquiry and journey utility. It
 includes PNR status lookup, train enquiries, an emergency quota requisition
-form, and browser-local journey tools.
+and form.
 
 ## Run locally
 

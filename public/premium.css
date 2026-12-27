@@ -537,46 +537,11 @@
     animation: premium-loading 1.25s ease-in-out infinite;
   }
 
-  .journey-page .wrap {
-    max-width: 1120px;
-  }
 
-  .journey-page .wrap > .panel {
-    position: relative;
-    overflow: hidden;
-    padding: 24px;
-  }
 
-  .journey-page .wrap > .panel::before {
-    position: absolute;
-    top: 0;
-    left: 24px;
-    width: 72px;
-    height: 3px;
-    background: linear-gradient(90deg, #d0aa62, #f1d99d);
-    content: "";
-    border-radius: 0 0 999px 999px;
-  }
 
-  .journey-page input,
-  .journey-page select,
-  .journey-page textarea {
-    min-height: 48px;
-    border-radius: 12px;
-  }
 
-  .journey-page .button,
-  .journey-page .small-button,
-  .journey-page .text-button {
-    border-radius: 12px;
-  }
 
-  .journey-page .trip-item,
-  .journey-page .profile-item,
-  .journey-page .expense-item,
-  .journey-page .help-card {
-    border-radius: 12px;
-  }
 
   .status-page .wrap {
     max-width: 760px;
@@ -620,9 +585,6 @@
     }
 
     .train-page .wrap > .panel,
-    .journey-page .wrap > .panel {
-      padding: 18px 14px;
-    }
 
     .train-page .feature-nav .dropdown-menu-panel {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -960,10 +922,6 @@ body {
 }
 
 .train-page .privacy,
-.journey-page .privacy {
-  max-width: none;
-  margin: 0 0 14px;
-}
 
 .help-card strong.has-ui-icon {
   justify-content: flex-start;
@@ -1095,7 +1053,7 @@ body {
   .topnav .site-menu { display: none; }
   .tabbar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     background: rgba(9, 20, 38, 0.94);
     -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);

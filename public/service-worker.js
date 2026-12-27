@@ -3,9 +3,6 @@ const SHARE_CACHE = 'pnr-share-inbox';
 const APP_ASSETS = [
   '/index.html',
   '/requisition.html',
-  '/journey-tools.html',
-  '/journey-tools.css',
-  '/journey-tools.js',
   '/train-enquiries.html',
   '/train-enquiries.css',
   '/train-enquiries.js',
@@ -22,7 +19,6 @@ const APP_ASSETS = [
   '/navigation.js',
   '/pwa.js',
   '/tabbar.js',
-  '/journey-dashboard.js',
   '/requisition-steps.js',
   '/train-tabs.js',
   '/train-extras.js',
