@@ -122,13 +122,11 @@ function shareText(d, passengerName, mobileNumber) {
   };
   const className = classNames[classCode] || display(d.travelClass);
   const heading = [
-    display(d.pnr) && `PNR ${display(d.pnr)}`,
-    display(d.trainNumber) && `Train ${display(d.trainNumber)}`,
-  ].filter(Boolean).join(' · ');
-  const tripDetails = [
+    display(d.pnr) && `*PNR:* ${display(d.pnr)}`,
+    display(d.trainNumber) && `*Train:* ${display(d.trainNumber)}`,
     className && `*Class:* ${className}`,
     berthCount && `*Berths:* ${berthCount}`,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join('\n');
   const stationLines = [];
   const addStation = (label, station, date, time, details) => {
     if (!station && !date && !time) return;
@@ -151,15 +149,15 @@ function shareText(d, passengerName, mobileNumber) {
   const travelDateLine = travellingDate && !sameValue(travellingDate, boardingDate)
     ? `*Travel date:* ${travellingDate}`
     : '';
-  const passengerLine = [
+  const passengerLines = [
     display(passengerName) && `*Name:* ${display(passengerName)}`,
     display(mobileNumber) && `*Mobile:* ${display(mobileNumber)}`,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean);
   return [
-    [heading && `*${heading}*`, tripDetails].filter(Boolean).join('\n'),
+    heading,
     stationLines.join('\n'),
     travelDateLine,
-    passengerLine,
+    passengerLines.join('\n'),
   ].filter(Boolean).join('\n\n');
 }
 
