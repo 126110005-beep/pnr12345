@@ -71,10 +71,22 @@ function statusExplanation(value) {
   return match ? match[1] : '';
 }
 
-function renderStatusCell(cell, value) {
+// Colour group for a ticket status: confirmed, RAC, waitlist or cancelled.
+function statusTone(value) {
+  const status = String(value || '').toUpperCase();
+  if (/\bCNF\b|\bCONFIRMED\b/.test(status)) return 'cnf';
+  if (/\bRAC\b/.test(status)) return 'rac';
+  if (/WL|WAITLIST/.test(status)) return 'wl';
+  if (/\bCAN(?:CELLED)?\b|\bMOD\b/.test(status)) return 'can';
+  return '';
+}
+
+function renderStatusCell(cell, value, pill) {
   const text = value || '-';
   const status = document.createElement('span');
   status.textContent = text;
+  const tone = pill ? statusTone(text) : '';
+  if (tone) status.className = 'status-pill tone-' + tone;
   cell.appendChild(status);
   const explanation = statusExplanation(text);
   if (explanation) {
@@ -434,6 +446,30 @@ function renderQuotaStatus(passengers) {
   if (!passengers.length) list.textContent = 'Passenger quota information is unavailable.';
 }
 
+function renderStatusSummary(passengers) {
+  const box = $('statusSummary');
+  box.innerHTML = '';
+  if (!passengers.length) return;
+  const counts = { cnf: 0, rac: 0, wl: 0, can: 0 };
+  passengers.forEach(p => {
+    const tone = statusTone(p.currentStatus || p.bookingStatus);
+    if (tone) counts[tone] += 1;
+  });
+  const labels = { cnf: 'Confirmed', rac: 'RAC', wl: 'Waitlisted', can: 'Cancelled' };
+  const add = (text, tone) => {
+    const pill = document.createElement('span');
+    pill.className = 'status-pill' + (tone ? ' tone-' + tone : '');
+    pill.textContent = text;
+    box.appendChild(pill);
+  };
+  add(`${passengers.length} passenger${passengers.length === 1 ? '' : 's'}`);
+  Object.keys(counts).forEach(tone => { if (counts[tone]) add(`${counts[tone]} ${labels[tone]}`, tone); });
+}
+
+function syncEmptyState() {
+  $('emptyState').hidden = !$('result').hidden;
+}
+
 function show(d) {
   if (!lastResult || lastResult.pnr !== d.pnr) {
     $('sharePassengerName').value = '';
@@ -456,6 +492,7 @@ function show(d) {
   $('journeyCountdown').hidden = !countdown;
   renderJourneyTimeline(d);
   renderQuotaStatus(d.passengers || []);
+  renderStatusSummary(d.passengers || []);
   renderStatusHistory(d.pnr);
 
   const body = $('rRows');
@@ -466,13 +503,13 @@ function show(d) {
     number.textContent = p.number || i + 1;
     tr.appendChild(number);
     const booking = document.createElement('td');
-    renderStatusCell(booking, p.bookingStatus);
+    renderStatusCell(booking, p.bookingStatus, true);
     tr.appendChild(booking);
     const quota = document.createElement('td');
     renderStatusCell(quota, p.quota);
     tr.appendChild(quota);
     const current = document.createElement('td');
-    renderStatusCell(current, p.currentStatus);
+    renderStatusCell(current, p.currentStatus, true);
     tr.appendChild(current);
     body.appendChild(tr);
   });
@@ -484,6 +521,7 @@ function show(d) {
   $('resultActions').hidden = false;
   $('lastChecked').textContent = d.cached ? 'Checked just now (cached)' : 'Checked just now';
   $('shareSummary').hidden = false;
+  syncEmptyState();
   $('resultAnnouncement').textContent = `PNR status loaded${d.trainName ? ` for ${d.trainName}` : ''}.`;
 }
 
@@ -587,6 +625,9 @@ async function check(pnr, force) {
   setMsg('');
   $('result').hidden = true;
   $('resultActions').hidden = true;
+  $('skeleton').hidden = false;
+  syncEmptyState();
+  $('emptyState').hidden = true;
   try {
     const res = await fetch('/api/pnr/' + pnr + (force ? '?refresh=1' : ''));
     const d = await res.json();
@@ -602,8 +643,41 @@ async function check(pnr, force) {
     setMsg(err.message, true);
   } finally {
     btn.disabled = false; AppIcons.setLabel(btn, 'Check status');
+    $('skeleton').hidden = true;
+    syncEmptyState();
   }
 }
+
+// Finds a PNR inside pasted text such as a copied WhatsApp message.
+function pnrFromText(text) {
+  const candidates = PnrExtract.extractPnrs(text);
+  if (!candidates.length) return { error: 'No 10-digit PNR was found in the pasted text.' };
+  const pnr = PnrExtract.pickPnr(candidates);
+  if (!pnr) return { error: 'Several numbers were found. Copy just the PNR and try again.' };
+  return { pnr };
+}
+
+function useText(text) {
+  const found = pnrFromText(text);
+  if (found.error) return setMsg(found.error, true);
+  $('pnr').value = found.pnr;
+  check(found.pnr);
+}
+
+$('pasteBtn').addEventListener('click', async () => {
+  try {
+    useText(await navigator.clipboard.readText());
+  } catch (error) {
+    setMsg('Clipboard access was blocked. Paste into the box with a long-press instead.', true);
+    $('pnr').focus();
+  }
+});
+$('pnr').addEventListener('paste', event => {
+  const text = (event.clipboardData && event.clipboardData.getData('text')) || '';
+  if (/^\s*\d{10}\s*$/.test(text) || !/\D/.test(text.trim()) && text.trim().length <= 10) return;
+  event.preventDefault();
+  useText(text);
+});
 
 function showHistory() {
   PnrHistory.render($('history'), pnr => { $('pnr').value = pnr; check(pnr); });

@@ -87,3 +87,34 @@
   .hist-tools { margin-left: 0; }
 }
 @media print { .history { display: none !important; } }
+
+/* Saved PNR cards and options menu */
+.hist-head { justify-content: space-between; }
+.hist-menu { position: relative; margin-left: auto; }
+.hist-menu > summary {
+  display: grid; place-items: center; width: 44px; height: 44px; font-size: 22px; line-height: 1; letter-spacing: 0;
+  color: #e0e7f2; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 10px; cursor: pointer; list-style: none;
+}
+.hist-menu > summary::-webkit-details-marker { display: none; }
+.hist-menu[open] > summary, .hist-menu > summary:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(224, 189, 121, 0.65); }
+.hist-menu > summary:focus-visible { outline: 3px solid #e8c878; outline-offset: 2px; }
+.hist-menu-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 6px; min-width: 170px; padding: 8px;
+  background: #101f3a; border: 1px solid rgba(224, 189, 121, 0.4); border-radius: 12px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+.hist-menu-panel .hist-clear { justify-content: flex-start; width: 100%; }
+.hist-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.hist-item { border-radius: 14px; }
+.hist-pick { flex: 1; gap: 2px; padding: 11px 13px; min-width: 0; }
+.hist-train { max-width: 100%; overflow: hidden; color: #e6ecf8; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.hist-pick .status-pill { margin-top: 6px; padding: 1px 9px; font-size: 12px; }
+.hist-head > span { flex: 1 1 auto; }
+@media (max-width: 560px) {
+  .hist-head { flex-wrap: nowrap; }
+  .hist-head > span { flex-basis: auto; }
+  .hist-list {
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 82%;
+    overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+  }
+  .hist-item { scroll-snap-align: start; }
+}

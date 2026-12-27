@@ -1,0 +1,79 @@
+/* Shared visual polish: loaded last on every main page. */
+
+/* ---------- Status pills ---------- */
+.status-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px;
+  border-radius: 999px; font-size: 13px; font-weight: 800; line-height: 1.5;
+  color: #31405c; background: #e7edf7; border: 1px solid rgba(20, 40, 75, 0.12);
+}
+.status-pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0.85; }
+.status-pill.tone-cnf { color: #0b5d36; background: #d9f5e5; border-color: #a4dfbd; }
+.status-pill.tone-rac { color: #7a4b00; background: #fff0cc; border-color: #f0d28c; }
+.status-pill.tone-wl { color: #9b1c12; background: #fde4e0; border-color: #f2b5ad; }
+.status-pill.tone-can { color: #475066; background: #e6e8ee; border-color: #c7ccd8; }
+.status-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 20px 14px; }
+.status-summary:empty { display: none; }
+
+/* ---------- Ticket-style PNR card ---------- */
+.status-page .route { position: relative; gap: 10px; padding-bottom: 14px; }
+.status-page .route > div:not(.route-track) { flex: 0 0 auto; min-width: 84px; }
+.route-track { position: relative; flex: 1 1 auto; height: 28px; margin: 0 4px; }
+.route-track::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed rgba(208, 170, 98, 0.8); transform: translateY(-1px);
+}
+.route-track::after {
+  content: ''; position: absolute; left: -2px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%;
+  background: var(--brass);
+}
+.route-train {
+  position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 30px; height: 30px; transform: translate(-50%, -50%);
+  color: #14284b; background: var(--paper); border: 1.5px solid var(--brass); border-radius: 50%; font-size: 15px; z-index: 1;
+}
+.status-page .meta { border-top: 2px dashed #e0d2b2; margin: 0 20px 14px; padding-top: 14px; }
+.status-page .journey-countdown {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0 20px 14px; padding: 6px 14px; border-radius: 999px;
+  color: #14284b; background: #e7edf7; border: 1px solid #c8d4e8; font-size: 13px;
+}
+.status-page .journey-countdown::before {
+  content: ''; width: 8px; height: 8px; border-radius: 50%; background: #2f6fd0; box-shadow: 0 0 0 4px rgba(47, 111, 208, 0.18);
+}
+.status-page td .status-pill + .status-explanation { margin-top: 6px; }
+
+/* ---------- Search field with paste button ---------- */
+.search-field { position: relative; display: flex; flex: 1; min-width: 0; }
+.search-field input { padding-right: 62px; }
+.paste-btn {
+  position: absolute; top: 50%; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; transform: translateY(-50%);
+  color: #14284b; background: #efe6cf; border: 1px solid #d8c8a2; border-radius: 12px; cursor: pointer;
+}
+.paste-btn:hover { background: #f5ecd6; }
+.paste-btn .ui-icon { width: 20px; height: 20px; }
+
+/* ---------- Empty state ---------- */
+.empty-state { margin: 34px auto 10px; max-width: 420px; padding: 0 10px; color: #a9b8cf; text-align: center; }
+.empty-state[hidden] { display: none; }
+.empty-state svg { color: #d0aa62; opacity: 0.9; }
+.empty-state p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; }
+.empty-state strong { color: #fff; font-size: 16px; }
+
+/* ---------- Loading skeleton (shared) ---------- */
+.skeleton-card {
+  display: grid; gap: 12px; margin-top: 16px; padding: 22px 20px; border-radius: 22px;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(224, 189, 121, 0.28);
+}
+.skeleton-card[hidden] { display: none; }
+.sk { display: block; height: 14px; border-radius: 8px; background: rgba(255, 255, 255, 0.1); }
+.sk-title { width: 55%; height: 20px; }
+.sk-route { height: 44px; border-radius: 12px; }
+.sk-line.short { width: 40%; }
+@media (prefers-reduced-motion: no-preference) {
+  .sk { background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.04)); background-size: 200% 100%; animation: sk-shimmer 1.3s linear infinite; }
+  @keyframes sk-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+}
+
+@media (max-width: 560px) {
+  .status-page .meta { grid-template-columns: 1.5fr 0.8fr 1fr; gap: 6px; }
+  .status-page .meta div { padding: 8px 9px; min-width: 0; }
+  .status-page .meta dt { font-size: 10px; }
+  .status-page .meta dd { font-size: 14px; overflow-wrap: anywhere; }
+}

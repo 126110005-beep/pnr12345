@@ -42,6 +42,26 @@ const PnrHistory = (() => {
     return route || 'Saved';
   }
 
+  // One-line ticket status for a saved PNR card, e.g. "All confirmed" or "2 WL".
+  function statusOf(e) {
+    const passengers = e.api && Array.isArray(e.api.passengers) ? e.api.passengers : [];
+    if (!passengers.length) return null;
+    const tones = passengers.map(p => {
+      const s = String(p.currentStatus || p.bookingStatus || '').toUpperCase();
+      if (/\bCNF\b|\bCONFIRMED\b/.test(s)) return 'cnf';
+      if (/\bRAC\b/.test(s)) return 'rac';
+      if (/WL|WAITLIST/.test(s)) return 'wl';
+      if (/\bCAN(?:CELLED)?\b|\bMOD\b/.test(s)) return 'can';
+      return '';
+    });
+    const count = tone => tones.filter(t => t === tone).length;
+    if (tones.every(t => t === 'cnf')) return { text: 'All confirmed', tone: 'cnf' };
+    if (count('wl')) return { text: `${count('wl')} waitlisted`, tone: 'wl' };
+    if (count('rac')) return { text: `${count('rac')} RAC`, tone: 'rac' };
+    if (count('can')) return { text: `${count('can')} cancelled`, tone: 'can' };
+    return null;
+  }
+
   function snapshotSignature(snapshot) {
     return JSON.stringify({
       chartStatus: snapshot.chartStatus || '',
@@ -156,8 +176,14 @@ const PnrHistory = (() => {
       head.className = 'hist-head';
       const title = document.createElement('span');
       title.textContent = 'Saved PNRs';
-      const tools = document.createElement('div');
-      tools.className = 'hist-tools';
+      const tools = document.createElement('details');
+      tools.className = 'hist-menu';
+      const toolsSummary = document.createElement('summary');
+      toolsSummary.setAttribute('aria-label', 'Saved PNR options');
+      toolsSummary.textContent = '\u22ef';
+      const toolsPanel = document.createElement('div');
+      toolsPanel.className = 'hist-menu-panel';
+      tools.addEventListener('click', event => { if (event.target.closest('button')) tools.open = false; });
       const exportButton = document.createElement('button');
       exportButton.type = 'button'; exportButton.className = 'hist-clear';
       AppIcons.setButton(exportButton, 'download', 'Export');
@@ -167,7 +193,6 @@ const PnrHistory = (() => {
       importButton.type = 'button'; importButton.className = 'hist-clear';
       AppIcons.setButton(importButton, 'upload', 'Import');
       importButton.addEventListener('click', () => window.dispatchEvent(new Event('pnr-import')));
-      tools.append(exportButton, importButton);
       const clear = document.createElement('button');
       clear.type = 'button'; clear.className = 'hist-clear';
       AppIcons.setButton(clear, 'trash', 'Clear all');
@@ -175,7 +200,9 @@ const PnrHistory = (() => {
       clear.addEventListener('click', () => {
         if (confirm('Remove all saved PNRs from this browser?')) this.clear();
       });
-      head.append(title, tools, clear);
+      toolsPanel.append(exportButton, importButton, clear);
+      tools.append(toolsSummary, toolsPanel);
+      head.append(title, tools);
 
       const wrap = document.createElement('div');
       wrap.className = 'hist-list';
@@ -187,7 +214,21 @@ const PnrHistory = (() => {
         pick.type = 'button'; pick.className = 'hist-pick';
         const num = document.createElement('span'); num.className = 'hist-pnr'; num.textContent = e.pnr;
         const sub = document.createElement('span'); sub.className = 'hist-sub'; sub.textContent = describe(e);
-        pick.append(num, sub);
+        const src = e.api || e.form || {};
+        const trainText = [src.trainNumber, src.trainName].filter(Boolean).join(' ');
+        pick.append(num);
+        if (trainText) {
+          const train = document.createElement('span'); train.className = 'hist-train'; train.textContent = trainText;
+          pick.append(train);
+        }
+        pick.append(sub);
+        const state = statusOf(e);
+        if (state) {
+          const pill = document.createElement('span');
+          pill.className = 'status-pill tone-' + state.tone;
+          pill.textContent = state.text;
+          pick.append(pill);
+        }
         pick.addEventListener('click', () => onPick(e.pnr));
 
         const del = document.createElement('button');
@@ -210,6 +251,13 @@ const PnrHistory = (() => {
     },
   };
 })();
+
+// Close the saved-PNR options menu when tapping elsewhere.
+document.addEventListener('click', event => {
+  document.querySelectorAll('details.hist-menu[open]').forEach(menu => {
+    if (!menu.contains(event.target)) menu.open = false;
+  });
+});
 
 const backupInput = document.createElement('input');
 backupInput.type = 'file';

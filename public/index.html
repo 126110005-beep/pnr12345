@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="status.css" />
   <link rel="stylesheet" href="history.css" />
   <link rel="stylesheet" href="premium.css" />
+  <link rel="stylesheet" href="ui-polish.css" />
 </head>
 <body class="status-page">
   <a class="skip-link" href="#main">Skip to PNR lookup</a>
@@ -48,10 +49,26 @@
     <p class="privacy-hint">Saved PNRs and status history stay in this browser. Export files may include requisition form details.</p>
 
     <form id="pnrForm" class="search" novalidate>
-      <input id="pnr" type="text" inputmode="numeric" maxlength="10" placeholder="10-digit PNR" autocomplete="off" list="pnrList" aria-label="PNR number" />
+      <div class="search-field">
+        <input id="pnr" type="text" inputmode="numeric" maxlength="10" placeholder="10-digit PNR" autocomplete="off" list="pnrList" aria-label="PNR number" />
+        <button id="pasteBtn" class="paste-btn" type="button" data-icon="clipboard" data-icon-only aria-label="Paste PNR or WhatsApp message" title="Paste PNR or WhatsApp message"></button>
+      </div>
       <button id="go" class="go" type="submit" data-icon="search">Check status</button>
     </form>
     <p id="msg" class="msg" role="status" aria-live="polite"></p>
+    <section id="skeleton" class="skeleton-card" aria-hidden="true" hidden>
+      <span class="sk sk-title"></span><span class="sk sk-line"></span>
+      <span class="sk sk-route"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span>
+    </section>
+    <section id="emptyState" class="empty-state">
+      <svg viewBox="0 0 120 80" width="120" height="80" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 20h92a6 6 0 0 1 6 6v6a8 8 0 0 0 0 16v6a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6v-6a8 8 0 0 0 0-16v-6a6 6 0 0 1 6-6z"/>
+        <path d="M78 20v8M78 36v8M78 52v8" stroke-dasharray="1 6"/>
+        <path d="M24 34h40M24 44h26" opacity=".6"/>
+      </svg>
+      <p><strong>Check any PNR in seconds</strong></p>
+      <p>Type your 10-digit PNR, or tap the paste icon to pick it out of a copied WhatsApp message.</p>
+    </section>
     <div id="resultActions" class="result-actions" hidden>
       <div class="share-details" role="group" aria-label="Optional details to include in the share summary">
         <label for="sharePassengerName">Passenger name
@@ -80,7 +97,7 @@
       </div>
       <div class="route">
         <div><b id="rFrom"></b><small id="rFromName">From</small></div>
-        <div class="arrow" data-icon="arrowRight" data-icon-only aria-hidden="true"></div>
+        <div class="route-track" aria-hidden="true"><span class="route-train" data-icon="train" data-icon-only></span></div>
         <div><b id="rTo"></b><small id="rToName">To</small></div>
       </div>
       <dl class="meta">
@@ -102,6 +119,7 @@
         <h2 id="quotaStatusTitle">HO quota confirmation</h2>
         <ul id="quotaStatus"></ul>
       </section>
+      <div id="statusSummary" class="status-summary" role="group" aria-label="Passenger status summary"></div>
       <table>
         <caption class="sr-only">Booking, quota, and current status for each passenger</caption>
         <thead><tr><th scope="col">#</th><th scope="col">Booking status</th><th scope="col">Quota</th><th scope="col">Current status</th></tr></thead>
@@ -167,6 +185,7 @@
   <script src="tabbar.js"></script>
   <script src="pwa.js"></script>
   <script src="history.js"></script>
+  <script src="pnr-extract.js"></script>
   <script src="status.js"></script>
 </body>
 </html>

@@ -18,6 +18,7 @@ const APP_ASSETS = [
   '/icons.js',
   '/icons.css',
   '/premium.css',
+  '/ui-polish.css',
   '/navigation.js',
   '/pwa.js',
   '/tabbar.js',
