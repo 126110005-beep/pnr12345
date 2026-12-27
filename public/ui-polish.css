@@ -205,3 +205,33 @@
   dialog#sigDialog { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; }
   dialog#sigDialog #pad { height: 52dvh; }
 }
+
+/* ---------- Journey tools: dashboard, timeline, chart, avatars ---------- */
+.dash { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
+.dash-card {
+  display: grid; gap: 4px; align-content: start; min-width: 0; padding: 14px; color: #fff; text-decoration: none;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(224, 189, 121, 0.28); border-radius: 16px;
+}
+a.dash-card:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(224, 189, 121, 0.6); }
+.dash-label { color: #d9b66a; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+.dash-value { font: 600 20px/1.2 'Fraunces', Georgia, serif; overflow-wrap: anywhere; }
+.dash-note { color: #b9c8e0; font-size: 12px; line-height: 1.35; }
+@media (max-width: 720px) { .dash { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.trip-timeline { display: grid; grid-template-columns: minmax(0, 1fr) minmax(50px, auto) minmax(0, 1fr); align-items: center; gap: 8px; grid-column: 1 / -1; padding: 14px; background: #14284b; color: #fff; border-radius: 14px; }
+.tl-end strong { display: block; font-size: 26px; line-height: 1.1; }
+.tl-end span { display: block; margin-top: 3px; color: #d9b66a; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.tl-right { text-align: right; }
+.tl-line i { display: block; height: 2px; background: repeating-linear-gradient(90deg, #d0aa62 0 6px, transparent 6px 10px); }
+.tl-date { grid-column: 1 / -1; margin: 0; color: #c9d5ea; font-size: 13px; text-align: center; }
+
+.exp-chart { margin: 4px 0 14px; }
+.exp-bar { display: flex; height: 14px; overflow: hidden; border-radius: 999px; background: #e6e2d6; }
+.exp-bar span { display: block; height: 100%; }
+.exp-legend { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.exp-legend li { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 8px; }
+.exp-legend i { width: 12px; height: 12px; border-radius: 4px; }
+.exp-legend b { font-weight: 800; }
+
+.profile-item { display: flex; align-items: center; gap: 12px; }
+.avatar { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #1c1405; background: linear-gradient(135deg, #efd18b, #c99e52); font-size: 14px; font-weight: 800; }
