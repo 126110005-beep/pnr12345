@@ -145,7 +145,6 @@ app.get('/api/train/:trainNo/live', trainRateLimit, (req, res) => {
   const mode = String(req.query.mode || 'status');
   if (!['status', 'stations'].includes(mode)) return res.status(400).json({ error: 'Mode must be status or stations.' });
   const date = String(req.query.date || '');
-  if (mode === 'status' && !date) return res.status(400).json({ error: 'Journey date is required for running status.' });
   if (mode === 'stations') return sendRailResult(res, () => railEnquiries.liveTrainStations(trainNo));
   return sendRailResult(res, () => railEnquiries.liveTrainStatus({ trainNo, date }));
 });

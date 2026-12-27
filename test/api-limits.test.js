@@ -121,3 +121,21 @@ test('unknown API paths answer with JSON, not an HTML error page', async () => {
     assert.match(response.headers.get('content-type'), /json/);
   });
 });
+
+test('running status can be requested without a date to find the current run', async () => {
+  const original = railEnquiries.liveTrainStatus;
+  const seen = [];
+  railEnquiries.liveTrainStatus = async args => { seen.push(args); return { data: { TN: '12046' } }; };
+  try {
+    await withServer(async baseUrl => {
+      const response = await fetch(`${baseUrl}/api/train/12046/live?mode=status`, as('10.0.0.7'));
+      assert.equal(response.status, 200);
+      assert.deepEqual(seen, [{ trainNo: '12046', date: '' }]);
+      railEnquiries.liveTrainStatus = original; // the real function validates the date
+      const bad = await fetch(`${baseUrl}/api/train/12046/live?mode=status&date=2026-02-31`, as('10.0.0.7'));
+      assert.equal(bad.status, 400);
+    });
+  } finally {
+    railEnquiries.liveTrainStatus = original;
+  }
+});

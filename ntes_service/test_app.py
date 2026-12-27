@@ -87,5 +87,40 @@ class InputValidationTests(unittest.TestCase):
         self.assertEqual(response.get_json(), {"data": {"Trains": []}})
 
 
+class CurrentRunTests(unittest.TestCase):
+    RUNNING = {"CPOS": "Departed from UMB at 13:05", "LSTN": "UMB", "DSTN": "NDLS"}
+    WAITING = {"CPOS": "Yet to start from its source", "LSTN": "", "DSTN": "NDLS"}
+    FINISHED = {"CPOS": "Arrived at NEW DELHI(NDLS) at 15:21", "LSTN": "NDLS", "DSTN": "NDLS"}
+
+    def pick(self, today, yesterday):
+        results = iter([today, yesterday])
+
+        def fake(train_no, date):
+            value = next(results)
+            if isinstance(value, Exception):
+                raise value
+            return value
+
+        with patch.dict(os.environ, {"NTES_SERVICE_TOKEN": ""}):
+            with patch.object(client, "live_status", side_effect=fake):
+                return app.test_client().get("/live/12046").get_json()
+
+    def test_a_train_running_now_wins(self):
+        self.assertEqual(self.pick(self.WAITING, self.RUNNING), {"data": self.RUNNING})
+        self.assertEqual(self.pick(self.RUNNING, self.FINISHED), {"data": self.RUNNING})
+
+    def test_an_upcoming_run_beats_one_that_already_finished(self):
+        self.assertEqual(self.pick(self.WAITING, self.FINISHED), {"data": self.WAITING})
+
+    def test_a_finished_run_is_used_when_nothing_else_exists(self):
+        self.assertEqual(self.pick(NTESError("no run today"), self.FINISHED), {"data": self.FINISHED})
+
+    def test_no_run_at_all_is_an_error(self):
+        with patch.dict(os.environ, {"NTES_SERVICE_TOKEN": ""}):
+            with patch.object(client, "live_status", side_effect=NTESError("none")):
+                response = app.test_client().get("/live/12046")
+        self.assertEqual(response.status_code, 502)
+
+
 if __name__ == "__main__":
     unittest.main()

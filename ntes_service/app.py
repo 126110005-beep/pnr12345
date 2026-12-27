@@ -122,24 +122,39 @@ def schedule(train_no):
         return fail(e)
 
 
+def _not_started(data):
+    return str(data.get("CPOS", "")).lower().startswith("yet to start")
+
+
+def _finished(data):
+    return (str(data.get("CPOS", "")).lower().startswith("arrived")
+            and str(data.get("LSTN", "")).upper() == str(data.get("DSTN", "")).upper())
+
+
 def live_for(train_no, date_arg):
-    """Live status for a given date, or best-effort 'current run' if none."""
+    """Live status for a given date, or the most useful current run if none is given.
+
+    Without a date we look at today's and yesterday's runs and prefer one that is
+    running now, then one that is about to start, then one that has just finished.
+    """
     if date_arg:
         return client.live_status(train_no, ntes_date(date_arg))
     today = datetime.now()
-    candidates = [today, today - timedelta(days=1)]
-    first = None
-    for day in candidates:
+    runs = []
+    for day in (today, today - timedelta(days=1)):
         try:
-            data = client.live_status(train_no, ntes_date(day.strftime("%d-%m-%Y")))
+            runs.append(client.live_status(train_no, ntes_date(day.strftime("%d-%m-%Y"))))
         except NTESError:
             continue
-        first = first or data
-        if not str(data.get("CPOS", "")).lower().startswith("yet to start"):
-            return data
-    if first is None:
+    if not runs:
         raise NTESError("No running instance found for this train.")
-    return first
+    for data in runs:
+        if not _not_started(data) and not _finished(data):
+            return data
+    for data in runs:
+        if _not_started(data):
+            return data
+    return runs[0]
 
 
 @app.get("/live/<train_no>")

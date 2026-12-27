@@ -22,6 +22,8 @@
   "Favourite trains": "पसंदीदा ट्रेनें",
   "Favourites": "पसंदीदा",
   "Saved trains": "सहेजी गई ट्रेनें",
+  "Upcoming stations": "आने वाले स्टेशन",
+  "This train has reached its last station.": "यह ट्रेन अपने अंतिम स्टेशन पर पहुँच चुकी है।",
   "Recent search": "हाल की खोज",
   "Train number or name": "ट्रेन नंबर या नाम",
   "Live train status comes from NTES and may be delayed by a few minutes. Confirm time-sensitive information with official railway channels.": "लाइव ट्रेन स्थिति NTES से आती है और कुछ मिनट देर से हो सकती है। समय-संवेदनशील जानकारी की पुष्टि आधिकारिक रेलवे माध्यमों से करें।",

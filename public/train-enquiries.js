@@ -50,6 +50,9 @@
     }
   }
 
+  const requestCounters = {};
+  let autoRunPending = false;
+
   async function getData(url, resultId, label, view) {
     const result = $(resultId);
     result.replaceChildren();
@@ -58,12 +61,17 @@
     loading.textContent = `Loading ${label}...`;
     result.appendChild(loading);
     showMessage('');
+    const sequence = (requestCounters[resultId] = (requestCounters[resultId] || 0) + 1);
     try {
       const response = await fetch(url);
       const payload = await response.json().catch(() => null);
       if (!response.ok || !payload) throw new Error((payload && payload.error) || `Could not load ${label}. The service may be busy, so please try again.`);
+      if (sequence !== requestCounters[resultId]) return; // a newer lookup replaced this one
+      if (view === 'running' && autoRunPending) { autoRunPending = false; startDateFromRun(payload.data); }
       renderData(result, payload.data, view);
     } catch (error) {
+      autoRunPending = false;
+      if (sequence !== requestCounters[resultId]) return;
       const errorText = error instanceof TypeError
         ? `${label} could not be loaded. Try again later.`
         : error instanceof Error && error.message
@@ -449,7 +457,9 @@
     const detail = document.createElement('span');
     detail.className = 'run-hero-detail';
     const clean = positionText.replace(/\(?\s*Delay:\s*\d{1,2}:\d{2}\s*\)?/i, '').trim();
-    const next = valueFor(data, ['NSTNN']);
+    // The next station the train actually stops at (NTES's own next station can be a pass-through).
+    const nextHalt = upcomingHalts(rowsFor(data, ['STNS']), valueFor(data, ['LSTN']))[0];
+    const next = nextHalt ? (valueFor(nextHalt, ['SN']) || valueFor(nextHalt, ['SC'])) : '';
     detail.textContent = [clean, !notStarted && next ? `Next stop: ${next}` : ''].filter(Boolean).join(' · ');
     hero.appendChild(detail);
     const badge = document.createElement('span');
@@ -556,6 +566,65 @@
   new MutationObserver(syncResultVisibility).observe(resultsBox, { childList: true });
   syncResultVisibility();
 
+  // Halts that come after the train's current position (all halts if it has not started).
+  function upcomingHalts(halts, currentCode) {
+    if (!Array.isArray(halts)) return [];
+    const code = String(currentCode || '').toUpperCase();
+    let passed = -1;
+    if (code) {
+      halts.forEach((halt, index) => {
+        const here = String(halt && halt.SC || '').toUpperCase() === code;
+        const between = Array.isArray(halt && halt.WTTSTNS)
+          && halt.WTTSTNS.some(station => String(station && station.SC || '').toUpperCase() === code);
+        if (here || between) passed = index;
+      });
+    }
+    return halts.slice(passed + 1);
+  }
+
+  function appendUpcoming(container, data) {
+    const halts = rowsFor(data, ['STNS']);
+    const upcoming = upcomingHalts(halts, valueFor(data, ['LSTN'])).slice(0, 5);
+    const card = document.createElement('section');
+    card.className = 'run-upcoming';
+    const title = document.createElement('h3');
+    title.textContent = 'Upcoming stations';
+    card.appendChild(title);
+    if (!upcoming.length) {
+      const done = document.createElement('p');
+      done.className = 'run-upcoming-empty';
+      done.textContent = 'This train has reached its last station.';
+      card.appendChild(done);
+      container.appendChild(card);
+      return;
+    }
+    const list = document.createElement('ol');
+    upcoming.forEach((stop, index) => {
+      const item = document.createElement('li');
+      if (index === 0) item.className = 'is-next';
+      const name = document.createElement('strong');
+      const code = valueFor(stop, ['SC']);
+      name.textContent = `${valueFor(stop, ['SN']) || code}${code ? ` (${code})` : ''}`;
+      const times = document.createElement('span');
+      times.className = 'run-upcoming-time';
+      const expected = displayValue(valueFor(stop, ['ETA'])) || displayValue(valueFor(stop, ['STA']))
+        || displayValue(valueFor(stop, ['ETD'])) || displayValue(valueFor(stop, ['STD']));
+      const clock = /^(\d{1,2}:\d{2})/.exec(expected);
+      times.textContent = clock ? clock[1] : expected || '\u2014';
+      item.append(name, times);
+      const status = displayValue(valueFor(stop, ['DARR'])) || displayValue(valueFor(stop, ['DDEP']));
+      if (status) {
+        const badge = document.createElement('small');
+        badge.className = 'run-time-status ' + (/on\s*time/i.test(status) ? 'ok' : /delay|late/i.test(status) ? 'late' : '');
+        badge.textContent = status;
+        item.appendChild(badge);
+      }
+      list.appendChild(item);
+    });
+    card.appendChild(list);
+    container.appendChild(card);
+  }
+
   function appendRunningResult(container, data) {
     const selectedDate = fields.runningDate.value || localDateValue(new Date());
     const header = document.createElement('section');
@@ -563,6 +632,7 @@
     appendRunDateTabs(header, selectedDate);
 
     header.appendChild(buildRunHero(data));
+    appendUpcoming(header, data);
 
     const summary = document.createElement('div');
     summary.className = 'run-summary';
@@ -756,6 +826,38 @@
   $('copyTrainResults').addEventListener('click', copyTrainResults);
 
   renderFavourites();
+
+  // Typing a full train number shows its current position straight away, no date needed.
+  let lastAutoNumber = '';
+  function startDateFromRun(data) {
+    const first = rowsFor(data, ['STNS'])[0];
+    const match = first && /(\d{1,2})-([A-Za-z]{3})/.exec(String(first.STD || first.ETD || ''));
+    if (!match) return;
+    const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    const month = months.indexOf(match[2].toLowerCase());
+    if (month < 0) return;
+    const today = new Date();
+    let year = today.getFullYear();
+    // A run that started in late December can be read in early January (and the reverse).
+    if (month - today.getMonth() > 6) year -= 1;
+    else if (today.getMonth() - month > 6) year += 1;
+    fields.runningDate.value = localDateValue(new Date(year, month, Number(match[1])));
+  }
+  let autoTimer;
+  fields.runningTrain.addEventListener('input', () => {
+    clearTimeout(autoTimer);
+    const number = trainNumber(fields.runningTrain.value);
+    if (number.length !== 5 || number === lastAutoNumber) { if (number.length !== 5) lastAutoNumber = ''; return; }
+    autoTimer = setTimeout(async () => {
+      lastAutoNumber = number;
+      autoRunPending = true;
+      await getData(`/api/train/${encodeURIComponent(number)}/live?mode=status`, 'runningResults', 'current position', 'running');
+      if (!$('trainResults').hidden) {
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        $('trainResults').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+      }
+    }, 300);
+  });
 
   // Arriving from the home box with ?train=12046 checks that train straight away.
   const requestedTrain = trainNumber(new URLSearchParams(window.location.search).get('train') || '');
