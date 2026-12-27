@@ -790,3 +790,23 @@ if (initialPnr && /^\d{10}$/.test(initialPnr)) {
   $('pnr').value = initialPnr;
   check(initialPnr);
 }
+
+// Favourite trains saved on the Live train page: one tap opens their live status.
+(function renderHomeFavourites() {
+  const box = $('homeFavs');
+  let list = [];
+  try { const v = JSON.parse(localStorage.getItem('rail-journey-fav-trains-v1')); list = Array.isArray(v) ? v : []; } catch (error) { list = []; }
+  box.hidden = !list.length;
+  if (!list.length) return;
+  const label = document.createElement('span');
+  label.textContent = 'Favourite trains';
+  box.appendChild(label);
+  list.forEach(item => {
+    const link = document.createElement('a');
+    link.className = 'chip-btn';
+    link.href = 'train-enquiries.html?train=' + encodeURIComponent(item.number);
+    link.textContent = `★ ${item.number}`;
+    if (item.name) link.title = item.name;
+    box.appendChild(link);
+  });
+})();

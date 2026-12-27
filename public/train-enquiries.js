@@ -338,7 +338,7 @@
       const status = displayValue(valueFor(stop, statusKeys));
       if (status) {
         const badge = document.createElement('small');
-        badge.className = 'run-time-status';
+        badge.className = 'run-time-status ' + (/on\s*time/i.test(status) ? 'ok' : /delay|late/i.test(status) ? 'late' : '');
         badge.textContent = status;
         block.appendChild(badge);
       }
@@ -428,11 +428,96 @@
     return true;
   }
 
+  // Big at-a-glance answer: how late the train is, where it is and what comes next.
+  function buildRunHero(data) {
+    const hero = document.createElement('section');
+    hero.className = 'run-hero';
+    const positionText = valueFor(data, ['CPOS', 'currentPosition']) || '';
+    const notStarted = /yet to start/i.test(positionText);
+    const delayMatch = /Delay:\s*(\d{1,2}):(\d{2})/i.exec(positionText);
+    const minutes = delayMatch ? Number(delayMatch[1]) * 60 + Number(delayMatch[2]) : Number(valueFor(data, ['LDEL'])) || 0;
+
+    const headline = document.createElement('strong');
+    headline.className = 'run-hero-main';
+    const tone = notStarted ? 'wait' : minutes <= 5 ? 'on-time' : minutes <= 30 ? 'late' : 'very-late';
+    hero.dataset.tone = tone;
+    headline.textContent = notStarted ? 'Not started yet'
+      : minutes <= 5 ? 'Running on time'
+        : `Running ${[minutes >= 60 ? `${Math.floor(minutes / 60)} h` : '', minutes % 60 ? `${minutes % 60} min` : ''].filter(Boolean).join(' ')} late`;
+    hero.appendChild(headline);
+
+    const detail = document.createElement('span');
+    detail.className = 'run-hero-detail';
+    const clean = positionText.replace(/\(?\s*Delay:\s*\d{1,2}:\d{2}\s*\)?/i, '').trim();
+    const next = valueFor(data, ['NSTNN']);
+    detail.textContent = [clean, !notStarted && next ? `Next stop: ${next}` : ''].filter(Boolean).join(' · ');
+    hero.appendChild(detail);
+
+    const number = valueFor(data, ['TN']);
+    if (number) {
+      const star = document.createElement('button');
+      star.type = 'button';
+      star.className = 'fav-star';
+      const sync = () => {
+        const on = isFavourite(number);
+        star.setAttribute('aria-pressed', String(on));
+        star.setAttribute('aria-label', on ? 'Remove from favourite trains' : 'Save as a favourite train');
+        star.textContent = on ? '★' : '☆';
+      };
+      star.addEventListener('click', () => {
+        toggleFavourite({ number, name: valueFor(data, ['TNM']) });
+        sync();
+      });
+      sync();
+      hero.appendChild(star);
+    }
+    return hero;
+  }
+
+  // ---- Favourite trains (kept in this browser only) ----
+  const FAV_KEY = 'rail-journey-fav-trains-v1';
+  function readFavourites() {
+    try { const v = JSON.parse(localStorage.getItem(FAV_KEY)); return Array.isArray(v) ? v : []; } catch (error) { return []; }
+  }
+  function isFavourite(number) { return readFavourites().some(item => item.number === number); }
+  function toggleFavourite(train) {
+    let list = readFavourites();
+    list = list.some(item => item.number === train.number)
+      ? list.filter(item => item.number !== train.number)
+      : [{ number: train.number, name: train.name || '' }, ...list].slice(0, 8);
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch (error) { /* optional */ }
+    renderFavourites();
+  }
+  function renderFavourites() {
+    const box = $('favTrains');
+    box.replaceChildren();
+    const list = readFavourites();
+    box.hidden = !list.length;
+    if (!list.length) return;
+    const label = document.createElement('span');
+    label.textContent = 'Favourites';
+    box.appendChild(label);
+    list.forEach(item => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip-btn';
+      chip.textContent = `★ ${item.number}`;
+      chip.title = item.name || '';
+      chip.addEventListener('click', () => {
+        fields.runningTrain.value = item.number;
+        $('runningForm').requestSubmit();
+      });
+      box.appendChild(chip);
+    });
+  }
+
   function appendRunningResult(container, data) {
     const selectedDate = fields.runningDate.value || localDateValue(new Date());
     const header = document.createElement('section');
     header.className = 'run-result-head';
     appendRunDateTabs(header, selectedDate);
+
+    header.appendChild(buildRunHero(data));
 
     const summary = document.createElement('div');
     summary.className = 'run-summary';
@@ -624,6 +709,8 @@
 
   suggestions('runningTrain', '/api/trains', 'train');
   $('copyTrainResults').addEventListener('click', copyTrainResults);
+
+  renderFavourites();
 
   // Arriving from the home box with ?train=12046 checks that train straight away.
   const requestedTrain = trainNumber(new URLSearchParams(window.location.search).get('train') || '');

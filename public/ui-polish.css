@@ -235,3 +235,16 @@ button:active:not(:disabled), .btn:active, .button:active { transform: scale(0.9
 .status-changed { animation: status-pulse 1.6s ease-out 1; }
 @keyframes status-pulse { 0% { box-shadow: 0 0 0 0 rgba(208, 170, 98, 0.9); } 70% { box-shadow: 0 0 0 18px rgba(208, 170, 98, 0); } 100% { box-shadow: 0 0 0 0 rgba(208, 170, 98, 0); } }
 @media (prefers-reduced-motion: reduce) { .status-changed { animation: none; outline: 3px solid #d0aa62; } }
+
+/* ---------- Live train: hero, per-stop delay badges, favourites ---------- */
+.run-hero { position: relative; display: grid; gap: 4px; margin: 0 0 12px; padding: 16px 52px 16px 16px; color: #fff; background: #14284b; border-radius: 14px; border-left: 6px solid #8892a6; }
+.run-hero[data-tone="on-time"] { border-left-color: #2fbf7a; } .run-hero[data-tone="late"] { border-left-color: #e0a431; } .run-hero[data-tone="very-late"] { border-left-color: #e5584b; } .run-hero[data-tone="wait"] { border-left-color: #6f9be0; }
+.run-hero-main { font: 600 24px/1.2 'Fraunces', Georgia, serif; }
+.run-hero-detail { color: #c9d5ea; font-size: 14px; line-height: 1.4; }
+.fav-star { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; padding: 0; color: #f1d99d; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; }
+.fav-star[aria-pressed="true"] { color: #1c1405; background: linear-gradient(135deg, #efd18b, #c99e52); }
+.run-time-status.ok { color: #0b6b3d; background: #dff5e8; } .run-time-status.late { color: #8a4b00; background: #fff0d1; }
+.run-time-status.ok, .run-time-status.late { padding: 1px 7px; border-radius: 999px; font-weight: 800; }
+.fav-trains { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.fav-trains[hidden] { display: none; }
+.fav-trains > span { color: #8a641f; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
