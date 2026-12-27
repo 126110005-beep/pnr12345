@@ -11,7 +11,7 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
-  [['runningDate', [['Yesterday', -1], ['Today', 0], ['Tomorrow', 1]]], ['betweenDate', [['Today', 0], ['Tomorrow', 1], ['In 2 days', 2]]]].forEach(([id, options]) => {
+  [['runningDate', [['Yesterday', -1], ['Today', 0], ['Tomorrow', 1]]]].forEach(([id, options]) => {
     const input = $(id);
     if (!input) return;
     const group = document.createElement('div');
@@ -35,10 +35,6 @@
   /* ---------- Recent searches ---------- */
   const forms = {
     runningForm: { fields: ['runningTrain'], text: v => v.runningTrain.split(/\s+-\s*/)[0] },
-    liveStationForm: { fields: ['liveStationCode'], text: v => v.liveStationCode.split(/\s+-\s*/)[0] },
-    betweenForm: { fields: ['betweenFrom', 'betweenTo'], text: v => `${v.betweenFrom.split(/\s+-\s*/)[0]} \u2192 ${v.betweenTo.split(/\s+-\s*/)[0]}` },
-    scheduleForm: { fields: ['scheduleTrain'], text: v => v.scheduleTrain.split(/\s+-\s*/)[0] },
-    stationForm: { fields: ['stationCode'], text: v => v.stationCode.split(/\s+-\s*/)[0] },
   };
 
   function read() {

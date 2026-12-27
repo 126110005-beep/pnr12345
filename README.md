@@ -1,7 +1,7 @@
 # Rail Journey
 
 Rail Journey is an open-source railway enquiry utility. It includes PNR
-status lookup, train enquiries and an emergency quota requisition form.
+status lookup, live train status and an emergency quota requisition form.
 
 ## Run locally
 

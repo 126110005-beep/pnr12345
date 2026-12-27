@@ -25,10 +25,8 @@ const SERVICE_URL = (process.env.NTES_SERVICE_URL
   || (process.env.VERCEL ? '' : 'http://127.0.0.1:5001')).replace(/\/$/, '');
 const SERVICE_TOKEN = process.env.NTES_SERVICE_TOKEN || '';
 const CACHE_TIMES = {
-  between: 5 * 60 * 1000,
   schedule: 24 * 60 * 60 * 1000,
   live: 2 * 60 * 1000,
-  station: 5 * 60 * 1000,
   search: 6 * 60 * 60 * 1000,
 };
 
@@ -102,14 +100,6 @@ async function callService(path, { cacheKey, ttl, timeoutMs = 90000 } = {}) {
   return { ...result, cached: false };
 }
 
-async function trainsBetween(from, to, date) {
-  const day = providerDate(date);
-  const query = new URLSearchParams({ from, to, date: day });
-  return callService(`/trains-between?${query}`, {
-    cacheKey: `rail:between:${from}:${to}:${day}`, ttl: CACHE_TIMES.between,
-  });
-}
-
 async function trainSchedule(trainNo) {
   return callService(`/schedule/${encodeURIComponent(trainNo)}`, {
     cacheKey: `rail:schedule:${trainNo}`, ttl: CACHE_TIMES.schedule,
@@ -127,22 +117,6 @@ async function liveTrainStatus({ trainNo, date }) {
 // "Stations" mode used the same data as status; NTES returns both together.
 async function liveTrainStations(trainNo) {
   return liveTrainStatus({ trainNo });
-}
-
-async function stationInfo(code, mode, hours = 4, toStation = '') {
-  if (mode === 'details') {
-    const name = stationNames[code];
-    if (!name) throw new RailApiError('Station code not found.', 404);
-    return { data: { station_code: code, station_name: name }, fetchedAt: new Date().toISOString(), cached: false };
-  }
-  if (mode === 'live') {
-    const query = new URLSearchParams({ hours: String(hours) });
-    if (toStation) query.set('to', toStation);
-    return callService(`/station/${encodeURIComponent(code)}/live?${query}`, {
-      cacheKey: `rail:station-live:${code}:${hours}:${toStation}`, ttl: CACHE_TIMES.station,
-    });
-  }
-  throw new RailApiError('Station enquiry mode is not supported.', 400);
 }
 
 // ---- used by server.js ----
@@ -190,11 +164,9 @@ module.exports = {
   stationNames,
   getStationMetadata,
   RailApiError,
-  trainsBetween,
   trainSchedule,
   liveTrainStations,
   liveTrainStatus,
-  stationInfo,
   providerDate,
   pnrStatus,
   searchTrains,

@@ -1,15 +1,9 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const dateIds = ['betweenDate', 'runningDate'];
+  const dateIds = ['runningDate'];
   const fields = {
-    betweenFrom: $('betweenFrom'),
-    betweenTo: $('betweenTo'),
-    betweenDate: $('betweenDate'),
-    scheduleTrain: $('scheduleTrain'),
     runningTrain: $('runningTrain'),
     runningDate: $('runningDate'),
-    liveStationCode: $('liveStationCode'),
-    liveStationTo: $('liveStationTo'),
   };
 
   function localDateValue(date) {
@@ -17,10 +11,6 @@
   }
   dateIds.forEach(id => { $(id).value = localDateValue(new Date()); });
 
-  function stationCode(value) {
-    const first = String(value || '').trim().split(/\s+-\s*/)[0];
-    return /^[A-Za-z0-9]{1,6}$/.test(first) ? first.toUpperCase() : '';
-  }
 
   function trainNumber(value) {
     const first = String(value || '').trim().split(/\s+-\s*/)[0].replace(/\D/g, '');
@@ -173,107 +163,6 @@
     return card;
   }
 
-  const trainFields = [
-    ['From', ['SourceName', 'FromStationName', 'sourceStationName', 'fromStationName', 'sourceStation', 'fromStation', 'fromName', 'Source', 'source', 'from']],
-    ['Departure', ['DepTimeFrom', 'sourceStationTime', 'fromStationTime', 'departureTime', 'sourceDepartureTime', 'STD', 'std', 'departure']],
-    ['To', ['ToStationName', 'DestinationName', 'destinationStationName', 'toStationName', 'destinationStation', 'toStation', 'toName', 'Destination', 'destination', 'to']],
-    ['Arrival', ['ArrTimeTo', 'destinationStationTime', 'toStationTime', 'arrivalTime', 'destinationArrivalTime', 'STA', 'sta', 'arrival']],
-    ['Journey time', ['TravelTime', 'journeyDuration', 'duration', 'travelTime', 'timeTaken']],
-    ['Runs on', ['DayOfRun', 'DaysOfRun', 'dayOfRun', 'runDays', 'runsOn']],
-    ['Train type', ['TrainTypeDesc', 'TrainType']],
-    ['Classes', ['ClassOfTravel']],
-  ];
-
-  const betweenTrainFields = [
-    ['From', ['FromStationName', 'FromStation', 'SourceName', 'Source']],
-    ['Departure', ['DepTimeFrom', 'sourceStationTime', 'fromStationTime', 'departureTime', 'sourceDepartureTime', 'STD', 'std', 'departure']],
-    ['To', ['ToStationName', 'ToStation', 'DestinationName', 'Destination']],
-    ['Arrival', ['ArrTimeTo', 'destinationStationTime', 'toStationTime', 'arrivalTime', 'destinationArrivalTime', 'STA', 'sta', 'arrival']],
-    ['Journey time', ['TravelTime', 'journeyDuration', 'duration', 'travelTime', 'timeTaken']],
-    ['Runs on', ['DayOfRun', 'DaysOfRun', 'dayOfRun', 'runDays', 'runsOn']],
-    ['Train type', ['TrainTypeDesc', 'TrainType']],
-    ['Classes', ['ClassOfTravel']],
-  ];
-
-  function appendTrainCard(container, row, index, fields) {
-    const card = createCard(trainTitle(row, `Train ${index + 1}`));
-    appendSummary(card, row, fields);
-    container.appendChild(card);
-    return card;
-  }
-
-  // Compact trip card for "trains between stations": times, duration, run days and classes.
-  function appendBetweenCard(container, row, index) {
-    const card = document.createElement('article');
-    card.className = 'result-card trip-card';
-    const heading = document.createElement('h3');
-    heading.textContent = trainTitle(row, `Train ${index + 1}`);
-    card.appendChild(heading);
-
-    const type = displayValue(valueFor(row, ['TrainTypeDesc', 'TrainType']));
-    if (type) {
-      const badge = document.createElement('span');
-      badge.className = 'trip-type';
-      badge.textContent = type;
-      card.appendChild(badge);
-    }
-
-    const times = document.createElement('div');
-    times.className = 'trip-times';
-    const end = (time, name, code, align) => {
-      const box = document.createElement('div');
-      box.className = 'trip-end ' + align;
-      const t = document.createElement('strong');
-      t.textContent = time || '\u2014';
-      const s = document.createElement('span');
-      s.textContent = [name, code && code !== name ? `(${code})` : ''].filter(Boolean).join(' ');
-      box.append(t, s);
-      return box;
-    };
-    const duration = document.createElement('div');
-    duration.className = 'trip-duration';
-    const length = document.createElement('span');
-    length.textContent = displayValue(valueFor(row, ['TravelTime', 'journeyDuration', 'duration', 'travelTime', 'timeTaken'])) || '';
-    const line = document.createElement('i');
-    line.setAttribute('aria-hidden', 'true');
-    duration.append(length, line);
-    times.append(
-      end(valueFor(row, ['DepTimeFrom', 'departureTime', 'STD', 'std']), valueFor(row, ['FromStationName', 'SourceName']), valueFor(row, ['FromStation', 'Source']), 'start'),
-      duration,
-      end(valueFor(row, ['ArrTimeTo', 'arrivalTime', 'STA', 'sta']), valueFor(row, ['ToStationName', 'DestinationName']), valueFor(row, ['ToStation', 'Destination']), 'finish'),
-    );
-    card.appendChild(times);
-
-    const runs = valueFor(row, ['DayOfRun', 'DaysOfRun', 'dayOfRun', 'runDays', 'runsOn']);
-    if (runs) {
-      const days = document.createElement('div');
-      days.className = 'trip-days';
-      days.setAttribute('aria-label', 'Runs on ' + runs);
-      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(day => {
-        const chip = document.createElement('span');
-        chip.textContent = day.charAt(0);
-        chip.title = day;
-        if (/daily/i.test(runs) || runs.toLowerCase().includes(day.toLowerCase())) chip.className = 'on';
-        days.appendChild(chip);
-      });
-      card.appendChild(days);
-    }
-
-    const classes = valueFor(row, ['ClassOfTravel']).split(/[,\s]+/).filter(Boolean);
-    if (classes.length) {
-      const list = document.createElement('div');
-      list.className = 'trip-classes';
-      classes.forEach(name => {
-        const chip = document.createElement('span');
-        chip.textContent = name;
-        list.appendChild(chip);
-      });
-      card.appendChild(list);
-    }
-    container.appendChild(card);
-    return card;
-  }
-
   function appendStops(container, rows, running = false) {
     const stops = rows.filter(row => row && typeof row === 'object');
     if (!stops.length) return;
@@ -371,97 +260,7 @@
   }
 
 
-  function appendScheduleResult(container, data) {
-    const header = createCard(trainTitle(data));
-    appendSummary(header, data, [
-      ['From', ['SourceName', 'Source']],
-      ['To', ['DestinationName', 'Destination']],
-      ['Runs', ['DaysOfRun']],
-      ['Duration', ['TravelTime']],
-      ['Train type', ['TrainTypeDesc', 'TrainType']],
-      ['Classes', ['ClassOfTravel']],
-      ['Schedule valid from', ['ValidFrom']],
-    ]);
-    container.appendChild(header);
-    const stops = rowsFor(data, ['stations', 'schedule', 'stops', 'route']);
-    if (!stops.length) {
-      appendEmpty(container, 'schedule');
-      return;
-    }
-    const label = document.createElement('p');
-    label.className = 'result-meta';
-    label.textContent = `${stops.length} scheduled stations · Distance in km · Times are scheduled`;
-    container.appendChild(label);
-    appendStops(container, stops);
-  }
 
-  function appendStationBoard(container, data) {
-    const station = createCard(`${valueFor(data, ['StationName', 'stationName']) || 'Station'} (${valueFor(data, ['Station', 'stationCode'])})`);
-    appendSummary(station, data, [
-      ['Enquiry window', ['NextHr']],
-      ['Trains listed', ['TotalTrains']],
-      ['Destination filter', ['ToStationName', 'ToStation']],
-    ]);
-    const alert = valueFor(data, ['AlertMsg']);
-    if (alert) {
-      const note = document.createElement('p');
-      note.className = 'run-alert';
-      note.textContent = alert;
-      station.appendChild(note);
-    }
-    container.appendChild(station);
-    const trains = rowsFor(data, ['TrainsAtStation', 'trains', 'results', 'trainList', 'items']);
-    if (!trains.length) {
-      appendEmpty(container, 'station-board');
-      return;
-    }
-    trains.slice(0, 100).forEach((train, index) => {
-      const card = appendTrainCard(container, train, index, [
-        ['From', ['SourceName', 'Source']],
-        ['To', ['DestinationName', 'Destination']],
-        ['Start date', ['StartDate']],
-        ['Scheduled arrival', ['STA']],
-        ['Expected arrival', ['ETA']],
-        ['Scheduled departure', ['STD']],
-        ['Expected departure', ['ETD']],
-        ['Arrival delay', ['DelayArr']],
-        ['Departure delay', ['DelayDep']],
-        ['Platform', ['Platform']],
-      ]);
-      const flags = [];
-      if (Number(valueFor(train, ['Cancel'])) === 1) flags.push('Cancelled');
-      if (Number(valueFor(train, ['Diverted'])) === 1) flags.push('Diverted');
-      if (Number(valueFor(train, ['SrcChange'])) === 1 || Number(valueFor(train, ['DstnChange'])) === 1) flags.push('Route changed');
-      if (flags.length) {
-        const status = document.createElement('p');
-        status.className = 'run-alert';
-        status.textContent = flags.join(' · ');
-        card.appendChild(status);
-      }
-      const actions = document.createElement('div');
-      actions.className = 'result-actions';
-      [
-        ['running', 'Running status'],
-        ['schedule', 'Train schedule'],
-      ].forEach(([action, label]) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.dataset.action = action;
-        button.dataset.train = valueFor(train, ['TrainNumber']);
-        button.dataset.startDate = valueFor(train, ['StartDate']);
-        const icon = action === 'running' ? 'train' : 'calendar';
-        AppIcons.setButton(button, icon, label);
-        actions.appendChild(button);
-      });
-      card.appendChild(actions);
-    });
-    if (trains.length > 100) {
-      const more = document.createElement('p');
-      more.className = 'result-meta';
-      more.textContent = `Showing 100 of ${trains.length} trains.`;
-      container.appendChild(more);
-    }
-  }
 
 
   function createRunningStopRow(item, index, currentCode, currentIndex) {
@@ -703,17 +502,14 @@
     const empty = document.createElement('p');
     empty.className = 'empty-result';
     const messages = {
-      'station-board': 'No trains are listed for this station right now.',
       running: 'Live running details are not available for this train.',
       route: 'No route stops were found for this train.',
-      schedule: 'No schedule stops were found for this train.',
-      between: 'No trains were found. Check the stations and journey date.',
     };
     empty.textContent = messages[view] || 'No useful train information was found. Check your details and try again.';
     container.appendChild(empty);
   }
 
-  function renderDataBase(container, data, view) {
+  function renderData(container, data, view) {
     container.replaceChildren();
     if (data === null || data === undefined || (Array.isArray(data) && data.length === 0)) {
       appendEmpty(container, view);
@@ -722,11 +518,6 @@
 
     if (view === 'running') {
       if (!appendRunningResult(container, data)) appendEmpty(container, view);
-      return;
-    }
-
-    if (view === 'schedule') {
-      appendScheduleResult(container, data);
       return;
     }
 
@@ -748,33 +539,7 @@
       return;
     }
 
-    if (view === 'station-board') {
-      appendStationBoard(container, data);
-      return;
-    }
-
-    const rows = rowsFor(data, ['trains', 'results', 'trainList', 'items']);
-    const fields = view === 'between' ? betweenTrainFields : trainFields;
-    const objects = rows.filter(row => row && typeof row === 'object');
-    if (objects.length) {
-      objects.slice(0, 100).forEach((row, index) => {
-        if (view === 'between') appendBetweenCard(container, row, index);
-        else appendTrainCard(container, row, index, fields);
-      });
-      if (objects.length > 100) {
-        const more = document.createElement('p');
-        more.className = 'result-meta';
-        more.textContent = `Showing 100 of ${objects.length} trains.`;
-        container.appendChild(more);
-      }
-    } else if (typeof data === 'object' && !Array.isArray(data)) {
-      const card = createCard(trainTitle(data, 'Enquiry result'));
-      appendSummary(card, data, fields);
-      if (card.querySelector('.result-summary')) container.appendChild(card);
-      else appendEmpty(container, view);
-    } else {
-      appendEmpty(container, view);
-    }
+    appendEmpty(container, view);
   }
 
   function attachForm(formId, resultId, label, buildUrl, view) {
@@ -796,20 +561,6 @@
     });
   }
 
-  attachForm('betweenForm', 'betweenResults', 'trains', () => {
-    const from = stationCode(fields.betweenFrom.value);
-    const to = stationCode(fields.betweenTo.value);
-    if (!from || !to || from === to) throw new Error('Choose two different stations from the suggestions or enter valid station codes.');
-    const query = new URLSearchParams({ from, to, date: fields.betweenDate.value });
-    return `/api/trains-between?${query}`;
-  }, 'between');
-
-  attachForm('scheduleForm', 'scheduleResults', 'train schedule', () => {
-    const trainNo = trainNumber(fields.scheduleTrain.value);
-    if (!trainNo) throw new Error('Enter a valid train number of 4 to 6 digits.');
-    return `/api/train/${encodeURIComponent(trainNo)}/schedule`;
-  }, 'schedule');
-
   attachForm('runningForm', 'runningResults', 'running status', () => {
     const trainNo = trainNumber(fields.runningTrain.value);
     if (!trainNo) throw new Error('Enter a valid train number of 4 to 6 digits.');
@@ -830,35 +581,6 @@
     }
   });
 
-  attachForm('liveStationForm', 'liveStationResults', 'live station board', () => {
-    const code = stationCode(fields.liveStationCode.value);
-    const toCode = fields.liveStationTo.value ? stationCode(fields.liveStationTo.value) : '';
-    if (!code) throw new Error('Choose a station suggestion or enter a valid station code.');
-    if (fields.liveStationTo.value && !toCode) throw new Error('Enter a valid destination station code.');
-    const hours = document.querySelector('input[name="liveHours"]:checked').value;
-    const query = new URLSearchParams({ mode: 'live', hours });
-    if (toCode) query.set('to', toCode);
-    return `/api/station/${encodeURIComponent(code)}?${query}`;
-  }, 'station-board');
-
-  $('clearLiveStation').addEventListener('click', () => {
-    fields.liveStationCode.value = '';
-    fields.liveStationTo.value = '';
-    document.querySelector('input[name="liveHours"][value="4"]').checked = true;
-    $('liveStationResults').replaceChildren();
-  });
-
-  $('swapStations').addEventListener('click', () => {
-    const from = fields.betweenFrom.value;
-    fields.betweenFrom.value = fields.betweenTo.value;
-    fields.betweenTo.value = from;
-  });
-  $('clearBetween').addEventListener('click', () => {
-    fields.betweenFrom.value = '';
-    fields.betweenTo.value = '';
-    $('betweenResults').replaceChildren();
-  });
-
   $('routeStations').addEventListener('click', () => {
     const trainNo = trainNumber(fields.runningTrain.value);
     if (!trainNo) {
@@ -873,76 +595,7 @@
     getData(`/api/train/${encodeURIComponent(trainNo)}/live?${query}`, 'runningResults', 'train route', 'route');
   });
 
-  function goTo(id) {
-    if (window.TrainTabs) window.TrainTabs.show(id);
-    else $(id).scrollIntoView({ behavior: 'smooth' });
-  }
 
-  function selectTrainAndNavigate(trainNo, section) {
-    if (section === 'schedule') {
-      fields.scheduleTrain.value = trainNo;
-      goTo('schedule');
-      $('scheduleForm').requestSubmit();
-    } else {
-      fields.runningTrain.value = trainNo;
-      goTo('running');
-      $('runningForm').requestSubmit();
-    }
-  }
-
-  $('betweenResults').addEventListener('click', event => {
-    const button = event.target.closest('button[data-train]');
-    if (!button) return;
-    const trainNo = button.dataset.train;
-    if (button.dataset.action === 'schedule') selectTrainAndNavigate(trainNo, 'schedule');
-    if (button.dataset.action === 'running') selectTrainAndNavigate(trainNo, 'running');
-  });
-
-  $('liveStationResults').addEventListener('click', event => {
-    const button = event.target.closest('button[data-train]');
-    if (!button) return;
-    const trainNo = button.dataset.train;
-    if (button.dataset.action === 'schedule') {
-      fields.scheduleTrain.value = trainNo;
-      goTo('schedule');
-      $('scheduleForm').requestSubmit();
-      return;
-    }
-    if (button.dataset.action === 'running') {
-      fields.runningTrain.value = trainNo;
-      const startDate = new Date(button.dataset.startDate || '');
-      if (!Number.isNaN(startDate.getTime())) fields.runningDate.value = localDateValue(startDate);
-      goTo('running');
-      $('runningForm').requestSubmit();
-    }
-  });
-
-  function renderData(container, data, view) {
-    renderDataBase(container, data, view);
-    if (view !== 'between') return;
-    const cards = Array.from(container.querySelectorAll('.result-card')).filter(card => card.querySelector('h3'));
-    const rows = rowsFor(data, ['trains', 'results', 'trainList', 'items'])
-      .filter(row => row && typeof row === 'object');
-    rows.slice(0, cards.length).forEach((row, index) => {
-      const trainNo = trainNumber(valueFor(row, ['trainNo', 'trainNumber', 'train_no', 'TrainNumber']));
-      if (!trainNo) return;
-      const actions = document.createElement('div');
-      actions.className = 'result-actions';
-      [
-        ['schedule', 'View schedule'],
-        ['running', 'Running status'],
-      ].forEach(([action, label]) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.dataset.action = action;
-        button.dataset.train = trainNo;
-        const icon = action === 'running' ? 'train' : 'calendar';
-        AppIcons.setButton(button, icon, label);
-        actions.appendChild(button);
-      });
-      cards[index].appendChild(actions);
-    });
-  }
 
   function suggestions(inputId, endpoint, kind) {
     let timer;
@@ -969,9 +622,6 @@
     });
   }
 
-  suggestions('betweenFrom', '/api/stations', 'station');
-  suggestions('betweenTo', '/api/stations', 'station');
-  suggestions('scheduleTrain', '/api/trains', 'train');
   suggestions('runningTrain', '/api/trains', 'train');
   $('copyTrainResults').addEventListener('click', copyTrainResults);
 })();

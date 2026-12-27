@@ -20,7 +20,6 @@ const APP_ASSETS = [
   '/pwa.js',
   '/tabbar.js',
   '/requisition-steps.js',
-  '/train-tabs.js',
   '/train-extras.js',
   '/pnr-extract.js',
   '/share-import.js',

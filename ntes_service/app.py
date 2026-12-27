@@ -18,7 +18,6 @@ pnr_lock = threading.Lock()  # PNR uses a captcha session; do one at a time
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
 def ok(data):
@@ -41,21 +40,6 @@ def ntes_date(value):
         y, mo, d = int(m[1]), int(m[2]), int(m[3])
     datetime(y, mo, d)  # raises ValueError for impossible dates
     return f"{d:02d}-{MONTHS[mo - 1]}-{y}"
-
-
-def weekday_abbr(value):
-    m = re.fullmatch(r"(\d{2})-(\d{2})-(\d{4})", value or "") or None
-    if m:
-        return DAYS[datetime(int(m[3]), int(m[2]), int(m[1])).weekday()]
-    m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", value or "")
-    if m:
-        return DAYS[datetime(int(m[1]), int(m[2]), int(m[3])).weekday()]
-    return None
-
-
-def is_ntes_alert(error, *needles):
-    text = str(error).lower()
-    return any(n in text for n in needles)
 
 
 @app.get("/")
@@ -118,34 +102,6 @@ def search():
         return fail(e)
 
 
-@app.get("/trains-between")
-def trains_between():
-    src = (request.args.get("from") or "").upper()
-    dst = (request.args.get("to") or "").upper()
-    date = request.args.get("date") or ""
-    if not re.fullmatch(r"[A-Z0-9]{1,6}", src) or not re.fullmatch(r"[A-Z0-9]{1,6}", dst):
-        return fail("Source and destination station codes are invalid.", 400)
-    if src == dst:
-        return fail("Source and destination stations must be different.", 400)
-    try:
-        data = client.trains_between(src, dst)
-    except NTESError as e:
-        return fail(e)
-    day = weekday_abbr(date)
-    if day and isinstance(data, dict):
-        kept = []
-        for t in data.get("Trains", []):
-            run = str(t.get("DayOfRun", ""))
-            has_days = any(d in run for d in DAYS)
-            # keep daily trains, trains listing this weekday, or anything
-            # whose run-days we cannot read (better to show than hide)
-            if "daily" in run.lower() or not has_days or day in run:
-                kept.append(t)
-        data["Trains"] = kept
-        data["TotalTrains"] = len(kept)
-    return ok(data)
-
-
 @app.get("/schedule/<train_no>")
 def schedule(train_no):
     if not re.fullmatch(r"\d{4,6}", train_no):
@@ -185,38 +141,6 @@ def live(train_no):
     except ValueError as e:
         return fail(e, 400)
     except NTESError as e:
-        return fail(e)
-
-
-@app.get("/station/<code>/live")
-def station_live(code):
-    code = code.upper()
-    if not re.fullmatch(r"[A-Z0-9]{1,6}", code):
-        return fail("Station code is invalid.", 400)
-    try:
-        hours = max(1, min(int(request.args.get("hours", 4)), 8))
-        to_station = (request.args.get("to") or "").upper()
-        if to_station and not re.fullmatch(r"[A-Z0-9]{1,6}", to_station):
-            return fail("Destination station code is invalid.", 400)
-        if to_station:
-            data = client._request(
-                f"service=TrainRunningMob&subService=TrainsAtStationJson"
-                f"&jStation={code.upper()}&nHr={hours}&jToStation={to_station}"
-            )
-        else:
-            data = client.station_live(code.upper(), hours=hours)
-        return ok(data)
-    except ValueError:
-        return fail("hours must be a number", 400)
-    except NTESError as e:
-        if re.search(r"\bNo Trains at Station\b", str(e), re.IGNORECASE):
-            return ok({
-                "Station": code,
-                "NextHr": str(hours),
-                "ToStation": to_station,
-                "TotalTrains": 0,
-                "TrainsAtStation": [],
-            })
         return fail(e)
 
 

@@ -133,22 +133,6 @@
   .train-page.has-train-tabs .section-jump .mini-btn .ui-icon-label { display: inline-block; }
 }
 
-/* ---------- Trains between stations: trip cards ---------- */
-.trip-card { position: relative; }
-.trip-type { display: inline-block; margin: -2px 0 10px; padding: 2px 10px; border-radius: 999px; color: #14284b; background: #e7edf7; font-size: 12px; font-weight: 800; }
-.trip-times { display: grid; grid-template-columns: minmax(0, 1fr) minmax(64px, auto) minmax(0, 1fr); align-items: center; gap: 8px; margin: 4px 0 12px; }
-.trip-end strong { display: block; color: #14284b; font-size: 24px; letter-spacing: 0.01em; line-height: 1.1; }
-.trip-end span { display: block; margin-top: 3px; color: #667085; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; overflow-wrap: anywhere; }
-.trip-end.finish { text-align: right; }
-.trip-duration { display: grid; justify-items: center; gap: 4px; color: #667085; font-size: 12px; font-weight: 800; }
-.trip-duration i { position: relative; width: 100%; min-width: 56px; height: 2px; background: repeating-linear-gradient(90deg, #d0aa62 0 6px, transparent 6px 10px); }
-.trip-duration i::after { content: ''; position: absolute; right: -2px; top: -3px; width: 8px; height: 8px; border-top: 2px solid #d0aa62; border-right: 2px solid #d0aa62; transform: rotate(45deg); }
-.trip-days { display: flex; gap: 5px; margin-bottom: 10px; }
-.trip-days span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: #98a2b3; background: #eceae3; font-size: 11px; font-weight: 800; }
-.trip-days span.on { color: #fff; background: #14284b; }
-.trip-classes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.trip-classes span { padding: 2px 9px; border: 1px solid #d8c8a2; border-radius: 8px; background: #f5efdf; color: #14284b; font-size: 12px; font-weight: 800; }
-
 /* ---------- Requisition: guided steps ---------- */
 .stepper { margin: 4px 0 6px; }
 .stepper ol { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -221,3 +205,7 @@ button:active:not(:disabled), .btn:active, .button:active { transform: scale(0.9
   button, .btn, .button, .tabbar a { transition: none; }
   button:active:not(:disabled), .btn:active, .button:active, .tabbar a:active { transform: none; }
 }
+
+/* Live train page: the copy button is a small right-aligned action, not a bar */
+.train-page .section-jump { display: flex; justify-content: flex-end; padding: 0; margin: 0 0 8px; background: none; border: 0; box-shadow: none; position: static; }
+.train-page .section-jump .mini-btn { width: auto; flex: none; }
