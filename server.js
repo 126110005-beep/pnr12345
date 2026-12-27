@@ -95,7 +95,7 @@ app.get('/api/stations', (req, res) => {
 
 app.get('/api/trains', async (req, res) => {
   const query = String(req.query.q || '').trim();
-  if (query.length < 2) return res.json([]);
+  if (query.length < 3) return res.json([]); // NTES requires 3+ characters
   try {
     res.json(await railEnquiries.searchTrains(query));
   } catch (err) {

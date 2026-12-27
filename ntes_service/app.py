@@ -106,7 +106,7 @@ def pnr_status(pnr):
 @app.get("/search")
 def search():
     q = (request.args.get("q") or "").strip()
-    if len(q) < 2:
+    if len(q) < 3:  # NTES rejects queries shorter than 3 characters
         return ok({"Trains": []})
     if len(q) > 100:
         return fail("Search query is too long.", 400)
