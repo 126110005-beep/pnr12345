@@ -13,6 +13,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="icons.css" />
   <link rel="stylesheet" href="premium.css" />
+  <link rel="stylesheet" href="ui-polish.css" />
+  <link rel="stylesheet" href="theme.css" />
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
   <style>
     body.policy-page,
     body.policy-page *,
@@ -110,15 +114,7 @@
     .policy a { color: #f0d99f; text-underline-offset: 3px; }
     .policy a:hover { color: #fff; }
 
-    .policy-draft {
-      margin: 22px 0;
-      padding: 14px 16px;
-      background: rgba(217, 182, 106, 0.08);
-      border: 1px solid rgba(217, 182, 106, 0.55);
-      border-radius: 12px;
-    }
 
-    .policy-draft strong { color: #f0d99f; }
 
     @media (max-width: 560px) {
       .policy-wrap { padding: 16px 12px 40px; }
@@ -127,6 +123,13 @@
       .policy h2 { margin-top: 24px; font-size: 19px; }
       .topnav a.policy-back { width: 100%; justify-content: center; margin-left: 0; }
     }
+
+    html[lang="hi"] .policy[lang="en"], html:not([lang="hi"]) .policy[lang="hi"] { display: none; }
+    html[data-theme="light"] .policy { color: #2b3548; background: rgba(255, 255, 255, 0.88); border-color: rgba(20, 40, 75, 0.16); box-shadow: 0 18px 44px rgba(20, 40, 75, 0.1); }
+    html[data-theme="light"] .policy h1, html[data-theme="light"] .policy h2, html[data-theme="light"] .policy strong, html[data-theme="light"] .policy a { color: #14284b; }
+    html[data-theme="light"] body.policy-page .policy-nav .policy-back { color: #14284b; background: #fff; border-color: rgba(20, 40, 75, 0.25); }
+    html[data-theme="light"] .policy h1 span, html[data-theme="light"] .policy-kicker { color: #7d5a14; }
+    html[data-theme="light"] .policy p, html[data-theme="light"] .policy li, html[data-theme="light"] .policy-meta { color: #2b3548; }
 
     @media print {
       body.policy-page { color: #111; background: #fff; }
@@ -146,43 +149,90 @@
       <a class="policy-back" href="index.html" data-icon="arrowLeft">Back to PNR status</a>
     </nav>
 
-    <article class="policy">
+    <article class="policy" lang="en">
       <p class="policy-kicker">Rail Journey</p>
       <h1>Privacy <span>Policy</span></h1>
-      <p class="policy-meta">Last updated: December 7, 2026</p>
+      <p class="policy-meta">Last updated: December 28, 2026</p>
       <p>This policy describes information handled by the Rail Journey website and app. It is not an official Indian Railways or IRCTC privacy notice.</p>
 
-      <section class="policy-draft" aria-label="Publication requirement">
-        <strong>Publisher action required before public release:</strong>
-        replace the contact placeholder below with a monitored support email
-        address and confirm that this policy matches the production services and
-        your organization's legal obligations.
-      </section>
-
-      <h2>Information this app handles</h2>
+      <h2>Kept only in your browser</h2>
+      <p>These stay on your device until you remove them or clear this site's browser data. They are not uploaded.</p>
       <ul>
-        <li><strong>PNR enquiries:</strong> the PNR you enter is sent to this app's server and onward to its NTES enquiry adapter to retrieve railway status. Successful results are cached with a 10-minute expiry; expired records may remain in the database until cache cleanup. Saved PNRs, enquiry results, status history, and alert settings are stored in your browser on that device until you remove them or clear site data. You may export saved history to a file; exported files can contain requisition form details.</li>
-        <li><strong>Shared content:</strong> when you share a message, screenshot, PDF, or chat export to the installed app (for example from WhatsApp), it is read on your device to find a PNR. The shared file is not uploaded and is deleted from temporary browser storage once read; only the PNR found is sent for lookup.</li>
-        <li><strong>Track train:</strong> when you check a train, the train number and journey date needed for it are sent through this app's server to the NTES adapter. Enquiry responses may be cached according to their configured expiry.</li>
-        <li><strong>Technical information:</strong> hosting, database, and railway-service providers may process connection and diagnostic information necessary to operate and secure their services, under their own privacy terms.</li>
+        <li><strong>Saved PNRs:</strong> the PNRs you check, their results and status history, which PNRs have alerts on, and the requisition form details saved with them, including passenger names and mobile numbers.</li>
+        <li><strong>Signatures:</strong> the signature on the requisition form, up to five saved signatures and the signer's name.</li>
+        <li><strong>Trains:</strong> your favourite trains and recent train searches.</li>
+        <li><strong>Settings:</strong> your theme, language and auto-refresh choices.</li>
+        <li><strong>Shared content:</strong> a message, screenshot, PDF or chat export you share to the installed app is read on your device to find a PNR, then deleted from temporary browser storage. Only the PNR is sent for lookup.</li>
+      </ul>
+      <p>If you export saved PNRs, or share or download a form or status image, that file leaves the app and is yours to protect.</p>
+
+      <h2>Sent to our server</h2>
+      <ul>
+        <li><strong>PNR enquiries:</strong> the PNR is sent to this app's server and on to the NTES railway enquiry service. Results are cached with a 10-minute expiry. Expired records can remain in the database until the next clean-up.</li>
+        <li><strong>Track train:</strong> the train number or name you search, and the date if you pick one, are sent the same way. Results may be cached.</li>
+        <li><strong>PNR links:</strong> a link made with "Copy PNR link" contains the PNR, so anyone with the link can open that status.</li>
+        <li><strong>Technical information:</strong> hosting, database and railway-service providers may process connection details such as your IP address to run and protect their services. Your IP address is also counted briefly in memory to limit excessive requests.</li>
       </ul>
 
       <h2>Service providers</h2>
-      <p>The deployed app uses Vercel for hosting, Turso/libSQL for shared response caching, and an NTES adapter for railway enquiries. The pages may load fonts from Google Fonts. These providers process information as needed to provide their services and are subject to their own terms and privacy practices.</p>
+      <p>The app uses Vercel for hosting, Turso for the shared cache, NTES for railway data and Google Fonts for its typefaces. Each works under its own terms and privacy practices.</p>
 
       <h2>Your choices</h2>
       <ul>
-        <li>Remove saved PNRs and alert settings within the app, or clear this site's browser data to remove local browser history and journey-tool data.</li>
+        <li>Remove saved PNRs, favourites and signatures inside the app.</li>
+        <li>Clear this site's browser data to remove everything the app keeps on your device.</li>
       </ul>
 
       <h2>Children and security</h2>
-      <p>This app is a railway enquiry and journey utility, not designed specifically for children. Do not submit another person's information unless you have authority to do so. No internet transmission or storage method can be guaranteed completely secure; use the app only over its official HTTPS website and keep exported backup files private.</p>
+      <p>This app is a railway enquiry utility and is not designed specifically for children. Do not enter another person's information unless you have authority to do so. No transmission or storage method is completely secure, so use the app only over its official HTTPS website and keep exported files private.</p>
 
       <h2>Changes and contact</h2>
-      <p>This policy may be updated when the app or its providers change. Review the date above for the latest version.</p>
-      <p>Publisher privacy contact: <strong>[REPLACE WITH A MONITORED SUPPORT EMAIL BEFORE PUBLICATION]</strong></p>
+      <p>This policy may be updated when the app or its providers change. The date above shows the latest version.</p>
+      <p>Questions: <a href="https://github.com/126110005-beep/pnr12345/issues" rel="noopener">open an issue on the project's GitHub page</a>. Issues are public, so do not include a PNR, phone number or other personal details.</p>
+    </article>
+    <article class="policy" lang="hi">
+      <p class="policy-kicker">Rail Journey</p>
+      <h1>गोपनीयता <span>नीति</span></h1>
+      <p class="policy-meta">अंतिम अपडेट: 28 दिसंबर 2026</p>
+      <p>यह नीति बताती है कि Rail Journey वेबसाइट और ऐप कौन सी जानकारी संभालते हैं। यह भारतीय रेल या IRCTC की आधिकारिक गोपनीयता सूचना नहीं है। अनुवाद में अंतर होने पर अंग्रेज़ी संस्करण मान्य होगा।</p>
+
+      <h2>केवल आपके ब्राउज़र में रहने वाली जानकारी</h2>
+      <p>यह जानकारी आपके डिवाइस पर तब तक रहती है जब तक आप इसे हटा न दें या इस साइट का ब्राउज़र डेटा साफ़ न करें। इसे अपलोड नहीं किया जाता।</p>
+      <ul>
+        <li><strong>सहेजे गए PNR:</strong> आपके जाँचे गए PNR, उनके नतीजे और स्थिति का इतिहास, किन PNR की सूचना चालू है, और उनके साथ सहेजा गया फ़ॉर्म का विवरण, जिसमें यात्री का नाम और मोबाइल नंबर शामिल हैं।</li>
+        <li><strong>हस्ताक्षर:</strong> फ़ॉर्म का हस्ताक्षर, अधिकतम पाँच सहेजे गए हस्ताक्षर और हस्ताक्षरकर्ता का नाम।</li>
+        <li><strong>ट्रेनें:</strong> आपकी पसंदीदा ट्रेनें और हाल की ट्रेन खोजें।</li>
+        <li><strong>सेटिंग:</strong> थीम, भाषा और अपने-आप ताज़ा करने की पसंद।</li>
+        <li><strong>शेयर की गई सामग्री:</strong> इंस्टॉल किए गए ऐप में शेयर किया गया संदेश, स्क्रीनशॉट, PDF या चैट फ़ाइल PNR खोजने के लिए आपके डिवाइस पर ही पढ़ी जाती है, फिर अस्थायी स्टोरेज से हटा दी जाती है। केवल PNR भेजा जाता है।</li>
+      </ul>
+      <p>यदि आप सहेजे गए PNR निर्यात करते हैं, या फ़ॉर्म या स्थिति की इमेज शेयर या डाउनलोड करते हैं, तो वह फ़ाइल ऐप से बाहर चली जाती है और उसे सुरक्षित रखना आपकी ज़िम्मेदारी है।</p>
+
+      <h2>हमारे सर्वर को भेजी जाने वाली जानकारी</h2>
+      <ul>
+        <li><strong>PNR पूछताछ:</strong> PNR इस ऐप के सर्वर को और वहाँ से NTES रेल पूछताछ सेवा को भेजा जाता है। नतीजे 10 मिनट की अवधि के लिए कैश होते हैं। अवधि बीतने के बाद भी रिकॉर्ड अगली सफ़ाई तक डेटाबेस में रह सकते हैं।</li>
+        <li><strong>ट्रेन ट्रैक:</strong> खोजा गया ट्रेन नंबर या नाम, और चुनी गई तारीख, इसी तरह भेजे जाते हैं। नतीजे कैश हो सकते हैं।</li>
+        <li><strong>PNR लिंक:</strong> ‘PNR लिंक कॉपी करें’ से बने लिंक में PNR होता है, इसलिए जिसके पास लिंक है वह स्थिति देख सकता है।</li>
+        <li><strong>तकनीकी जानकारी:</strong> होस्टिंग, डेटाबेस और रेल सेवा प्रदाता अपनी सेवाएँ चलाने और सुरक्षित रखने के लिए IP पता जैसी जानकारी संसाधित कर सकते हैं। बहुत अधिक अनुरोध रोकने के लिए आपका IP पता थोड़ी देर मेमोरी में भी गिना जाता है।</li>
+      </ul>
+
+      <h2>सेवा प्रदाता</h2>
+      <p>ऐप होस्टिंग के लिए Vercel, साझा कैश के लिए Turso, रेल डेटा के लिए NTES और फ़ॉन्ट के लिए Google Fonts का उपयोग करता है। हर सेवा की अपनी शर्तें और गोपनीयता नीति है।</p>
+
+      <h2>आपके विकल्प</h2>
+      <ul>
+        <li>ऐप के अंदर सहेजे गए PNR, पसंदीदा ट्रेनें और हस्ताक्षर हटाएँ।</li>
+        <li>डिवाइस पर रखी सारी जानकारी हटाने के लिए इस साइट का ब्राउज़र डेटा साफ़ करें।</li>
+      </ul>
+
+      <h2>बच्चे और सुरक्षा</h2>
+      <p>यह रेल पूछताछ का ऐप है और विशेष रूप से बच्चों के लिए नहीं बनाया गया है। अनुमति के बिना किसी और की जानकारी न डालें। कोई भी तरीका पूरी तरह सुरक्षित नहीं होता, इसलिए ऐप को केवल इसकी आधिकारिक HTTPS वेबसाइट पर उपयोग करें और निर्यात की गई फ़ाइलें निजी रखें।</p>
+
+      <h2>बदलाव और संपर्क</h2>
+      <p>ऐप या इसके सेवा प्रदाता बदलने पर यह नीति अपडेट हो सकती है। ऊपर दी गई तारीख नवीनतम संस्करण बताती है।</p>
+      <p>प्रश्न: <a href="https://github.com/126110005-beep/pnr12345/issues" rel="noopener">प्रोजेक्ट के GitHub पेज पर इश्यू खोलें</a>। इश्यू सार्वजनिक होते हैं, इसलिए उनमें PNR, फ़ोन नंबर या अन्य निजी जानकारी न लिखें।</p>
     </article>
   </main>
   <script src="icons.js"></script>
+  <script src="tabbar.js"></script>
 </body>
 </html>

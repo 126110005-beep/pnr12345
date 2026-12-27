@@ -502,17 +502,12 @@ function plainSummary(passengers, counts, chartStatus) {
     parts.push(bits.length ? bits.join('; ').replace(/^./, c => c.toUpperCase()) + '.' : '');
   }
   if (/not/i.test(chartStatus || '')) parts.push('The chart is not prepared yet, so status can still change.');
-  else if (/prepared/i.test(chartStatus || '')) parts.push('The chart is prepared, so this status is final.');
+  else if (/prepared/i.test(chartStatus || '')) parts.push('The chart is prepared, so changes are unlikely. Check again before you board.');
   return parts.filter(Boolean).join(' ');
 }
 
 function syncEmptyState() {
   $('emptyState').hidden = !$('result').hidden;
-}
-
-function statusSignature(d) {
-  return (d && Array.isArray(d.passengers) ? d.passengers : [])
-    .map(p => `${p.bookingStatus}>${p.currentStatus}`).join('|');
 }
 
 function show(d) {
@@ -628,14 +623,27 @@ async function toggleAlerts() {
   const key = 'pnr-alert-' + pnr;
   if (localStorage.getItem(key)) {
     localStorage.removeItem(key);
-    AppIcons.setLabel($('notify'), 'Enable change alerts');
+    AppIcons.setLabel($('notify'), 'Alert me while this page is open');
     setMsg('Change alerts disabled for this PNR.');
   } else {
     const saved = PnrHistory.get(pnr);
     if (saved && saved.api) localStorage.setItem(key, statusSignature(saved.api));
     else localStorage.setItem(key, statusSignature({}));
-    AppIcons.setLabel($('notify'), 'Disable change alerts');
-    setMsg('Change alerts enabled. Keep this page open.');
+    AppIcons.setLabel($('notify'), 'Turn off alerts');
+    setMsg('Alerts are on. This page checks every 5 minutes, but only while it stays open.');
+  }
+}
+
+// Chrome on Android only allows notifications through the service worker; `new Notification` throws there.
+async function notifyStatusChange(pnr, body) {
+  const title = `PNR ${pnr} status changed`;
+  const options = { body, icon: '/app-icon-192.png', tag: `pnr-${pnr}`, data: { url: `/index.html?pnr=${pnr}` } };
+  try {
+    const registration = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (registration && registration.active) await registration.showNotification(title, options);
+    else new Notification(title, options);
+  } catch (error) {
+    console.error('Could not show the status notification:', error instanceof Error ? error.message : String(error));
   }
 }
 
@@ -650,9 +658,9 @@ async function pollSavedPnrs() {
       const previous = localStorage.getItem(key);
       const next = statusSignature(data);
       if (previous && previous !== next) {
-        new Notification(`PNR ${entry.pnr} status changed`, {
-          body: (data.passengers || []).map(p => p.currentStatus).filter(Boolean).join(', ') || data.chartStatus || 'Status updated',
-        });
+        const summary = (data.passengers || []).map(p => p.currentStatus).filter(Boolean).join(', ') || data.chartStatus || 'Status updated';
+        await notifyStatusChange(entry.pnr, summary);
+        setMsg(`PNR ${entry.pnr} status changed: ${summary}`); // still visible if the phone hides notifications
       }
       localStorage.setItem(key, next);
       PnrHistory.saveStatus(entry.pnr, data);
@@ -692,7 +700,7 @@ async function check(pnr, force) {
     renderStatusHistory(pnr);
     showHistory();
     const alertKey = 'pnr-alert-' + pnr;
-    AppIcons.setLabel($('notify'), localStorage.getItem(alertKey) ? 'Disable change alerts' : 'Enable change alerts');
+    AppIcons.setLabel($('notify'), localStorage.getItem(alertKey) ? 'Turn off alerts' : 'Alert me while this page is open');
   } catch (err) {
     setMsg(err.message, true);
   } finally {
@@ -741,7 +749,7 @@ function historyUpdated() {
   showHistory();
   const pnr = $('pnr').value.trim();
   if (/^\d{10}$/.test(pnr)) {
-    AppIcons.setLabel($('notify'), localStorage.getItem('pnr-alert-' + pnr) ? 'Disable change alerts' : 'Enable change alerts');
+    AppIcons.setLabel($('notify'), localStorage.getItem('pnr-alert-' + pnr) ? 'Turn off alerts' : 'Alert me while this page is open');
   }
 }
 

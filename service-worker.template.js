@@ -77,6 +77,17 @@ async function receiveShare(request) {
   }
 }
 
+// Tapping a status alert opens that PNR, reusing an open window when there is one.
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const path = (event.notification.data && event.notification.data.url) || '/index.html';
+  const url = new URL(path, self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+    const open = windows.find(client => client.url === url);
+    return open ? open.focus() : self.clients.openWindow(url);
+  }));
+});
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);

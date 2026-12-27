@@ -48,8 +48,8 @@
   "Passenger name": "यात्री का नाम",
   "Mobile number": "मोबाइल नंबर",
   "Refresh status": "स्थिति ताज़ा करें",
-  "Enable change alerts": "बदलाव की सूचना चालू करें",
-  "Disable change alerts": "बदलाव की सूचना बंद करें",
+  "Alert me while this page is open": "यह पेज खुला रहने तक सूचना दें",
+  "Turn off alerts": "सूचना बंद करें",
   "Copy journey summary": "यात्रा सारांश कॉपी करें",
   "Share": "शेयर करें",
   "Share as image": "इमेज के रूप में शेयर करें",
@@ -179,7 +179,7 @@
   "@Saved trains": "सहेजी गई ट्रेनें"
 };
   const STEPS = {"Start with the PNR": "PNR से शुरू करें", "Check the journey": "यात्रा जाँचें", "Passenger details": "यात्री का विवरण", "Sign the request": "अनुरोध पर हस्ताक्षर करें", "Review and share": "समीक्षा करें और शेयर करें"};
-  const SKIP = '.sheet, #rows, canvas, script, style, code';
+  const SKIP = '.sheet, #rows, .policy, canvas, script, style, code';
 
   function translateText(text) {
     const key = text.replace(/\s+/g, ' ').trim();

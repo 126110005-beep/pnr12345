@@ -23,7 +23,7 @@
 
   // Pages without a footer still need the privacy link now that the phone Pages menu is hidden.
   const main = document.querySelector('main');
-  if (main && !main.querySelector('.site-footer')) {
+  if (main && !main.querySelector('.site-footer') && !document.body.classList.contains('policy-page')) {
     const line = document.createElement('p');
     line.className = 'legal-line no-print';
     line.innerHTML = '<a href="privacy.html">Privacy policy</a> · Independent utility, not an official Indian Railways app';

@@ -13,7 +13,7 @@ const p = status => ({ currentStatus: status });
 
 test('all confirmed passengers read as one clear sentence', () => {
   const text = plainSummary([p('CNF/B1/4'), p('CNF/B1/5')], { cnf: 2, rac: 0, wl: 0, can: 0 }, 'Chart Prepared');
-  assert.equal(text, 'All 2 passengers are confirmed. The chart is prepared, so this status is final.');
+  assert.equal(text, 'All 2 passengers are confirmed. The chart is prepared, so changes are unlikely. Check again before you board.');
 });
 
 test('a single confirmed ticket is described in the singular', () => {

@@ -38,7 +38,7 @@ test('every file in the offline precache list exists', () => {
 });
 
 test('pages that use shared scripts and styles load them', () => {
-  for (const page of ['index.html', 'requisition.html', 'track-train.html']) {
+  for (const page of ['index.html', 'requisition.html', 'track-train.html', 'privacy.html']) {
     const html = fs.readFileSync(path.join(publicDir, page), 'utf8');
     assert.match(html, /theme\.css/, `${page} should load the theme styles`);
     assert.match(html, /theme\.js/, `${page} should load the theme script`);
@@ -69,4 +69,14 @@ test('Vercel adds the security headers to static pages as well as API routes', (
   const rule = config.headers.find(entry => entry.source === '/(.*)');
   assert.deepEqual(rule.headers.map(header => header.key).sort(),
     ['Permissions-Policy', 'Referrer-Policy', 'X-Content-Type-Options', 'X-Frame-Options']);
+});
+
+test('the privacy page has no unfinished placeholders and exists in both languages', () => {
+  const html = fs.readFileSync(path.join(publicDir, 'privacy.html'), 'utf8');
+  assert.doesNotMatch(html, /REPLACE WITH|Publisher action required/i);
+  assert.match(html, /class="policy" lang="en"/);
+  assert.match(html, /class="policy" lang="hi"/);
+  const [english, hindi] = html.split('class="policy" lang="hi"');
+  assert.equal((english.match(/<h2>/g) || []).length, (hindi.match(/<h2>/g) || []).length);
+  assert.equal((english.match(/<li>/g) || []).length, (hindi.match(/<li>/g) || []).length);
 });
