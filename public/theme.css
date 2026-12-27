@@ -105,3 +105,13 @@ html[data-theme="light"] .status-page .history, html[data-theme="light"] body .h
 .journey-timeline li span { color: #4a5568; }
 html[data-theme="light"] .hist-menu-panel { background: #fff; }
 html[data-theme="light"] .hist-menu-panel .hist-clear, html[data-theme="light"] .hist-menu-panel .hist-clear .ui-icon-label { color: #14284b; }
+
+/* ---------- Language toggle and Hindi typography ---------- */
+.lang-toggle { display: inline-grid; place-items: center; min-width: 44px; height: 44px; padding: 0 10px; color: #f1d99d; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 12px; font: 800 14px/1 'Manrope', sans-serif; cursor: pointer; }
+html[data-theme="light"] .lang-toggle { color: #14284b; background: #fff; border-color: rgba(20, 40, 75, 0.25); }
+/* Letter-spacing and forced capitals break Devanagari conjuncts. */
+html[lang="hi"] * { letter-spacing: normal !important; text-transform: none !important; }
+html[lang="hi"] body { font-family: 'Manrope', 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', system-ui, sans-serif; }
+/* Data-source badge */
+.data-badge { display: inline-flex; align-items: center; gap: 6px; width: fit-content; margin: 6px 0 0; padding: 3px 10px; color: #0b3d6b; background: #e1effb; border-radius: 999px; font-size: 12px; font-weight: 800; }
+.data-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #2f6fd0; }

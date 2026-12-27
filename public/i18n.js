@@ -1,0 +1,256 @@
+// Optional Hindi interface. The official requisition sheet, station names and live railway data stay in English.
+// Switching language reloads the page, so English is always the untouched original.
+(() => {
+  const KEY = 'rail-lang';
+  const lang = (() => { try { return localStorage.getItem(KEY) || 'en'; } catch (e) { return 'en'; } })();
+  const DICT = {
+  "Skip to PNR lookup": "PNR खोज पर जाएँ",
+  "Skip to requisition form": "अनुरोध फ़ॉर्म पर जाएँ",
+  "Skip to live train status": "लाइव ट्रेन स्थिति पर जाएँ",
+  "PNR, form & live train": "PNR, फ़ॉर्म और लाइव ट्रेन",
+  "Pages": "पृष्ठ",
+  "Open emergency quota requisition form": "आपातकालीन कोटा अनुरोध फ़ॉर्म खोलें",
+  "Emergency quota form": "आपातकालीन कोटा फ़ॉर्म",
+  "PNR status": "PNR स्थिति",
+  "Live train": "लाइव ट्रेन",
+  "Privacy policy": "गोपनीयता नीति",
+  "Install app": "ऐप इंस्टॉल करें",
+  "Install from your browser menu or choose Add to Home Screen.": "ब्राउज़र मेनू से इंस्टॉल करें या ‘होम स्क्रीन पर जोड़ें’ चुनें।",
+  "Railway enquiry made simple": "रेल पूछताछ, आसान",
+  "Status": "स्थिति",
+  "Enter a 10-digit PNR for booking status, or a train number to see where it is running now.": "बुकिंग स्थिति के लिए 10 अंकों का PNR डालें, या ट्रेन अभी कहाँ चल रही है यह देखने के लिए ट्रेन नंबर डालें।",
+  "Favourite trains": "पसंदीदा ट्रेनें",
+  "Favourites": "पसंदीदा",
+  "Saved PNRs": "सहेजे गए PNR",
+  "Export": "निर्यात",
+  "Import": "आयात",
+  "Clear all": "सब हटाएँ",
+  "Saved PNRs and status history stay in this browser. Export files may include requisition form details.": "सहेजे गए PNR और स्थिति का इतिहास इसी ब्राउज़र में रहते हैं। निर्यात फ़ाइल में अनुरोध फ़ॉर्म का विवरण भी हो सकता है।",
+  "Check status": "स्थिति देखें",
+  "Copy or share the message": "संदेश कॉपी या शेयर करें",
+  "PNR is found and fetched": "PNR मिलता है और विवरण आता है",
+  "Quota form is filled": "कोटा फ़ॉर्म भर जाता है",
+  "Check any PNR in seconds": "किसी भी PNR को सेकंडों में जाँचें",
+  "Type your 10-digit PNR, or tap the paste icon to pick it out of a copied WhatsApp message.": "अपना 10 अंकों का PNR लिखें, या कॉपी किए गए WhatsApp संदेश से PNR निकालने के लिए पेस्ट आइकन दबाएँ।",
+  "Passenger name": "यात्री का नाम",
+  "Mobile number": "मोबाइल नंबर",
+  "Refresh status": "स्थिति ताज़ा करें",
+  "Enable change alerts": "बदलाव की सूचना चालू करें",
+  "Disable change alerts": "बदलाव की सूचना बंद करें",
+  "Copy journey summary": "यात्रा सारांश कॉपी करें",
+  "Share": "शेयर करें",
+  "Share as image": "इमेज के रूप में शेयर करें",
+  "Auto-refresh every 5 min": "हर 5 मिनट में अपने-आप ताज़ा करें",
+  "Copy PNR link": "PNR लिंक कॉपी करें",
+  "Download status image": "स्थिति की इमेज डाउनलोड करें",
+  "Date of journey": "यात्रा की तारीख",
+  "Class": "श्रेणी",
+  "Boarding": "चढ़ने का स्टेशन",
+  "Journey and ticket timeline": "यात्रा और टिकट की समय-रेखा",
+  "Journey date": "यात्रा की तारीख",
+  "Booking status": "बुकिंग स्थिति",
+  "Current status": "वर्तमान स्थिति",
+  "Chart status": "चार्ट स्थिति",
+  "HO quota confirmation": "HO कोटा पुष्टि",
+  "Quota": "कोटा",
+  "Understand ticket status codes": "टिकट स्थिति कोड समझें",
+  "Saved status history": "सहेजा गया स्थिति इतिहास",
+  "Chart Not Prepared": "चार्ट तैयार नहीं",
+  "Chart Prepared": "चार्ट तैयार",
+  "Confirmed. Coach and berth details may appear after chart preparation.": "कन्फ़र्म। चार्ट बनने के बाद कोच और बर्थ का विवरण दिख सकता है।",
+  "Reservation Against Cancellation. Travel is permitted; berth allocation may change.": "रद्दीकरण के विरुद्ध आरक्षण। यात्रा की अनुमति है; बर्थ बदल सकती है।",
+  "Waitlisted. The ticket is not yet confirmed; check the current status before travel.": "प्रतीक्षा सूची। टिकट अभी कन्फ़र्म नहीं है; यात्रा से पहले वर्तमान स्थिति देखें।",
+  "General Wait List.": "सामान्य प्रतीक्षा सूची।",
+  "Remote Location Wait List.": "दूरस्थ स्थान प्रतीक्षा सूची।",
+  "Pooled Quota Wait List.": "पूल्ड कोटा प्रतीक्षा सूची।",
+  "Tatkal Quota Wait List.": "तत्काल कोटा प्रतीक्षा सूची।",
+  "Cancelled or modified passenger entry.": "रद्द या बदली गई यात्री प्रविष्टि।",
+  "Meanings are general; use the live railway enquiry for the authoritative status.": "अर्थ सामान्य हैं; आधिकारिक स्थिति के लिए लाइव रेलवे पूछताछ देखें।",
+  "More from Rail Journey": "Rail Journey में और",
+  "Plan the rest of your journey": "अपनी बाकी यात्रा की योजना बनाएँ",
+  "See where your train is running right now and its route.": "देखें कि आपकी ट्रेन अभी कहाँ चल रही है और उसका रूट।",
+  "Open live train →": "लाइव ट्रेन खोलें →",
+  "Fill the NS 871(A) requisition and download it as an image.": "NS 871(A) अनुरोध भरें और इमेज के रूप में डाउनलोड करें।",
+  "Open the form →": "फ़ॉर्म खोलें →",
+  "Rail Journey is an independent railway enquiry utility. It is not an official Indian Railways or IRCTC app.": "Rail Journey एक स्वतंत्र रेल पूछताछ सेवा है। यह भारतीय रेल या IRCTC का आधिकारिक ऐप नहीं है।",
+  "· Independent utility, not an official Indian Railways app": "· स्वतंत्र सेवा, भारतीय रेल का आधिकारिक ऐप नहीं",
+  "Form": "फ़ॉर्म",
+  "Back to PNR status": "PNR स्थिति पर वापस",
+  "Journey": "यात्रा",
+  "Passenger": "यात्री",
+  "Signature": "हस्ताक्षर",
+  "Review": "समीक्षा",
+  "Paste copied WhatsApp message": "कॉपी किया WhatsApp संदेश पेस्ट करें",
+  "Copy the message in WhatsApp, then tap here to fill the form from its PNR.": "WhatsApp में संदेश कॉपी करें, फिर यहाँ दबाएँ ताकि PNR से फ़ॉर्म भर जाए।",
+  "Fetch details": "विवरण लाएँ",
+  "From PNR": "PNR से",
+  "Edited": "बदला हुआ",
+  "Undo": "वापस",
+  "Preview": "पूर्वावलोकन",
+  "Train": "ट्रेन",
+  "From": "से",
+  "To": "तक",
+  "Berths": "बर्थ",
+  "Mobile": "मोबाइल",
+  "Back": "पीछे",
+  "Next": "आगे",
+  "Share image": "इमेज शेयर करें",
+  "Download image": "इमेज डाउनलोड करें",
+  "Save as PDF": "PDF के रूप में सहेजें",
+  "Clear form": "फ़ॉर्म साफ़ करें",
+  "Saved PNR history, signer name, and your signature stay in this browser only. Unsaved form entries are cleared when you reopen the page; signer details and the signature remain when you clear the form.": "सहेजा गया PNR इतिहास, हस्ताक्षरकर्ता का नाम और आपका हस्ताक्षर केवल इसी ब्राउज़र में रहते हैं। पेज दोबारा खोलने पर बिना सहेजी प्रविष्टियाँ हट जाती हैं; फ़ॉर्म साफ़ करने पर भी हस्ताक्षरकर्ता का विवरण और हस्ताक्षर बने रहते हैं।",
+  "Add signature": "हस्ताक्षर जोड़ें",
+  "Draw": "बनाएँ",
+  "Upload": "अपलोड करें",
+  "Clear": "साफ़ करें",
+  "Cancel": "रद्द करें",
+  "Use this signature": "यह हस्ताक्षर उपयोग करें",
+  "Change": "बदलें",
+  "Remove": "हटाएँ",
+  "Saved signatures": "सहेजे गए हस्ताक्षर",
+  "Choose a signature image": "हस्ताक्षर की इमेज चुनें",
+  "Remove white background": "सफ़ेद पृष्ठभूमि हटाएँ",
+  "Use a photo or scan of your signature on plain paper.": "सादे कागज़ पर किए अपने हस्ताक्षर की फ़ोटो या स्कैन उपयोग करें।",
+  "Sign with a mouse, touch, or keyboard. Focus the canvas, press Space to lower or lift the pen, and use the arrow keys to move or draw. Hold Shift to move farther.": "माउस, टच या कीबोर्ड से हस्ताक्षर करें। कैनवास पर फ़ोकस करें, पेन उतारने या उठाने के लिए स्पेस दबाएँ, और चलाने या बनाने के लिए तीर कुंजियाँ इस्तेमाल करें। दूर ले जाने के लिए Shift दबाए रखें।",
+  "Start with the PNR": "PNR से शुरू करें",
+  "Check the journey": "यात्रा जाँचें",
+  "Passenger details": "यात्री का विवरण",
+  "Sign the request": "अनुरोध पर हस्ताक्षर करें",
+  "Review and share": "समीक्षा करें और शेयर करें",
+  "Live status through the NTES service": "NTES सेवा से लाइव स्थिति",
+  "Live": "लाइव",
+  "Check where your train is running right now and see its route.": "देखें कि आपकी ट्रेन अभी कहाँ चल रही है और उसका रूट।",
+  "About live data": "लाइव डेटा के बारे में",
+  "Live enquiries use the NTES service through this app's backend. Results can be delayed, incomplete, or unavailable. Confirm time-sensitive information with official railway channels.": "लाइव पूछताछ इस ऐप के बैकएंड के ज़रिए NTES सेवा का उपयोग करती है। नतीजे देर से, अधूरे या अनुपलब्ध हो सकते हैं। समय-संवेदनशील जानकारी की पुष्टि आधिकारिक रेलवे माध्यमों से करें।",
+  "Copy visible results": "दिख रहे नतीजे कॉपी करें",
+  "Spot your train": "अपनी ट्रेन खोजें",
+  "Live train running status": "ट्रेन की लाइव चलन स्थिति",
+  "Train No./Name": "ट्रेन नंबर/नाम",
+  "Yesterday": "बीता कल",
+  "Today": "आज",
+  "Tomorrow": "आने वाला कल",
+  "Check running status": "चलन स्थिति देखें",
+  "Show train route": "ट्रेन का रूट दिखाएँ",
+  "Recent": "हाल के",
+  "Data marked as dynamic is subject to change. Confirm time-sensitive information with official railway channels.": "‘डायनामिक’ चिह्नित डेटा बदल सकता है। समय-संवेदनशील जानकारी की पुष्टि आधिकारिक रेलवे माध्यमों से करें।",
+  "Not started yet": "अभी शुरू नहीं हुई",
+  "Running on time": "समय पर चल रही है",
+  "Yet to start from its source": "अपने शुरुआती स्टेशन से अभी चली नहीं",
+  "Start date": "शुरू होने की तारीख",
+  "Refresh": "ताज़ा करें",
+  "Arrival": "आगमन",
+  "Departure": "प्रस्थान",
+  "On Time": "समय पर",
+  "Non-stopping": "बिना रुके",
+  "Destination": "गंतव्य",
+  "Current position": "वर्तमान स्थिति",
+  "Live train status depends on the NTES service.": "लाइव ट्रेन स्थिति NTES सेवा पर निर्भर है।",
+  "Live from NTES · may be delayed by a few minutes": "NTES से लाइव · कुछ मिनट की देरी संभव",
+  "NTES data · may be delayed": "NTES डेटा · देरी संभव",
+  "@Main navigation": "मुख्य नेविगेशन",
+  "@Primary": "मुख्य",
+  "@Form steps": "फ़ॉर्म के चरण",
+  "@Switch to light theme": "हल्की थीम पर जाएँ",
+  "@Switch to dark theme": "गहरी थीम पर जाएँ",
+  "@PNR or train number": "PNR या ट्रेन नंबर",
+  "@PNR number or train number": "PNR या ट्रेन नंबर",
+  "@Paste PNR or WhatsApp message": "PNR या WhatsApp संदेश पेस्ट करें",
+  "@Paste the message here": "संदेश यहाँ पेस्ट करें",
+  "@Train No./Name": "ट्रेन नंबर/नाम",
+  "@Saved PNR options": "सहेजे गए PNR के विकल्प",
+  "@Close": "बंद करें",
+  "@Favourite trains": "पसंदीदा ट्रेनें",
+  "@Quick dates": "तेज़ तारीखें",
+  "@Train tools": "ट्रेन के उपकरण"
+};
+  const STEPS = {"Start with the PNR": "PNR से शुरू करें", "Check the journey": "यात्रा जाँचें", "Passenger details": "यात्री का विवरण", "Sign the request": "अनुरोध पर हस्ताक्षर करें", "Review and share": "समीक्षा करें और शेयर करें"};
+  const SKIP = '.sheet, #rows, canvas, script, style, code';
+
+  function translateText(text) {
+    const key = text.replace(/\s+/g, ' ').trim();
+    if (!key) return null;
+    if (DICT[key]) return DICT[key];
+    let m;
+    if ((m = /^Step (\d) of 5: (.+)$/.exec(key))) return `चरण ${m[1]}/5: ${STEPS[m[2]] || m[2]}`;
+    if ((m = /^(\d+) passengers?$/i.exec(key))) return `${m[1]} यात्री`;
+    if ((m = /^(\d+) (confirmed|waitlisted|RAC|cancelled)$/i.exec(key))) {
+      const word = { confirmed: 'कन्फ़र्म', waitlisted: 'प्रतीक्षा सूची में', rac: 'RAC', cancelled: 'रद्द' }[m[2].toLowerCase()];
+      return `${m[1]} ${word}`;
+    }
+    if ((m = /^Running (?:(\d+) h)? ?(?:(\d+) min)? ?late$/.exec(key))) {
+      const hours = m[1] ? `${m[1]} घंटे ` : '';
+      const mins = m[2] ? `${m[2]} मिनट ` : '';
+      return `${hours}${mins}देरी से चल रही है`.trim();
+    }
+    if ((m = /^Updated (.+)$/.exec(key))) return `अपडेट: ${m[1]}`;
+    if ((m = /^Last updated: (.+)$/.exec(key))) return `अंतिम अपडेट: ${m[1]}`;
+    if ((m = /^(\d+) non-stopping stations?$/.exec(key))) return `${m[1]} बिना रुके निकलने वाले स्टेशन`;
+    if ((m = /^Journey in (\d+) days$/.exec(key))) return `यात्रा में ${m[1]} दिन बाकी`;
+    if ((m = /^Journey was (\d+) days ago$/.exec(key))) return `यात्रा को ${m[1]} दिन हो चुके`;
+    if (key === 'Journey is tomorrow') return 'यात्रा कल है';
+    if (key === 'Journey is today') return 'यात्रा आज है';
+    if (key === 'Journey was yesterday') return 'यात्रा बीते कल थी';
+    if ((m = /^Passenger (\d+): quota information unavailable$/.exec(key))) return `यात्री ${m[1]}: कोटा की जानकारी उपलब्ध नहीं`;
+    if ((m = /^Passenger (\d+): confirmed in HO quota$/.exec(key))) return `यात्री ${m[1]}: HO कोटा में कन्फ़र्म`;
+    if ((m = /^Passenger (\d+): HO quota; current status (.+) \(not confirmed\)$/.exec(key))) return `यात्री ${m[1]}: HO कोटा; वर्तमान स्थिति ${m[2]} (कन्फ़र्म नहीं)`;
+    if ((m = /^Passenger (\d+): HO quota; current status unavailable$/.exec(key))) return `यात्री ${m[1]}: HO कोटा; वर्तमान स्थिति उपलब्ध नहीं`;
+    if ((m = /^Platform (\S+)$/.exec(key))) return `प्लेटफ़ॉर्म ${m[1]}`;
+    return null;
+  }
+
+  function translateNode(node) {
+    if (node.nodeType === 3) {
+      const parent = node.parentElement;
+      if (!parent || parent.closest(SKIP)) return;
+      const result = translateText(node.textContent);
+      if (result) node.textContent = node.textContent.replace(node.textContent.trim(), result);
+      return;
+    }
+    if (node.nodeType !== 1 || node.matches(SKIP) || node.closest(SKIP)) return;
+    ['placeholder', 'aria-label', 'title'].forEach(attribute => {
+      const value = node.getAttribute(attribute);
+      if (!value) return;
+      const result = DICT['@' + value.trim()];
+      if (result) node.setAttribute(attribute, result);
+    });
+    node.childNodes.forEach(translateNode);
+  }
+
+  function run(root) { translateNode(root); }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    // Language switch lives next to the theme toggle.
+    const nav = document.querySelector('.topnav');
+    if (nav) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'lang-toggle';
+      button.textContent = lang === 'hi' ? 'EN' : 'हिं';
+      button.setAttribute('aria-label', lang === 'hi' ? 'Switch to English' : 'हिन्दी में बदलें');
+      button.addEventListener('click', () => {
+        try { localStorage.setItem(KEY, lang === 'hi' ? 'en' : 'hi'); } catch (e) { /* optional */ }
+        window.location.reload();
+      });
+      nav.appendChild(button);
+    }
+    if (lang !== 'hi') return;
+    document.documentElement.lang = 'hi';
+    run(document.body);
+    let pending = [];
+    let queued = false;
+    new MutationObserver(records => {
+      pending.push(...records);
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        const batch = pending;
+        pending = [];
+        batch.forEach(record => {
+          if (record.type === 'characterData') run(record.target);
+          else record.addedNodes.forEach(node => run(node));
+        });
+      });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+})();

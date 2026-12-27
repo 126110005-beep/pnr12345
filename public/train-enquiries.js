@@ -452,6 +452,10 @@
     const next = valueFor(data, ['NSTNN']);
     detail.textContent = [clean, !notStarted && next ? `Next stop: ${next}` : ''].filter(Boolean).join(' · ');
     hero.appendChild(detail);
+    const badge = document.createElement('span');
+    badge.className = 'data-badge';
+    badge.textContent = 'Live from NTES · may be delayed by a few minutes';
+    hero.appendChild(badge);
 
     const number = valueFor(data, ['TN']);
     if (number) {

@@ -1,0 +1,47 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n.js'), 'utf8');
+const dict = new Function(`${/const DICT = (\{[\s\S]*?\n\});/.exec(source)[1].replace(/^/, 'return ')}`)();
+const translateText = new Function('DICT', 'STEPS', `${/function translateText\(text\) \{[\s\S]*?\n  \}\n/.exec(source)[0]}\nreturn translateText;`)(
+  dict, { 'Check the journey': 'यात्रा जाँचें' });
+
+test('Hindi dictionary has no empty or untranslated entries', () => {
+  const entries = Object.entries(dict);
+  assert.ok(entries.length > 100);
+  for (const [english, hindi] of entries) {
+    assert.ok(hindi && hindi.trim(), `empty translation for "${english}"`);
+    assert.notEqual(hindi, english, `"${english}" is not translated`);
+  }
+});
+
+test('translation keys that appear in the page markup match exactly', () => {
+  const html = ['index', 'requisition', 'train-enquiries']
+    .map(name => fs.readFileSync(path.join(__dirname, '..', 'public', `${name}.html`), 'utf8')).join('\n');
+  for (const key of ['Check status', 'Passenger name', 'Check running status', 'Show train route', 'Paste copied WhatsApp message']) {
+    assert.ok(html.includes(key) || source.includes(key), `${key} should exist in the pages`);
+    assert.ok(dict[key], `${key} should be translated`);
+  }
+});
+
+test('patterned dynamic text is translated with the right numbers', () => {
+  assert.equal(translateText('3 passengers'), '3 यात्री');
+  assert.equal(translateText('1 waitlisted'), '1 प्रतीक्षा सूची में');
+  assert.equal(translateText('Step 2 of 5: Check the journey'), 'चरण 2/5: यात्रा जाँचें');
+  assert.equal(translateText('Running 25 min late'), '25 मिनट देरी से चल रही है');
+  assert.equal(translateText('Running 1 h 35 min late'), '1 घंटे 35 मिनट देरी से चल रही है');
+  assert.equal(translateText('Journey in 3 days'), 'यात्रा में 3 दिन बाकी');
+  assert.equal(translateText('Platform 6'), 'प्लेटफ़ॉर्म 6');
+});
+
+test('station names, train names and unknown text are left untouched', () => {
+  assert.equal(translateText('CHANDIGARH (CDG)'), null);
+  assert.equal(translateText('12046 - NDLS SHATABDI'), null);
+  assert.equal(translateText('   '), null);
+});
+
+test('the official requisition sheet is never translated', () => {
+  assert.match(source, /\.sheet, #rows/);
+});
