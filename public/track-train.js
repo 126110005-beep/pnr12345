@@ -170,14 +170,6 @@
     return true;
   }
 
-  function createCard(title) {
-    const card = document.createElement('article');
-    card.className = 'result-card';
-    const heading = document.createElement('h3');
-    heading.textContent = title;
-    card.appendChild(heading);
-    return card;
-  }
 
 
   function displayValue(value) {

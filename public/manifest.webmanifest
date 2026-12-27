@@ -1,8 +1,9 @@
 {
-  "name": "PNR Status and Train Journey Tools",
+  "id": "/requisition.html",
+  "name": "Rail Journey: PNR, quota form and train tracking",
   "short_name": "Rail Journey",
-  "description": "Check PNR status, enquire about train routes and organize journeys.",
-  "start_url": "/requisition.html",
+  "description": "Check PNR status, fill the emergency quota form from a PNR and track trains live.",
+  "start_url": "/index.html",
   "scope": "/",
   "display": "standalone",
   "background_color": "#091426",

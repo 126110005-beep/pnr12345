@@ -7,7 +7,9 @@ const databaseUrl = process.env.TURSO_DATABASE_URL;
 const authToken = process.env.TURSO_AUTH_TOKEN;
 let client;
 let schemaPromise;
-let writesSinceCleanup = 0;
+// Serverless instances are short-lived, so clean up on an instance's first write and then hourly.
+const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+let lastCleanup = 0;
 
 // Keys (e.g. a PNR) are hashed so raw identifiers are never stored in the database.
 function storageKey(key) {
@@ -101,9 +103,8 @@ async function setCached(key, value, ttlMs) {
       args: [storageKey(key), JSON.stringify(value), expiresAt],
     });
 
-    writesSinceCleanup += 1;
-    if (writesSinceCleanup >= 100) {
-      writesSinceCleanup = 0;
+    if (Date.now() - lastCleanup >= CLEANUP_INTERVAL_MS) {
+      lastCleanup = Date.now();
       await database.execute({
         sql: 'DELETE FROM response_cache WHERE expires_at <= ?',
         args: [Date.now()],

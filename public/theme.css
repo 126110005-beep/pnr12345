@@ -19,8 +19,7 @@ html[data-theme="light"] { color-scheme: light; }
 
 /* ---------- Light theme: page surface and text ---------- */
 html[data-theme="light"] body,
-html[data-theme="light"] body.status-page,
-html[data-theme="light"] body.train-page {
+html[data-theme="light"] body.status-page{
   color: #172033;
   background:
     radial-gradient(800px 500px at 90% -5%, rgba(208, 170, 98, 0.22), transparent 70%),
@@ -40,11 +39,7 @@ html[data-theme="light"] .connection-status, html[data-theme="light"] .privacy-h
 html[data-theme="light"] .msg, html[data-theme="light"] .message, html[data-theme="light"] .step-title, html[data-theme="light"] .api-note { color: #3e4a60; }
 html[data-theme="light"] .legal-line a, html[data-theme="light"] .site-footer a { color: #14284b; }
 html[data-theme="light"] .site-footer p { color: #55627a; }
-html[data-theme="light"] .info-note { color: #14284b; background: rgba(255, 255, 255, 0.7); border-color: rgba(20, 40, 75, 0.15); }
-html[data-theme="light"] .info-note summary { color: #14284b; }
-html[data-theme="light"] .info-note p { color: #3e4a60; }
 html[data-theme="light"] .history, html[data-theme="light"] .status-page .history { color: #172033; background: rgba(255, 255, 255, 0.75); border-color: rgba(20, 40, 75, 0.15); }
-html[data-theme="light"] .history .hist-card, html[data-theme="light"] .hist-card { background: #fff; color: #172033; border-color: rgba(20, 40, 75, 0.15); }
 html[data-theme="light"] .history h2, html[data-theme="light"] .hist-head, html[data-theme="light"] .hist-head > span { color: #14284b; }
 html[data-theme="light"] .home-links-head h2, html[data-theme="light"] .home-link-card strong { color: #14284b; }
 html[data-theme="light"] .home-link-card { background: #fff; border-color: rgba(20, 40, 75, 0.14); }
@@ -70,12 +65,10 @@ html[data-theme="light"] .paste-bar, html[data-theme="light"] .paste-bar span { 
 html[data-theme="light"] .share-choice { color: #14284b; background: #fff; border-color: rgba(20, 40, 75, 0.3); }
 html[data-theme="light"] .note, html[data-theme="light"] .status { color: #3e4a60; }
 /* Train page */
-html[data-theme="light"] .feature-nav .mini-btn { color: #14284b; }
 html[data-theme="light"] .chip-btn { color: #14284b; }
 
 /* Saved PNR cards and menus (history) */
 html[data-theme="light"] .history { background: transparent; border: 0; box-shadow: none; }
-html[data-theme="light"] .hist-title, html[data-theme="light"] .history .section-title { color: #8a641f; }
 html[data-theme="light"] .hist-item { background: #fff; border-color: rgba(20, 40, 75, 0.15); box-shadow: 0 4px 14px rgba(20, 40, 75, 0.08); }
 html[data-theme="light"] .hist-item:hover { background: #fffaf0; border-color: #c99e52; }
 html[data-theme="light"] .hist-pick, html[data-theme="light"] .hist-pick strong, html[data-theme="light"] .hist-pnr { color: #14284b; }
@@ -95,7 +88,7 @@ html[data-theme="light"] .hist-menu-panel, html[data-theme="light"] .hist-menu >
 }
 
 html[data-theme="light"] .hist-head, html[data-theme="light"] .hist-head > span { color: #8a641f; }
-html[data-theme="light"] .hist-tools button, html[data-theme="light"] .hist-menu summary { color: #14284b; background: #fff; border-color: rgba(20, 40, 75, 0.25); }
+html[data-theme="light"] .hist-menu summary { color: #14284b; background: #fff; border-color: rgba(20, 40, 75, 0.25); }
 html[data-theme="light"] .status-page .history, html[data-theme="light"] body .history { background: transparent; border-color: transparent; box-shadow: none; }
 
 /* ---------- Contrast fixes (found with an automated scan) ---------- */

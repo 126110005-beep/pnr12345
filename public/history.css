@@ -12,7 +12,6 @@
   text-transform: uppercase;
   color: #b9c3d8;
 }
-.hist-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .hist-empty { margin: 0; color: #b9c3d8; font-size: 13px; }
 .hist-clear:disabled { color: #9aa6bc; background: rgba(255, 255, 255, 0.035); border-color: rgba(255, 255, 255, 0.12); opacity: 0.75; cursor: default; }
 .hist-clear { min-height: 44px; }
@@ -84,7 +83,6 @@
 @media (max-width: 560px) {
   .hist-head { flex-wrap: wrap; gap: 8px; }
   .hist-head > span { flex-basis: 100%; }
-  .hist-tools { margin-left: 0; }
 }
 @media print { .history { display: none !important; } }
 
