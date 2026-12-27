@@ -121,3 +121,6 @@ html[data-theme="light"] .dropdown-menu-panel a { color: #14284b; }
 html[data-theme="light"] .train-options label { color: #8a641f; }
 html[data-theme="light"] .train-live .api-note { color: #55627a; }
 .run-distance { color: #4a5568; }
+
+html[data-theme="light"] .more-day { color: #8a641f; }
+.run-coach p, .run-coach summary { color: #3e4a60; }

@@ -51,6 +51,13 @@
   }
 
   const requestCounters = {};
+
+  function revealResults() {
+    const card = $('trainResults');
+    if (card.hidden) return;
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    card.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  }
   let autoRunPending = false;
 
   async function getData(url, resultId, label, view) {
@@ -69,6 +76,7 @@
       if (sequence !== requestCounters[resultId]) return; // a newer lookup replaced this one
       if (view === 'running' && autoRunPending) { autoRunPending = false; startDateFromRun(payload.data); }
       renderData(result, payload.data, view);
+      if (view === 'running') revealResults();
     } catch (error) {
       autoRunPending = false;
       if (sequence !== requestCounters[resultId]) return;
@@ -171,49 +179,6 @@
     return card;
   }
 
-  function appendStops(container, rows, running = false) {
-    const stops = rows.filter(row => row && typeof row === 'object');
-    if (!stops.length) return;
-    const list = document.createElement('ol');
-    list.className = 'stop-list';
-    stops.slice(0, 100).forEach((stop, index) => {
-      const item = document.createElement('li');
-      item.className = 'stop-row';
-      const title = document.createElement('strong');
-      title.textContent = stationTitle(stop) || `Stop ${index + 1}`;
-      item.appendChild(title);
-      const details = [];
-      const addDetail = (label, value) => {
-        if (value && !/^(?:source|destination|--|-|n\/?a|not available)$/i.test(value.trim())) {
-          details.push(`${label}: ${value}`);
-        }
-      };
-      if (running) {
-        const actualArrival = valueFor(stop, ['actualArrival', 'actualArrivalTime', 'ata', 'arrivalActual']);
-        const actualDeparture = valueFor(stop, ['actualDeparture', 'actualDepartureTime', 'atd', 'departureActual']);
-        addDetail(actualArrival ? 'Arrived' : 'Expected arrival', actualArrival
-          || valueFor(stop, ['expectedArrival', 'eta', 'scheduledArrival', 'sta', 'arrivalTime', 'arrival']));
-        addDetail(actualDeparture ? 'Departed' : 'Expected departure', actualDeparture
-          || valueFor(stop, ['expectedDeparture', 'etd', 'scheduledDeparture', 'std', 'departureTime', 'departure']));
-        addDetail('Delay', valueFor(stop, ['delay', 'lateBy', 'delayTime']));
-        addDetail('Platform', valueFor(stop, ['platform', 'platformNumber', 'pf']));
-      } else {
-        addDetail('Arrival', valueFor(stop, ['scheduledArrival', 'scheduleArrivalTime', 'sta', 'arrivalTime', 'arrival']));
-        addDetail('Departure', valueFor(stop, ['scheduledDeparture', 'scheduleDepartureTime', 'std', 'departureTime', 'departure']));
-        addDetail('Day', valueFor(stop, ['day', 'dayNumber', 'journeyDay']));
-        addDetail('Halt', valueFor(stop, ['halt', 'haltTime', 'stopDuration']));
-        addDetail('Distance', valueFor(stop, ['distance', 'distanceKm', 'km']));
-      }
-      if (details.length) {
-        const text = document.createElement('span');
-        text.className = 'stop-details';
-        text.textContent = details.join(' · ');
-        item.appendChild(text);
-      }
-      list.appendChild(item);
-    });
-    container.appendChild(list);
-  }
 
   function displayValue(value) {
     const text = String(value || '').trim();
@@ -566,6 +531,65 @@
   new MutationObserver(syncResultVisibility).observe(resultsBox, { childList: true });
   syncResultVisibility();
 
+  // How far the train has come: kilometres covered, total and percent (null when NTES gives no distances).
+  function distanceCovered(data) {
+    const halts = rowsFor(data, ['STNS']);
+    if (!halts.length) return null;
+    const lastHalt = halts[halts.length - 1];
+    const total = Number(valueFor(data, ['TTLDIST'])) || Number(valueFor(lastHalt, ['DIST'])) || 0;
+    if (!(total > 0)) return null;
+    const code = String(valueFor(data, ['LSTN']) || '').toUpperCase();
+    const destination = String(valueFor(data, ['DSTN']) || '').toUpperCase();
+    const position = String(valueFor(data, ['CPOS']) || '').toLowerCase();
+    let covered = 0;
+    if (code && code === destination && position.startsWith('arrived')) covered = total;
+    else if (code && !position.startsWith('yet to start')) {
+      outer: for (const halt of halts) {
+        if (String(halt.SC || '').toUpperCase() === code) { covered = Number(halt.DIST) || 0; break; }
+        for (const station of rowsFor(halt, ['WTTSTNS'])) {
+          if (String(station.SC || '').toUpperCase() === code) { covered = Number(station.DIST) || 0; break outer; }
+        }
+      }
+    }
+    covered = Math.max(0, Math.min(total, covered));
+    return { covered, total, remaining: total - covered, percent: Math.round((covered / total) * 100) };
+  }
+
+  function appendProgress(container, data) {
+    const progress = distanceCovered(data);
+    if (!progress) return;
+    const card = document.createElement('section');
+    card.className = 'run-progress';
+    const head = document.createElement('div');
+    head.className = 'run-progress-head';
+    const title = document.createElement('h3');
+    title.textContent = 'Distance covered';
+    const percent = document.createElement('strong');
+    percent.textContent = `${progress.percent}%`;
+    head.append(title, percent);
+    const track = document.createElement('div');
+    track.className = 'run-progress-track';
+    track.setAttribute('role', 'progressbar');
+    track.setAttribute('aria-valuemin', '0');
+    track.setAttribute('aria-valuemax', String(progress.total));
+    track.setAttribute('aria-valuenow', String(progress.covered));
+    track.setAttribute('aria-label', `${progress.covered} of ${progress.total} kilometres covered`);
+    const fill = document.createElement('span');
+    fill.className = 'run-progress-fill';
+    fill.style.width = `${progress.percent}%`;
+    const marker = document.createElement('i');
+    marker.className = 'run-progress-train';
+    marker.style.left = `${Math.min(97, Math.max(3, progress.percent))}%`;
+    marker.setAttribute('aria-hidden', 'true');
+    track.append(fill, marker);
+    const text = document.createElement('p');
+    text.textContent = progress.covered >= progress.total
+      ? `Journey complete \u00b7 ${progress.total} km`
+      : `${progress.covered} km covered \u00b7 ${progress.remaining} km to go \u00b7 ${progress.total} km total`;
+    card.append(head, track, text);
+    container.appendChild(card);
+  }
+
   // Halts that come after the train's current position (all halts if it has not started).
   function upcomingHalts(halts, currentCode) {
     if (!Array.isArray(halts)) return [];
@@ -612,6 +636,13 @@
       const clock = /^(\d{1,2}:\d{2})/.exec(expected);
       times.textContent = clock ? clock[1] : expected || '\u2014';
       item.append(name, times);
+      const platform = displayValue(valueFor(stop, ['PF']));
+      if (platform) {
+        const pf = document.createElement('small');
+        pf.className = 'run-platform-tag';
+        pf.textContent = `Platform ${platform}`;
+        item.appendChild(pf);
+      }
       const status = displayValue(valueFor(stop, ['DARR'])) || displayValue(valueFor(stop, ['DDEP']));
       if (status) {
         const badge = document.createElement('small');
@@ -632,6 +663,7 @@
     appendRunDateTabs(header, selectedDate);
 
     header.appendChild(buildRunHero(data));
+    appendProgress(header, data);
     appendUpcoming(header, data);
 
     const summary = document.createElement('div');
@@ -703,7 +735,6 @@
     empty.className = 'empty-result';
     const messages = {
       running: 'Live running details are not available for this train.',
-      route: 'No route stops were found for this train.',
     };
     empty.textContent = messages[view] || 'No useful train information was found. Check your details and try again.';
     container.appendChild(empty);
@@ -718,24 +749,6 @@
 
     if (view === 'running') {
       if (!appendRunningResult(container, data)) appendEmpty(container, view);
-      return;
-    }
-
-    if (view === 'route') {
-      const stops = rowsFor(data, ['schedule', 'stations', 'stops', 'route', 'stns', 'trainSchedule']);
-      if (stops.length) {
-        const title = trainTitle(data, '');
-        if (title) container.appendChild(createCard(title));
-        appendStops(container, stops);
-      } else {
-        const card = createCard(trainTitle(data));
-        const hasDetails = appendSummary(card, data, [
-          ['Arrival', ['arrivalTime', 'sta', 'arrival']],
-          ['Departure', ['departureTime', 'std', 'departure']],
-        ]);
-        if (hasDetails) container.appendChild(card);
-        else appendEmpty(container, view);
-      }
       return;
     }
 
@@ -761,11 +774,15 @@
     });
   }
 
-  attachForm('runningForm', 'runningResults', 'running status', () => {
+  // Tracking finds the run that matters now (no date). A date is only sent when the user picked another day.
+  let dateChosen = false;
+  ['input', 'change'].forEach(type => fields.runningDate.addEventListener(type, () => { dateChosen = true; }));
+  attachForm('runningForm', 'runningResults', 'train position', () => {
     const trainNo = trainNumber(fields.runningTrain.value);
-    if (!trainNo) throw new Error('Enter a valid train number of 4 to 6 digits.');
-    if (!fields.runningDate.value) throw new Error('Choose the journey date.');
-    const query = new URLSearchParams({ mode: 'status', date: fields.runningDate.value });
+    if (!trainNo) throw new Error('Enter a valid train number of 4 to 6 digits, or search by name.');
+    const query = new URLSearchParams({ mode: 'status' });
+    if (dateChosen && fields.runningDate.value) query.set('date', fields.runningDate.value);
+    else autoRunPending = true;
     return `/api/train/${encodeURIComponent(trainNo)}/live?${query}`;
   }, 'running');
 
@@ -773,6 +790,7 @@
     const dateButton = event.target.closest('button[data-running-date]');
     if (dateButton) {
       fields.runningDate.value = dateButton.dataset.runningDate;
+      dateChosen = true;
       $('runningForm').requestSubmit();
       return;
     }
@@ -781,54 +799,116 @@
     }
   });
 
-  $('routeStations').addEventListener('click', () => {
-    const trainNo = trainNumber(fields.runningTrain.value);
-    if (!trainNo) {
-      $('runningResults').replaceChildren();
-      const error = document.createElement('p');
-      error.className = 'result-error';
-      error.textContent = 'Enter a valid train number of 4 to 6 digits.';
-      $('runningResults').appendChild(error);
-      return;
-    }
-    const query = new URLSearchParams({ mode: 'stations' });
-    getData(`/api/train/${encodeURIComponent(trainNo)}/live?${query}`, 'runningResults', 'train route', 'route');
-  });
 
 
+  // ---- Search box: suggestions by train number or name ----
+  const suggestBox = $('trainSuggestions');
+  let suggestItems = [];
+  let suggestActive = -1;
+  let suggestTimer;
+  let suggestSequence = 0;
 
-  function suggestions(inputId, endpoint, kind) {
-    let timer;
-    $(inputId).addEventListener('input', () => {
-      clearTimeout(timer);
-      timer = setTimeout(async () => {
-        const query = $(inputId).value.trim().split(/\s+-\s*/)[0];
-        if (!query || (kind === 'train' && query.length < 2) || !navigator.onLine) return;
-        try {
-          const response = await fetch(`${endpoint}?q=${encodeURIComponent(query)}`);
-          if (!response.ok) return;
-          const items = await response.json();
-          const list = $(`${kind}List`);
-          list.replaceChildren();
-          items.forEach(item => {
-            const option = document.createElement('option');
-            option.value = kind === 'station' ? `${item.code} - ${item.name}` : `${item.number} - ${item.name}`;
-            list.appendChild(option);
-          });
-        } catch (error) {
-          showMessage('Autocomplete is unavailable. Enter a station code or train number manually.', true);
-        }
-      }, 250);
-    });
+  async function fetchTrainSuggestions(query) {
+    const response = await fetch(`/api/trains?q=${encodeURIComponent(query)}`);
+    if (!response.ok) return [];
+    const items = await response.json();
+    return Array.isArray(items) ? items : [];
   }
 
-  suggestions('runningTrain', '/api/trains', 'train');
+  function closeSuggestions() {
+    suggestBox.hidden = true;
+    suggestBox.replaceChildren();
+    suggestItems = [];
+    suggestActive = -1;
+    fields.runningTrain.setAttribute('aria-expanded', 'false');
+  }
+
+  function chooseTrain(item) {
+    fields.runningTrain.value = `${item.number} - ${item.name}`;
+    closeSuggestions();
+    lastAutoNumber = item.number;
+    $('runningForm').requestSubmit();
+  }
+
+  function renderSuggestions(items) {
+    suggestBox.replaceChildren();
+    suggestItems = items.slice(0, 6);
+    suggestActive = -1;
+    if (!suggestItems.length) { closeSuggestions(); return; }
+    suggestItems.forEach((item, index) => {
+      const row = document.createElement('li');
+      row.setAttribute('role', 'option');
+      row.id = `trainOption${index}`;
+      const number = document.createElement('strong');
+      number.textContent = item.number;
+      const name = document.createElement('span');
+      name.textContent = item.name;
+      row.append(number, name);
+      // mousedown keeps focus in the box so the list does not close before the click lands
+      row.addEventListener('mousedown', event => { event.preventDefault(); chooseTrain(item); });
+      suggestBox.appendChild(row);
+    });
+    suggestBox.hidden = false;
+    fields.runningTrain.setAttribute('aria-expanded', 'true');
+  }
+
+  function highlightSuggestion(index) {
+    const rows = [...suggestBox.children];
+    rows.forEach((row, i) => row.classList.toggle('active', i === index));
+    suggestActive = index;
+    if (rows[index]) fields.runningTrain.setAttribute('aria-activedescendant', rows[index].id);
+  }
+
+  // Typing a full five-digit number tracks the train straight away; names and partial numbers show suggestions.
+  let lastAutoNumber = '';
+  fields.runningTrain.addEventListener('input', () => {
+    clearTimeout(suggestTimer);
+    const text = fields.runningTrain.value.trim();
+    const query = text.split(/\s+-\s*/)[0];
+    const number = trainNumber(text);
+    if (number.length !== 5) lastAutoNumber = '';
+    if (query.length < 2 || !navigator.onLine || /\s+-\s/.test(text)) { closeSuggestions(); return; }
+    if (number.length === 5 && number !== lastAutoNumber) {
+      lastAutoNumber = number;
+      closeSuggestions();
+      suggestTimer = setTimeout(() => $('runningForm').requestSubmit(), 300);
+      return;
+    }
+    suggestTimer = setTimeout(async () => {
+      if (query.length < 3) { closeSuggestions(); return; }
+      const sequence = ++suggestSequence;
+      try {
+        const items = await fetchTrainSuggestions(query);
+        if (sequence === suggestSequence && document.activeElement === fields.runningTrain) renderSuggestions(items);
+      } catch (error) { closeSuggestions(); }
+    }, 250);
+  });
+  fields.runningTrain.addEventListener('keydown', event => {
+    if (suggestBox.hidden) return;
+    if (event.key === 'ArrowDown') { event.preventDefault(); highlightSuggestion((suggestActive + 1) % suggestItems.length); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); highlightSuggestion((suggestActive - 1 + suggestItems.length) % suggestItems.length); }
+    else if (event.key === 'Enter' && suggestActive >= 0) { event.preventDefault(); chooseTrain(suggestItems[suggestActive]); }
+    else if (event.key === 'Escape') closeSuggestions();
+  });
+  fields.runningTrain.addEventListener('blur', () => setTimeout(closeSuggestions, 150));
+
+  // Pressing Track with a name (no number) picks the best match first.
+  $('runningForm').addEventListener('submit', async event => {
+    const text = fields.runningTrain.value.trim();
+    if (trainNumber(text) || text.length < 3) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    try {
+      const matches = await fetchTrainSuggestions(text);
+      if (matches.length) { chooseTrain(matches[0]); return; }
+    } catch (error) { /* falls through to the message below */ }
+    showMessage('No train matched that search. Check the number or name and try again.', true);
+  }, true);
   $('copyTrainResults').addEventListener('click', copyTrainResults);
 
   renderFavourites();
 
-  // Typing a full train number shows its current position straight away, no date needed.
-  let lastAutoNumber = '';
+  // The start date of the run NTES found, so the date and date tabs match it.
   function startDateFromRun(data) {
     const first = rowsFor(data, ['STNS'])[0];
     const match = first && /(\d{1,2})-([A-Za-z]{3})/.exec(String(first.STD || first.ETD || ''));
@@ -843,26 +923,11 @@
     else if (today.getMonth() - month > 6) year += 1;
     fields.runningDate.value = localDateValue(new Date(year, month, Number(match[1])));
   }
-  let autoTimer;
-  fields.runningTrain.addEventListener('input', () => {
-    clearTimeout(autoTimer);
-    const number = trainNumber(fields.runningTrain.value);
-    if (number.length !== 5 || number === lastAutoNumber) { if (number.length !== 5) lastAutoNumber = ''; return; }
-    autoTimer = setTimeout(async () => {
-      lastAutoNumber = number;
-      autoRunPending = true;
-      await getData(`/api/train/${encodeURIComponent(number)}/live?mode=status`, 'runningResults', 'current position', 'running');
-      if (!$('trainResults').hidden) {
-        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        $('trainResults').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-      }
-    }, 300);
-  });
-
   // Arriving from the home box with ?train=12046 checks that train straight away.
   const requestedTrain = trainNumber(new URLSearchParams(window.location.search).get('train') || '');
   if (requestedTrain) {
     fields.runningTrain.value = requestedTrain;
+    lastAutoNumber = requestedTrain;
     $('runningForm').requestSubmit();
   }
 })();

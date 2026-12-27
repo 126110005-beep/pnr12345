@@ -18,9 +18,9 @@ test('Hindi dictionary has no empty or untranslated entries', () => {
 });
 
 test('translation keys that appear in the page markup match exactly', () => {
-  const html = ['index', 'requisition', 'train-enquiries']
+  const html = ['index', 'requisition', 'track-train']
     .map(name => fs.readFileSync(path.join(__dirname, '..', 'public', `${name}.html`), 'utf8')).join('\n');
-  for (const key of ['Check status', 'Passenger name', 'Check running status', 'Show train route', 'Paste copied WhatsApp message']) {
+  for (const key of ['Check status', 'Passenger name', 'Track train', 'Check another day', 'Paste copied WhatsApp message']) {
     assert.ok(html.includes(key) || source.includes(key), `${key} should exist in the pages`);
     assert.ok(dict[key], `${key} should be translated`);
   }

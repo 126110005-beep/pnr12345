@@ -97,6 +97,12 @@ app.post('/share-target', (req, res) => {
   res.redirect(303, '/requisition.html?share=unavailable');
 });
 
+// The page was renamed from "Live train" to "Track train"; keep saved links and shortcuts working.
+app.get('/train-enquiries.html', (req, res) => {
+  const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+  res.redirect(301, `/track-train.html${query}`);
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/stations', (req, res) => {

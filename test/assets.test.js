@@ -38,7 +38,7 @@ test('every file in the offline precache list exists', () => {
 });
 
 test('pages that use shared scripts and styles load them', () => {
-  for (const page of ['index.html', 'requisition.html', 'train-enquiries.html']) {
+  for (const page of ['index.html', 'requisition.html', 'track-train.html']) {
     const html = fs.readFileSync(path.join(publicDir, page), 'utf8');
     assert.match(html, /theme\.css/, `${page} should load the theme styles`);
     assert.match(html, /theme\.js/, `${page} should load the theme script`);

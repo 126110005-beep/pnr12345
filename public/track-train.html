@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#091426" />
-  <title>Live Train Status</title>
+  <title>Track Train</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="app-icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -13,20 +13,20 @@
   <link rel="stylesheet" href="icons.css" />
   <link rel="stylesheet" href="status.css" />
   <link rel="stylesheet" href="history.css" />
-  <link rel="stylesheet" href="train-enquiries.css" />
+  <link rel="stylesheet" href="track-train.css" />
   <link rel="stylesheet" href="premium.css" />
   <link rel="stylesheet" href="ui-polish.css" />
   <link rel="stylesheet" href="theme.css" />
   <script src="theme.js"></script>
   <script src="i18n.js"></script>
 </head>
-<body class="status-page train-live">
-  <a class="skip-link" href="#main">Skip to live train status</a>
+<body class="status-page train-live track-page">
+  <a class="skip-link" href="#main">Skip to train tracking</a>
   <main class="wrap" id="main" tabindex="-1">
     <nav class="topnav" aria-label="Main navigation">
       <a class="brand" href="index.html" aria-label="Rail Journey home">
         <img src="app-icon.svg" alt="" width="38" height="38" />
-        <span class="brand-text"><strong>Rail Journey</strong><small>PNR, form &amp; live train</small></span>
+        <span class="brand-text"><strong>Rail Journey</strong><small>PNR, form &amp; track train</small></span>
       </a>
       <details class="site-menu dropdown-menu">
         <summary data-icon="map">Pages</summary>
@@ -42,23 +42,26 @@
     <p id="connectionStatus" class="connection-status" role="status" aria-live="polite"></p>
 
     <header class="hero">
-      <p class="eyebrow">Live status through the NTES service</p>
-      <h1>Live <span>Train</span></h1>
-      <p>Check where your train is running right now and see its route.</p>
+      <p class="eyebrow">Where is my train right now</p>
+      <h1>Track <span>Train</span></h1>
+      <p>Search any train by number or name to see where it is, how far it has come and which stations are next.</p>
     </header>
 
     <section id="savedTrains" class="history" hidden aria-label="Saved trains"></section>
 
     <form id="runningForm" class="search" novalidate>
-      <div class="search-field">
-        <input id="runningTrain" list="trainList" inputmode="numeric" placeholder="Train number or name" autocomplete="off" aria-label="Train number or name" required />
+      <div class="search-field track-field">
+        <input id="runningTrain" role="combobox" aria-expanded="false" aria-controls="trainSuggestions" aria-autocomplete="list" inputmode="search" placeholder="Search train no. or name..." autocomplete="off" aria-label="Train number or name" required />
+        <ul id="trainSuggestions" class="suggestions" role="listbox" aria-label="Train suggestions" hidden></ul>
       </div>
-      <button id="go" class="go" type="submit" data-icon="search">Check status</button>
+      <button id="go" class="go" type="submit" data-icon="route">Track train</button>
     </form>
-    <div class="train-options">
-      <label id="runningDateField">Journey date <input id="runningDate" type="date" required /></label>
-      <button class="mini-btn" id="routeStations" type="button" data-icon="route">Show train route</button>
-    </div>
+    <details class="more-day">
+      <summary>Check another day</summary>
+      <div class="train-options">
+        <label id="runningDateField">Journey date <input id="runningDate" type="date" required /></label>
+      </div>
+    </details>
     <p id="pageMessage" class="msg" role="status" aria-live="polite"></p>
 
     <section id="trainResults" class="card train-results" aria-label="Train running status" hidden>
@@ -68,14 +71,13 @@
       <button id="copyTrainResults" class="mini-btn" type="button" data-icon="copy">Copy visible results</button>
     </div>
 
-    <p class="api-note">Live train status comes from NTES and may be delayed by a few minutes. Confirm time-sensitive information with official railway channels.</p>
-    <datalist id="trainList"></datalist>
-  </main>
+    <p class="api-note">Train positions come from NTES and may be delayed by a few minutes. Confirm time-sensitive information with official railway channels.</p>
+      </main>
   <script src="icons.js"></script>
   <script src="navigation.js"></script>
   <script src="tabbar.js"></script>
   <script src="pwa.js"></script>
-  <script src="train-extras.js"></script>
-  <script src="train-enquiries.js"></script>
+  <script src="track-extras.js"></script>
+  <script src="track-train.js"></script>
 </body>
 </html>

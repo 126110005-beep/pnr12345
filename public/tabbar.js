@@ -3,7 +3,7 @@
   const tabs = [
     { href: 'index.html', icon: 'ticket', label: 'PNR' },
     { href: 'requisition.html', icon: 'clipboard', label: 'Form' },
-    { href: 'train-enquiries.html', icon: 'train', label: 'Live train' },
+    { href: 'track-train.html', icon: 'train', label: 'Track train' },
   ];
   const current = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
 

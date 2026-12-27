@@ -139,3 +139,13 @@ test('running status can be requested without a date to find the current run', a
     railEnquiries.liveTrainStatus = original;
   }
 });
+
+test('the old Live train address redirects to Track train and keeps the train number', async () => {
+  await withServer(async baseUrl => {
+    const response = await fetch(`${baseUrl}/train-enquiries.html?train=12046`, { redirect: 'manual', ...as('10.0.0.8') });
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('location'), '/track-train.html?train=12046');
+    const page = await fetch(`${baseUrl}/track-train.html`, as('10.0.0.8'));
+    assert.equal(page.status, 200);
+  });
+});

@@ -754,7 +754,7 @@ $('pnrForm').addEventListener('submit', e => {
   e.preventDefault();
   const value = $('pnr').value.trim();
   if (/^\d{4,6}$/.test(value)) {
-    window.location.href = 'train-enquiries.html?train=' + encodeURIComponent(value);
+    window.location.href = 'track-train.html?train=' + encodeURIComponent(value);
     return;
   }
   check(value);
@@ -791,7 +791,7 @@ if (initialPnr && /^\d{10}$/.test(initialPnr)) {
   check(initialPnr);
 }
 
-// Favourite trains saved on the Live train page: one tap opens their live status.
+// Favourite trains saved on the Track train page: one tap tracks them.
 (function renderHomeFavourites() {
   const box = $('homeFavs');
   let list = [];
@@ -804,7 +804,7 @@ if (initialPnr && /^\d{10}$/.test(initialPnr)) {
   list.forEach(item => {
     const link = document.createElement('a');
     link.className = 'chip-btn';
-    link.href = 'train-enquiries.html?train=' + encodeURIComponent(item.number);
+    link.href = 'track-train.html?train=' + encodeURIComponent(item.number);
     link.textContent = `★ ${item.number}`;
     if (item.name) link.title = item.name;
     box.appendChild(link);
