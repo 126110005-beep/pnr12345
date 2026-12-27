@@ -36,7 +36,7 @@
 
   async function copyTrainResults() {
     const areas = Array.from(document.querySelectorAll('.result-area'))
-      .filter(area => area.textContent.trim() && !area.querySelector('.loading'));
+      .filter(area => area.offsetParent !== null && area.textContent.trim() && !area.querySelector('.loading'));
     if (!areas.length) {
       showMessage('Run an enquiry first, then copy the visible result.', true);
       return;
@@ -200,6 +200,78 @@
   function appendTrainCard(container, row, index, fields) {
     const card = createCard(trainTitle(row, `Train ${index + 1}`));
     appendSummary(card, row, fields);
+    container.appendChild(card);
+    return card;
+  }
+
+  // Compact trip card for "trains between stations": times, duration, run days and classes.
+  function appendBetweenCard(container, row, index) {
+    const card = document.createElement('article');
+    card.className = 'result-card trip-card';
+    const heading = document.createElement('h3');
+    heading.textContent = trainTitle(row, `Train ${index + 1}`);
+    card.appendChild(heading);
+
+    const type = displayValue(valueFor(row, ['TrainTypeDesc', 'TrainType']));
+    if (type) {
+      const badge = document.createElement('span');
+      badge.className = 'trip-type';
+      badge.textContent = type;
+      card.appendChild(badge);
+    }
+
+    const times = document.createElement('div');
+    times.className = 'trip-times';
+    const end = (time, name, code, align) => {
+      const box = document.createElement('div');
+      box.className = 'trip-end ' + align;
+      const t = document.createElement('strong');
+      t.textContent = time || '\u2014';
+      const s = document.createElement('span');
+      s.textContent = [name, code && code !== name ? `(${code})` : ''].filter(Boolean).join(' ');
+      box.append(t, s);
+      return box;
+    };
+    const duration = document.createElement('div');
+    duration.className = 'trip-duration';
+    const length = document.createElement('span');
+    length.textContent = displayValue(valueFor(row, ['TravelTime', 'journeyDuration', 'duration', 'travelTime', 'timeTaken'])) || '';
+    const line = document.createElement('i');
+    line.setAttribute('aria-hidden', 'true');
+    duration.append(length, line);
+    times.append(
+      end(valueFor(row, ['DepTimeFrom', 'departureTime', 'STD', 'std']), valueFor(row, ['FromStationName', 'SourceName']), valueFor(row, ['FromStation', 'Source']), 'start'),
+      duration,
+      end(valueFor(row, ['ArrTimeTo', 'arrivalTime', 'STA', 'sta']), valueFor(row, ['ToStationName', 'DestinationName']), valueFor(row, ['ToStation', 'Destination']), 'finish'),
+    );
+    card.appendChild(times);
+
+    const runs = valueFor(row, ['DayOfRun', 'DaysOfRun', 'dayOfRun', 'runDays', 'runsOn']);
+    if (runs) {
+      const days = document.createElement('div');
+      days.className = 'trip-days';
+      days.setAttribute('aria-label', 'Runs on ' + runs);
+      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(day => {
+        const chip = document.createElement('span');
+        chip.textContent = day.charAt(0);
+        chip.title = day;
+        if (/daily/i.test(runs) || runs.toLowerCase().includes(day.toLowerCase())) chip.className = 'on';
+        days.appendChild(chip);
+      });
+      card.appendChild(days);
+    }
+
+    const classes = valueFor(row, ['ClassOfTravel']).split(/[,\s]+/).filter(Boolean);
+    if (classes.length) {
+      const list = document.createElement('div');
+      list.className = 'trip-classes';
+      classes.forEach(name => {
+        const chip = document.createElement('span');
+        chip.textContent = name;
+        list.appendChild(chip);
+      });
+      card.appendChild(list);
+    }
     container.appendChild(card);
     return card;
   }
@@ -518,7 +590,17 @@
       const scheduled = displayValue(valueFor(stop, scheduledKeys));
       const actual = displayValue(valueFor(stop, actualKeys));
       const value = document.createElement('strong');
-      value.textContent = scheduled || actual || '—';
+      const shown = scheduled || actual || '—';
+      const parts = /^(\d{1,2}:\d{2})\s+(\S.*)$/.exec(shown);
+      if (parts) {
+        value.textContent = parts[1];
+        const day = document.createElement('small');
+        day.className = 'run-date';
+        day.textContent = parts[2];
+        value.appendChild(day);
+      } else {
+        value.textContent = shown;
+      }
       block.append(nameEl, value);
       if (actual && actual !== scheduled) {
         const live = document.createElement('small');
@@ -636,8 +718,17 @@
     const current = document.createElement('div');
     current.className = 'run-current-summary';
     const position = document.createElement('strong');
-    position.textContent = valueFor(data, ['CPOS', 'currentPosition']) || 'Current position unavailable';
+    const positionText = valueFor(data, ['CPOS', 'currentPosition']) || 'Current position unavailable';
+    const delayMatch = /\(?\s*Delay:\s*(\d{1,2}):(\d{2})\s*\)?/i.exec(positionText);
+    position.textContent = delayMatch ? positionText.replace(delayMatch[0], '').trim() : positionText;
     current.appendChild(position);
+    if (delayMatch) {
+      const minutes = Number(delayMatch[1]) * 60 + Number(delayMatch[2]);
+      const pill = document.createElement('span');
+      pill.className = 'delay-pill ' + (minutes <= 5 ? 'on-time' : minutes <= 30 ? 'late' : 'very-late');
+      pill.textContent = minutes <= 5 ? 'On time' : `Running ${minutes >= 60 ? `${Math.floor(minutes / 60)}h ` : ''}${minutes % 60} min late`;
+      current.appendChild(pill);
+    }
     const updateText = valueFor(data, ['LUPDFULL', 'LASTUPD', 'LTIME']);
     if (updateText) {
       const updated = document.createElement('span');
@@ -761,7 +852,8 @@
     const objects = rows.filter(row => row && typeof row === 'object');
     if (objects.length) {
       objects.slice(0, 100).forEach((row, index) => {
-        appendTrainCard(container, row, index, fields);
+        if (view === 'between') appendBetweenCard(container, row, index);
+        else appendTrainCard(container, row, index, fields);
       });
       if (objects.length > 100) {
         const more = document.createElement('p');
@@ -909,13 +1001,19 @@
     return `/api/station/${encodeURIComponent(code)}?${query}`;
   }, () => $('stationMode').value === 'live' ? 'station-board' : 'station-details');
 
+  function goTo(id) {
+    if (window.TrainTabs) window.TrainTabs.show(id);
+    else $(id).scrollIntoView({ behavior: 'smooth' });
+  }
+
   function selectTrainAndNavigate(trainNo, section) {
     if (section === 'schedule') {
       fields.scheduleTrain.value = trainNo;
+      goTo('schedule');
       $('scheduleForm').requestSubmit();
     } else {
       fields.runningTrain.value = trainNo;
-      $('running').scrollIntoView({ behavior: 'smooth' });
+      goTo('running');
       $('runningForm').requestSubmit();
     }
   }
@@ -934,7 +1032,7 @@
     const trainNo = button.dataset.train;
     if (button.dataset.action === 'schedule' || button.dataset.action === 'coach') {
       fields.scheduleTrain.value = trainNo;
-      $('schedule').scrollIntoView({ behavior: 'smooth' });
+      goTo('schedule');
       if (button.dataset.action === 'coach') $('coachButton').click();
       else $('scheduleForm').requestSubmit();
       return;
@@ -943,7 +1041,7 @@
       fields.runningTrain.value = trainNo;
       const startDate = new Date(button.dataset.startDate || '');
       if (!Number.isNaN(startDate.getTime())) fields.runningDate.value = localDateValue(startDate);
-      $('running').scrollIntoView({ behavior: 'smooth' });
+      goTo('running');
       $('runningForm').requestSubmit();
     }
   });

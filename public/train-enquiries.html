@@ -36,7 +36,10 @@
       <h1>Train <span>Enquiries</span></h1>
       <p>Find trains, schedules, coach position, running details and station information.</p>
     </header>
-    <p class="privacy" role="note">Live enquiries use the NTES service through this app's backend. Results can be delayed, incomplete, or unavailable. Confirm time-sensitive information with official railway channels.</p>
+    <details class="info-note">
+      <summary data-icon="info">About live data</summary>
+      <p>Live enquiries use the NTES service through this app's backend. Results can be delayed, incomplete, or unavailable. Confirm time-sensitive information with official railway channels.</p>
+    </details>
     <p id="pageMessage" class="message" role="status" aria-live="polite"></p>
 
     <nav class="feature-nav section-jump" aria-label="Train enquiry sections">
@@ -154,6 +157,8 @@
   <script src="navigation.js"></script>
   <script src="tabbar.js"></script>
   <script src="pwa.js"></script>
+  <script src="train-tabs.js"></script>
+  <script src="train-extras.js"></script>
   <script src="train-enquiries.js"></script>
 </body>
 </html>

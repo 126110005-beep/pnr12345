@@ -22,6 +22,8 @@ const APP_ASSETS = [
   '/navigation.js',
   '/pwa.js',
   '/tabbar.js',
+  '/train-tabs.js',
+  '/train-extras.js',
   '/pnr-extract.js',
   '/share-import.js',
   '/manifest.webmanifest',

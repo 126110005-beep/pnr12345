@@ -77,3 +77,74 @@
   .status-page .meta dt { font-size: 10px; }
   .status-page .meta dd { font-size: 14px; overflow-wrap: anywhere; }
 }
+
+/* ---------- Train enquiries: segmented tabs ---------- */
+.has-train-tabs .section-jump { display: flex; align-items: center; gap: 8px; padding: 6px; }
+.has-train-tabs .section-jump .jump-menu { display: none; }
+.seg-tabs {
+  display: flex; flex: 1 1 auto; gap: 6px; min-width: 0; overflow-x: auto; padding: 2px; scrollbar-width: none; scroll-snap-type: x proximity;
+}
+.seg-tabs::-webkit-scrollbar { display: none; }
+.seg-tab {
+  flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; scroll-snap-align: center;
+  font: inherit; font-size: 13px; font-weight: 800; color: #b9c8e0; white-space: nowrap;
+  background: transparent; border: 1px solid transparent; border-radius: 12px; cursor: pointer;
+}
+.seg-tab:hover { color: #fff; background: rgba(255, 255, 255, 0.07); }
+.seg-tab.active { color: #1c1405; background: linear-gradient(135deg, #efd18b, #c99e52); border-color: rgba(255, 235, 182, 0.72); }
+.seg-tab:focus-visible { outline: 3px solid #ffe08a; outline-offset: 2px; }
+.has-train-tabs .section-jump .mini-btn { flex: none; margin: 0; }
+@media (max-width: 560px) {
+  .has-train-tabs .section-jump .mini-btn { width: 44px; padding: 0; }
+  .has-train-tabs .section-jump .mini-btn .ui-icon-label { display: none; }
+}
+.wrap > .panel[hidden] { display: none; }
+
+/* ---------- Info note, date chips, recents ---------- */
+.info-note { margin: 0 2px 12px; color: #b9c8e0; font-size: 13px; }
+.info-note summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; color: #c9d5ea; font-weight: 700; }
+.info-note p { margin: 6px 0 0; padding: 10px 12px; line-height: 1.5; background: rgba(255, 255, 255, 0.05); border-radius: 10px; }
+.date-chips, .recent-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 12px; }
+.recent-chips span { color: #667085; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; }
+.chip-btn {
+  min-height: 36px; padding: 0 13px; font: inherit; font-size: 13px; font-weight: 700; color: #14284b;
+  background: #efe6cf; border: 1px solid #d8c8a2; border-radius: 999px; cursor: pointer;
+}
+.chip-btn:hover { background: #f5ecd6; }
+.chip-btn:focus-visible { outline: 3px solid #ffe08a; outline-offset: 2px; }
+.recent-chips:empty { display: none; }
+
+/* ---------- Running status polish ---------- */
+.delay-pill { display: inline-block; margin-top: 8px; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; }
+.delay-pill.on-time { color: #0b5d36; background: #d9f5e5; }
+.delay-pill.late { color: #7a4b00; background: #fff0cc; }
+.delay-pill.very-late { color: #9b1c12; background: #fde4e0; }
+.run-time-block strong, .run-timing strong { display: block; }
+.run-date { display: block; margin-top: 1px; color: #667085; font-size: 11px; font-weight: 700; }
+.train-page.has-train-tabs .section-jump {
+  flex-wrap: nowrap; background: rgba(9, 20, 38, 0.94);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.train-page.has-train-tabs .seg-tabs { flex: 1 1 0; }
+.train-page.has-train-tabs .section-jump .mini-btn { width: 44px; padding: 0; }
+.train-page.has-train-tabs .section-jump .mini-btn .ui-icon-label { display: none; }
+@media (min-width: 721px) {
+  .train-page.has-train-tabs .section-jump .mini-btn { width: auto; padding: 0 14px; }
+  .train-page.has-train-tabs .section-jump .mini-btn .ui-icon-label { display: inline-block; }
+}
+
+/* ---------- Trains between stations: trip cards ---------- */
+.trip-card { position: relative; }
+.trip-type { display: inline-block; margin: -2px 0 10px; padding: 2px 10px; border-radius: 999px; color: #14284b; background: #e7edf7; font-size: 12px; font-weight: 800; }
+.trip-times { display: grid; grid-template-columns: minmax(0, 1fr) minmax(64px, auto) minmax(0, 1fr); align-items: center; gap: 8px; margin: 4px 0 12px; }
+.trip-end strong { display: block; color: #14284b; font-size: 24px; letter-spacing: 0.01em; line-height: 1.1; }
+.trip-end span { display: block; margin-top: 3px; color: #667085; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; overflow-wrap: anywhere; }
+.trip-end.finish { text-align: right; }
+.trip-duration { display: grid; justify-items: center; gap: 4px; color: #667085; font-size: 12px; font-weight: 800; }
+.trip-duration i { position: relative; width: 100%; min-width: 56px; height: 2px; background: repeating-linear-gradient(90deg, #d0aa62 0 6px, transparent 6px 10px); }
+.trip-duration i::after { content: ''; position: absolute; right: -2px; top: -3px; width: 8px; height: 8px; border-top: 2px solid #d0aa62; border-right: 2px solid #d0aa62; transform: rotate(45deg); }
+.trip-days { display: flex; gap: 5px; margin-bottom: 10px; }
+.trip-days span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: #98a2b3; background: #eceae3; font-size: 11px; font-weight: 800; }
+.trip-days span.on { color: #fff; background: #14284b; }
+.trip-classes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.trip-classes span { padding: 2px 9px; border: 1px solid #d8c8a2; border-radius: 8px; background: #f5efdf; color: #14284b; font-size: 12px; font-weight: 800; }
