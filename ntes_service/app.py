@@ -7,7 +7,7 @@ import os
 import re
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
@@ -122,6 +122,25 @@ def schedule(train_no):
         return fail(e)
 
 
+IST = timezone(timedelta(hours=5, minutes=30))
+MAX_RUN_DAYS = 4       # the longest trains are still running on their fourth day
+RUN_SEARCH_SECONDS = 40  # do not keep trying older days when NTES is slow
+
+
+class NoRunFound(NTESError):
+    """NTES answered, but the train has no run on any of the days we checked."""
+
+
+def now_ist():
+    """Railway dates are Indian dates; the server clock is usually UTC."""
+    return datetime.now(IST)
+
+
+def _has_run(data):
+    # On days a train does not run NTES returns an almost empty record, not an error.
+    return isinstance(data, dict) and bool(data.get("STNS"))
+
+
 def _not_started(data):
     return str(data.get("CPOS", "")).lower().startswith("yet to start")
 
@@ -134,27 +153,39 @@ def _finished(data):
 def live_for(train_no, date_arg):
     """Live status for a given date, or the most useful current run if none is given.
 
-    Without a date we look at today's and yesterday's runs and prefer one that is
-    running now, then one that is about to start, then one that has just finished.
+    Without a date we go back day by day from today (Indian time) and prefer the
+    latest run that is moving now, then one about to start, then the last finished one.
     """
     if date_arg:
         return client.live_status(train_no, ntes_date(date_arg))
-    today = datetime.now()
-    runs = []
-    for day in (today, today - timedelta(days=1)):
+    today = now_ist()
+    started = time.monotonic()
+    waiting = finished = error = None
+    answered = False
+    for days_ago in range(MAX_RUN_DAYS):
+        if days_ago and time.monotonic() - started > RUN_SEARCH_SECONDS:
+            break
+        day = today - timedelta(days=days_ago)
         try:
-            runs.append(client.live_status(train_no, ntes_date(day.strftime("%d-%m-%Y"))))
-        except NTESError:
+            data = client.live_status(train_no, ntes_date(day.strftime("%d-%m-%Y")))
+        except NTESError as e:
+            error = e
             continue
-    if not runs:
-        raise NTESError("No running instance found for this train.")
-    for data in runs:
-        if not _not_started(data) and not _finished(data):
-            return data
-    for data in runs:
+        answered = True
+        if not _has_run(data):
+            continue
         if _not_started(data):
+            waiting = waiting or data
+        elif _finished(data):
+            finished = data
+            break  # older runs of this train have finished too
+        else:
             return data
-    return runs[0]
+    if waiting or finished:
+        return waiting or finished
+    if error and not answered:
+        raise error
+    raise NoRunFound("No recent run was found for this train. Pick a date to check another day.")
 
 
 @app.get("/live/<train_no>")
@@ -165,6 +196,8 @@ def live(train_no):
         return ok(live_for(train_no, request.args.get("date") or ""))
     except ValueError as e:
         return fail(e, 400)
+    except NoRunFound as e:
+        return fail(e, 404)
     except NTESError as e:
         return fail(e)
 

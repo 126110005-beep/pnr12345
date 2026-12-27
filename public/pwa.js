@@ -41,8 +41,15 @@
 
   if ('serviceWorker' in navigator) {
     let reloadingForUpdate = false;
+    // Never reload over someone's work: once they have touched the page (or it was opened by a
+    // share, which can only be read once) the new version simply loads on the next page open.
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let pageInUse = new URLSearchParams(window.location.search).has('share');
+    ['pointerdown', 'keydown', 'input'].forEach(type => {
+      document.addEventListener(type, () => { pageInUse = true; }, { capture: true, passive: true });
+    });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloadingForUpdate) return;
+      if (reloadingForUpdate || !hadController || pageInUse) return;
       reloadingForUpdate = true;
       window.location.reload();
     });

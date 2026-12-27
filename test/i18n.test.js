@@ -32,6 +32,7 @@ test('patterned dynamic text is translated with the right numbers', () => {
   assert.equal(translateText('Step 2 of 5: Check the journey'), 'चरण 2/5: यात्रा जाँचें');
   assert.equal(translateText('Running 25 min late'), '25 मिनट देरी से चल रही है');
   assert.equal(translateText('Running 1 h 35 min late'), '1 घंटे 35 मिनट देरी से चल रही है');
+  assert.equal(translateText('Arrived 2 h 25 min late'), '2 घंटे 25 मिनट देरी से पहुँची');
   assert.equal(translateText('Journey in 3 days'), 'यात्रा में 3 दिन बाकी');
   assert.equal(translateText('Platform 6'), 'प्लेटफ़ॉर्म 6');
 });

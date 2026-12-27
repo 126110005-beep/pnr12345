@@ -52,7 +52,7 @@ test('manifest declares a WhatsApp-compatible share target', () => {
 });
 
 test('service worker handles the share POST and caches the share scripts', () => {
-  const sw = fs.readFileSync(path.join(__dirname, '../public/service-worker.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(__dirname, '../service-worker.template.js'), 'utf8');
   assert.match(sw, /pathname === '\/share-target'/);
   assert.match(sw, /'\/share-import\.js'/);
   assert.match(sw, /'\/pnr-extract\.js'/);

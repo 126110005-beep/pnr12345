@@ -316,3 +316,4 @@ button:active:not(:disabled), .btn:active, .button:active { transform: scale(0.9
 .run-progress p { margin: 0; color: #3e4a60; font-size: 13px; font-weight: 700; }
 .run-platform-tag { grid-column: 1 / -1; width: fit-content; padding: 1px 8px; color: #14284b; background: #e7edf7; border-radius: 999px; font-size: 11px; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .run-progress-fill { transition: none; } }
+.run-hero-notice { width: fit-content; margin-top: 4px; padding: 6px 10px; color: #5c3300; background: #fff0d1; border-radius: 8px; font-size: 13px; font-weight: 700; }

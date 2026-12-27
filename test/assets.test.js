@@ -26,7 +26,7 @@ test('every local script, stylesheet, image and link in each page exists', () =>
 });
 
 test('every file in the offline precache list exists', () => {
-  const worker = fs.readFileSync(path.join(publicDir, 'service-worker.js'), 'utf8');
+  const worker = fs.readFileSync(path.join(publicDir, '..', 'service-worker.template.js'), 'utf8');
   const list = /APP_ASSETS\s*=\s*\[([\s\S]*?)\]/.exec(worker);
   assert.ok(list, 'APP_ASSETS list must be present');
   const entries = [...list[1].matchAll(/'([^']+)'/g)].map(match => match[1]);
@@ -47,7 +47,7 @@ test('pages that use shared scripts and styles load them', () => {
 });
 
 test('every precached file is also referenced by a page or the worker itself', () => {
-  const worker = fs.readFileSync(path.join(publicDir, 'service-worker.js'), 'utf8');
+  const worker = fs.readFileSync(path.join(publicDir, '..', 'service-worker.template.js'), 'utf8');
   const all = pages.map(page => fs.readFileSync(path.join(publicDir, page), 'utf8')).join('\n');
   const entries = [...(/APP_ASSETS\s*=\s*\[([\s\S]*?)\]/.exec(worker)[1]).matchAll(/'\/([^']+)'/g)].map(m => m[1]);
   const sources = fs.readdirSync(publicDir).filter(n => /\.(js|css)$/.test(n))
@@ -56,4 +56,17 @@ test('every precached file is also referenced by a page or the worker itself', (
     assert.ok(all.includes(entry) || sources.includes(entry),
       `${entry} is precached but no page loads it`);
   }
+});
+
+test('the service worker template is not in public, where Vercel would serve it unversioned', () => {
+  assert.equal(fs.existsSync(path.join(publicDir, 'service-worker.js')), false);
+  const config = JSON.parse(fs.readFileSync(path.join(publicDir, '..', 'vercel.json'), 'utf8'));
+  assert.equal(config.functions['server.js'].includeFiles, 'service-worker.template.js');
+});
+
+test('Vercel adds the security headers to static pages as well as API routes', () => {
+  const config = JSON.parse(fs.readFileSync(path.join(publicDir, '..', 'vercel.json'), 'utf8'));
+  const rule = config.headers.find(entry => entry.source === '/(.*)');
+  assert.deepEqual(rule.headers.map(header => header.key).sort(),
+    ['Permissions-Policy', 'Referrer-Policy', 'X-Content-Type-Options', 'X-Frame-Options']);
 });

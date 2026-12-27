@@ -401,32 +401,53 @@
     return true;
   }
 
+  // What the banner may claim. "On time" is only said when NTES actually reports a delay figure.
+  function runState(data) {
+    const position = valueFor(data, ['CPOS', 'currentPosition']);
+    if (Number(valueFor(data, ['ISCANCEL'])) > 0) return { tone: 'very-late', headline: 'Cancellation reported', moving: false };
+    if (!position) return { tone: 'wait', headline: 'No live position for this date', moving: false };
+    if (/yet to start/i.test(position)) return { tone: 'wait', headline: 'Not started yet', moving: false };
+
+    const written = /Delay:\s*(\d{1,2}):(\d{2})/i.exec(position);
+    const reported = valueFor(data, ['LDEL']);
+    const minutes = written ? Number(written[1]) * 60 + Number(written[2])
+      : /^-?\d+$/.test(reported) ? Number(reported) : null;
+    const code = valueFor(data, ['LSTN']).toUpperCase();
+    const arrived = /^arrived/i.test(position) && code !== '' && code === valueFor(data, ['DSTN']).toUpperCase();
+    const verb = arrived ? 'Arrived' : 'Running';
+    if (minutes === null) return { tone: 'wait', headline: arrived ? 'Arrived' : 'Running, delay not reported', moving: !arrived };
+    if (minutes <= 5) return { tone: 'on-time', headline: `${verb} on time`, moving: !arrived };
+    const length = [minutes >= 60 ? `${Math.floor(minutes / 60)} h` : '', minutes % 60 ? `${minutes % 60} min` : ''].filter(Boolean).join(' ');
+    return { tone: minutes <= 30 ? 'late' : 'very-late', headline: `${verb} ${length} late`, moving: !arrived };
+  }
+
   // Big at-a-glance answer: how late the train is, where it is and what comes next.
   function buildRunHero(data) {
     const hero = document.createElement('section');
     hero.className = 'run-hero';
     const positionText = valueFor(data, ['CPOS', 'currentPosition']) || '';
-    const notStarted = /yet to start/i.test(positionText);
-    const delayMatch = /Delay:\s*(\d{1,2}):(\d{2})/i.exec(positionText);
-    const minutes = delayMatch ? Number(delayMatch[1]) * 60 + Number(delayMatch[2]) : Number(valueFor(data, ['LDEL'])) || 0;
-
+    const state = runState(data);
+    hero.dataset.tone = state.tone;
     const headline = document.createElement('strong');
     headline.className = 'run-hero-main';
-    const tone = notStarted ? 'wait' : minutes <= 5 ? 'on-time' : minutes <= 30 ? 'late' : 'very-late';
-    hero.dataset.tone = tone;
-    headline.textContent = notStarted ? 'Not started yet'
-      : minutes <= 5 ? 'Running on time'
-        : `Running ${[minutes >= 60 ? `${Math.floor(minutes / 60)} h` : '', minutes % 60 ? `${minutes % 60} min` : ''].filter(Boolean).join(' ')} late`;
+    headline.textContent = state.headline;
     hero.appendChild(headline);
 
     const detail = document.createElement('span');
     detail.className = 'run-hero-detail';
-    const clean = positionText.replace(/\(?\s*Delay:\s*\d{1,2}:\d{2}\s*\)?/i, '').trim();
+    const clean = positionText.replace(/\(?\s*(?:Delay:\s*\d{1,2}:\d{2}|On Time)\s*\)?\s*$/i, '').trim();
     // The next station the train actually stops at (NTES's own next station can be a pass-through).
     const nextHalt = upcomingHalts(rowsFor(data, ['STNS']), valueFor(data, ['LSTN']))[0];
     const next = nextHalt ? (valueFor(nextHalt, ['SN']) || valueFor(nextHalt, ['SC'])) : '';
-    detail.textContent = [clean, !notStarted && next ? `Next stop: ${next}` : ''].filter(Boolean).join(' · ');
+    detail.textContent = [clean, state.moving && next ? `Next stop: ${next}` : ''].filter(Boolean).join(' · ');
     hero.appendChild(detail);
+    const notice = valueFor(data, ['EXCP']).replace(/^\[|\]$/g, '').replace(/\s+/g, ' ').trim();
+    if (notice) {
+      const alert = document.createElement('span');
+      alert.className = 'run-hero-notice';
+      alert.textContent = notice;
+      hero.appendChild(alert);
+    }
     const badge = document.createElement('span');
     badge.className = 'data-badge';
     badge.textContent = 'Live from NTES · may be delayed by a few minutes';
@@ -663,6 +684,11 @@
     appendRunDateTabs(header, selectedDate);
 
     header.appendChild(buildRunHero(data));
+    if (!rowsFor(data, ['STNS']).length) {
+      // No run on this date: keep the date tabs so another day can be picked.
+      container.appendChild(header);
+      return false;
+    }
     appendProgress(header, data);
     appendUpcoming(header, data);
 
@@ -682,13 +708,6 @@
     const delayMatch = /\(?\s*Delay:\s*(\d{1,2}):(\d{2})\s*\)?/i.exec(positionText);
     position.textContent = delayMatch ? positionText.replace(delayMatch[0], '').trim() : positionText;
     current.appendChild(position);
-    if (delayMatch) {
-      const minutes = Number(delayMatch[1]) * 60 + Number(delayMatch[2]);
-      const pill = document.createElement('span');
-      pill.className = 'delay-pill ' + (minutes <= 5 ? 'on-time' : minutes <= 30 ? 'late' : 'very-late');
-      pill.textContent = minutes <= 5 ? 'On time' : `Running ${minutes >= 60 ? `${Math.floor(minutes / 60)}h ` : ''}${minutes % 60} min late`;
-      current.appendChild(pill);
-    }
     const updateText = valueFor(data, ['LUPDFULL', 'LASTUPD', 'LTIME']);
     if (updateText) {
       const updated = document.createElement('span');
@@ -734,7 +753,7 @@
     const empty = document.createElement('p');
     empty.className = 'empty-result';
     const messages = {
-      running: 'Live running details are not available for this train.',
+      running: 'NTES has no running details for this train on this date. Try another date above.',
     };
     empty.textContent = messages[view] || 'No useful train information was found. Check your details and try again.';
     container.appendChild(empty);

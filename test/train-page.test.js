@@ -91,3 +91,35 @@ test('distance covered is unavailable when NTES gives no usable distances', () =
   assert.equal(distanceCovered({}), null);
   assert.equal(distanceCovered(run({ TTLDIST: 0, STNS: [{ SC: 'CDG', DIST: 0 }] })), null);
 });
+
+const stateStart = source.indexOf('  function runState(');
+const stateEnd = source.indexOf('  function buildRunHero(', stateStart);
+assert.ok(stateStart >= 0 && stateEnd > stateStart, 'runState must be present');
+const stateSource = source.slice(stateStart, source.lastIndexOf('\n  }\n', stateEnd) + 5);
+const { runState } = new Function(`${helperSource}\n${stateSource}\nreturn { runState };`)();
+const headline = data => runState(data).headline;
+
+test('the banner only says "on time" when NTES reports a delay figure', () => {
+  assert.equal(headline({ CPOS: 'Departed from X at 01:04', LDEL: '1', LSTN: 'X', DSTN: 'NDLS' }), 'Running on time');
+  assert.equal(headline({ CPOS: 'Departed from X at 01:04', LSTN: 'X', DSTN: 'NDLS' }), 'Running, delay not reported');
+  assert.equal(headline({}), 'No live position for this date');
+});
+
+test('delays come from the position text or the delay field', () => {
+  assert.equal(headline({ CPOS: 'Departed from Y (Delay: 00:33)', LDEL: '33', LSTN: 'Y', DSTN: 'CDG' }), 'Running 33 min late');
+  assert.equal(headline({ CPOS: 'Departed from Y', LDEL: '69', LSTN: 'Y', DSTN: 'ASR' }), 'Running 1 h 9 min late');
+});
+
+test('a finished train is described as arrived, not running', () => {
+  const done = { CPOS: 'Arrived at NEW DELHI(NDLS) at 12:30 (Delay: 02:25)', LDEL: '145', LSTN: 'NDLS', DSTN: 'NDLS' };
+  assert.equal(headline(done), 'Arrived 2 h 25 min late');
+  assert.equal(runState(done).moving, false);
+  assert.equal(headline({ ...done, CPOS: 'Arrived at NEW DELHI(NDLS) at 10:05 (On Time)', LDEL: '0' }), 'Arrived on time');
+  assert.equal(headline({ ...done, LSTN: 'GTL', CPOS: 'Arrived at GUNTAKAL (Delay: 00:19)', LDEL: '19' }), 'Running 19 min late');
+});
+
+test('waiting and cancelled trains are never shown as on time', () => {
+  assert.equal(headline({ CPOS: 'Yet to start from its source', LDEL: '0' }), 'Not started yet');
+  assert.equal(headline({ CPOS: 'Yet to start from its source', LDEL: '0', ISCANCEL: 1 }), 'Cancellation reported');
+  assert.equal(headline({ CPOS: 'Departed from X', LDEL: '0', ISCANCEL: 0, LSTN: 'X', DSTN: 'Z' }), 'Running on time');
+});

@@ -1,8 +1,9 @@
 import os
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import patch
 
-from app import app, client
+from app import IST, app, client, now_ist
 from ntes import NTESError
 
 
@@ -88,9 +89,10 @@ class InputValidationTests(unittest.TestCase):
 
 
 class CurrentRunTests(unittest.TestCase):
-    RUNNING = {"CPOS": "Departed from UMB at 13:05", "LSTN": "UMB", "DSTN": "NDLS"}
-    WAITING = {"CPOS": "Yet to start from its source", "LSTN": "", "DSTN": "NDLS"}
-    FINISHED = {"CPOS": "Arrived at NEW DELHI(NDLS) at 15:21", "LSTN": "NDLS", "DSTN": "NDLS"}
+    STOPS = [{"SC": "CDG"}, {"SC": "NDLS"}]
+    RUNNING = {"STNS": STOPS, "CPOS": "Departed from UMB at 13:05", "LSTN": "UMB", "DSTN": "NDLS"}
+    WAITING = {"STNS": STOPS, "CPOS": "Yet to start from its source", "LSTN": "", "DSTN": "NDLS"}
+    FINISHED = {"STNS": STOPS, "CPOS": "Arrived at NEW DELHI(NDLS) at 15:21", "LSTN": "NDLS", "DSTN": "NDLS"}
 
     def pick(self, today, yesterday):
         results = iter([today, yesterday])
@@ -120,6 +122,48 @@ class CurrentRunTests(unittest.TestCase):
             with patch.object(client, "live_status", side_effect=NTESError("none")):
                 response = app.test_client().get("/live/12046")
         self.assertEqual(response.status_code, 502)
+
+
+class RunSearchTests(unittest.TestCase):
+    """Runs keyed by how many days ago they started; EMPTY is what NTES sends on a non-running day."""
+    EMPTY = {"AlertMsg": "", "AlertMsgHindi": "", "SchType": "WTT"}
+    # 01:00 on 28 Dec in India is still 27 Dec in UTC.
+    NOW = datetime(2026, 12, 27, 19, 30, tzinfo=timezone.utc)
+
+    def search(self, by_date):
+        asked = []
+
+        def fake(train_no, date):
+            asked.append(date)
+            return by_date.get(date, self.EMPTY)
+
+        with patch.dict(os.environ, {"NTES_SERVICE_TOKEN": ""}):
+            with patch("app.now_ist", return_value=self.NOW.astimezone(IST)):
+                with patch.object(client, "live_status", side_effect=fake):
+                    return app.test_client().get("/live/12301"), asked
+
+    def test_today_is_the_indian_date_even_when_the_server_runs_on_utc(self):
+        response, asked = self.search({"28-Dec-2026": CurrentRunTests.RUNNING})
+        self.assertEqual(asked, ["28-Dec-2026"])
+        self.assertEqual(response.get_json(), {"data": CurrentRunTests.RUNNING})
+        self.assertEqual(now_ist().utcoffset().total_seconds(), 5.5 * 3600)
+
+    def test_a_non_running_day_does_not_hide_the_run_that_is_about_to_start(self):
+        response, _ = self.search({"28-Dec-2026": CurrentRunTests.WAITING, "26-Dec-2026": CurrentRunTests.FINISHED})
+        self.assertEqual(response.get_json(), {"data": CurrentRunTests.WAITING})
+
+    def test_a_long_distance_train_that_left_three_days_ago_is_found(self):
+        response, asked = self.search({"25-Dec-2026": CurrentRunTests.RUNNING})
+        self.assertEqual(response.get_json(), {"data": CurrentRunTests.RUNNING})
+        self.assertEqual(len(asked), 4)
+
+    def test_the_search_stops_once_a_finished_run_is_seen(self):
+        _, asked = self.search({"28-Dec-2026": CurrentRunTests.WAITING, "27-Dec-2026": CurrentRunTests.FINISHED})
+        self.assertEqual(asked, ["28-Dec-2026", "27-Dec-2026"])
+
+    def test_a_train_with_no_recent_run_is_not_found(self):
+        response, _ = self.search({})
+        self.assertEqual(response.status_code, 404)
 
 
 if __name__ == "__main__":

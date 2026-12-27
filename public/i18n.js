@@ -141,6 +141,12 @@
   "Data marked as dynamic is subject to change. Confirm time-sensitive information with official railway channels.": "‘डायनामिक’ चिह्नित डेटा बदल सकता है। समय-संवेदनशील जानकारी की पुष्टि आधिकारिक रेलवे माध्यमों से करें।",
   "Not started yet": "अभी शुरू नहीं हुई",
   "Running on time": "समय पर चल रही है",
+  "Arrived on time": "समय पर पहुँची",
+  "Arrived": "पहुँच गई",
+  "Running, delay not reported": "चल रही है, देरी की जानकारी नहीं",
+  "No live position for this date": "इस तारीख की लाइव स्थिति उपलब्ध नहीं",
+  "Cancellation reported": "रद्द होने की सूचना",
+  "NTES has no running details for this train on this date. Try another date above.": "NTES के पास इस तारीख के लिए इस ट्रेन की जानकारी नहीं है। ऊपर से दूसरी तारीख चुनें।",
   "Yet to start from its source": "अपने शुरुआती स्टेशन से अभी चली नहीं",
   "Start date": "शुरू होने की तारीख",
   "Refresh": "ताज़ा करें",
@@ -186,10 +192,10 @@
       const word = { confirmed: 'कन्फ़र्म', waitlisted: 'प्रतीक्षा सूची में', rac: 'RAC', cancelled: 'रद्द' }[m[2].toLowerCase()];
       return `${m[1]} ${word}`;
     }
-    if ((m = /^Running (?:(\d+) h)? ?(?:(\d+) min)? ?late$/.exec(key))) {
-      const hours = m[1] ? `${m[1]} घंटे ` : '';
-      const mins = m[2] ? `${m[2]} मिनट ` : '';
-      return `${hours}${mins}देरी से चल रही है`.trim();
+    if ((m = /^(Running|Arrived) (?:(\d+) h)? ?(?:(\d+) min)? ?late$/.exec(key))) {
+      const hours = m[2] ? `${m[2]} घंटे ` : '';
+      const mins = m[3] ? `${m[3]} मिनट ` : '';
+      return `${hours}${mins}${m[1] === 'Arrived' ? 'देरी से पहुँची' : 'देरी से चल रही है'}`;
     }
     if ((m = /^Updated (.+)$/.exec(key))) return `अपडेट: ${m[1]}`;
     if ((m = /^Last updated: (.+)$/.exec(key))) return `अंतिम अपडेट: ${m[1]}`;

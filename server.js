@@ -12,6 +12,7 @@ const railEnquiries = require('./rail-enquiries');
 const { stationNames, getStationMetadata } = railEnquiries;
 
 const app = express();
+app.disable('x-powered-by');
 // Vercel and most hosts sit behind one proxy; needed for a correct req.ip.
 app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
@@ -78,8 +79,10 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', mock: USE_MOCK });
 });
 
+// The template lives outside public/ on purpose: Vercel serves public/ straight from its CDN,
+// which would skip this route and leave the version placeholder unfilled.
 app.get('/service-worker.js', (req, res, next) => {
-  fs.readFile(path.join(__dirname, 'public', 'service-worker.js'), 'utf8', (error, source) => {
+  fs.readFile(path.join(__dirname, 'service-worker.template.js'), 'utf8', (error, source) => {
     if (error) return next(error);
 
     const version = (process.env.VERCEL_GIT_COMMIT_SHA
@@ -314,7 +317,8 @@ async function fetchPnr(pnr) {
     data = normalize(pnr, raw);
   }
   rememberPnr(pnr, data);
-  await setCached(`pnr:${pnr}`, data, CACHE_MS);
+  // Sample data must never reach the shared database: production may read from the same one.
+  if (!USE_MOCK) await setCached(`pnr:${pnr}`, data, CACHE_MS);
   return data;
 }
 
@@ -332,7 +336,7 @@ app.get('/api/pnr/:pnr', pnrRateLimit, async (req, res) => {
   }
   if (hit) cache.delete(pnr);
 
-  if (req.query.refresh !== '1') {
+  if (!USE_MOCK && req.query.refresh !== '1') {
     const tursoHit = await getCached(`pnr:${pnr}`);
     if (tursoHit) {
       rememberPnr(pnr, tursoHit);
