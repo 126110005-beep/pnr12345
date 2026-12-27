@@ -70,9 +70,12 @@ test('WhatsApp format is compact and keeps station codes for all date/station/ti
     };
     const text = shareText(data, 'Test Passenger', '9876543210');
 
-    assert.ok(text.startsWith('*PNR:* 1234567890\n*Train:* 12958\n*Class:* 3rd AC\n*Berths:* 2\n\n'));
+    assert.ok(text.startsWith('*PNR:* 1234567890\n*Train:* 12958\n*Class:* 3rd AC\n*No. of berths:* 2\n*Name:* Test Passenger\n*Mobile:* 9876543210\n\n'));
     assert.ok(text.includes('*To:* Ahmedabad\n_WR | ADI_'));
-    assert.ok(text.includes('*Name:* Test Passenger\n*Mobile:* 9876543210'));
+    const originIndex = text.indexOf('*Origin:*') >= 0
+      ? text.indexOf('*Origin:*')
+      : text.indexOf('*Origin/boarding:*');
+    assert.ok(text.indexOf('*Name:* Test Passenger') < originIndex);
     assert.doesNotMatch(text, /Zone:|Division:|NORTHERN RAILWAY|CENTRAL RAILWAY|WESTERN RAILWAY|BHUSAVAL/);
     if (sameDate && sameStation && sameTime) {
       assert.ok(text.includes('*Origin/boarding:* New Delhi · 27.12.26 · 20:00\n_NR | DLI_'));
