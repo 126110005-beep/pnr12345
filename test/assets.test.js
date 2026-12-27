@@ -1,0 +1,59 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const publicDir = path.join(__dirname, '..', 'public');
+const pages = fs.readdirSync(publicDir).filter(name => name.endsWith('.html'));
+
+function localReferences(html) {
+  const refs = [];
+  for (const match of html.matchAll(/(?:href|src)="([^"#]+)"/g)) {
+    const value = match[1];
+    if (/^(?:[a-z]+:|\/\/|mailto:|tel:)/i.test(value)) continue;
+    refs.push(value.split('?')[0]);
+  }
+  return refs;
+}
+
+test('every local script, stylesheet, image and link in each page exists', () => {
+  for (const page of pages) {
+    const html = fs.readFileSync(path.join(publicDir, page), 'utf8');
+    for (const ref of localReferences(html)) {
+      assert.ok(fs.existsSync(path.join(publicDir, ref)), `${page} references missing file ${ref}`);
+    }
+  }
+});
+
+test('every file in the offline precache list exists', () => {
+  const worker = fs.readFileSync(path.join(publicDir, 'service-worker.js'), 'utf8');
+  const list = /APP_ASSETS\s*=\s*\[([\s\S]*?)\]/.exec(worker);
+  assert.ok(list, 'APP_ASSETS list must be present');
+  const entries = [...list[1].matchAll(/'([^']+)'/g)].map(match => match[1]);
+  assert.ok(entries.length > 10);
+  for (const entry of entries) {
+    const file = entry === '/' ? 'index.html' : entry.replace(/^\//, '').split('?')[0];
+    assert.ok(fs.existsSync(path.join(publicDir, file)), `service worker precaches missing file ${entry}`);
+  }
+});
+
+test('pages that use shared scripts and styles load them', () => {
+  for (const page of ['index.html', 'requisition.html', 'train-enquiries.html']) {
+    const html = fs.readFileSync(path.join(publicDir, page), 'utf8');
+    assert.match(html, /theme\.css/, `${page} should load the theme styles`);
+    assert.match(html, /theme\.js/, `${page} should load the theme script`);
+    assert.match(html, /tabbar\.js/, `${page} should show the phone tab bar`);
+  }
+});
+
+test('every precached file is also referenced by a page or the worker itself', () => {
+  const worker = fs.readFileSync(path.join(publicDir, 'service-worker.js'), 'utf8');
+  const all = pages.map(page => fs.readFileSync(path.join(publicDir, page), 'utf8')).join('\n');
+  const entries = [...(/APP_ASSETS\s*=\s*\[([\s\S]*?)\]/.exec(worker)[1]).matchAll(/'\/([^']+)'/g)].map(m => m[1]);
+  const sources = fs.readdirSync(publicDir).filter(n => /\.(js|css)$/.test(n))
+    .map(n => fs.readFileSync(path.join(publicDir, n), 'utf8')).join('\n');
+  for (const entry of entries.filter(name => /\.(js|css)$/.test(name))) {
+    assert.ok(all.includes(entry) || sources.includes(entry),
+      `${entry} is precached but no page loads it`);
+  }
+});

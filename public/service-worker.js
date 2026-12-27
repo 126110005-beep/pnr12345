@@ -19,6 +19,8 @@ const APP_ASSETS = [
   '/navigation.js',
   '/pwa.js',
   '/tabbar.js',
+  '/theme.css',
+  '/theme.js',
   '/requisition-steps.js',
   '/train-extras.js',
   '/pnr-extract.js',
