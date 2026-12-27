@@ -50,6 +50,16 @@ PNR box). Images, PDFs and exported chats still use the share sheet.
 The website can be installed from a supported browser as a PWA (Chrome menu, Install app).
 There is no Play Store app.
 
+## Tests
+
+```powershell
+npm test
+ntes_service/venv/Scripts/python.exe -m unittest discover -s ntes_service
+```
+
+GitHub Actions runs both suites on every push and pull request
+(`.github/workflows/test.yml`). Vercel deploys separately and does not wait for them.
+
 ## Deployment
 
 See [VERCEL_DEPLOYMENT.md](./VERCEL_DEPLOYMENT.md) for the site and NTES
