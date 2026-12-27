@@ -10,8 +10,6 @@
     runningDate: $('runningDate'),
     liveStationCode: $('liveStationCode'),
     liveStationTo: $('liveStationTo'),
-    stationCode: $('stationCode'),
-    exceptionTrain: $('exceptionTrain'),
   };
 
   function localDateValue(date) {
@@ -372,41 +370,6 @@
     container.appendChild(details);
   }
 
-  function appendCoachDiagram(container, data) {
-    const order = valueFor(data, ['CoachPosition', 'departureCoachPosition']);
-    const classes = valueFor(data, ['CoachClass', 'departureCoachClass']);
-    if (!order) {
-      appendEmpty(container, 'coach');
-      return;
-    }
-    const coaches = order.split('-').filter(Boolean);
-    const classList = classes.split('-').filter(Boolean);
-    const card = createCard(trainTitle(data));
-    const direction = document.createElement('p');
-    direction.className = 'coach-direction';
-    direction.textContent = 'Front / engine';
-    card.appendChild(direction);
-    const diagram = document.createElement('ol');
-    diagram.className = 'coach-diagram';
-    coaches.forEach((coach, index) => {
-      const item = document.createElement('li');
-      const name = document.createElement('strong');
-      name.textContent = coach;
-      item.appendChild(name);
-      if (classList[index]) {
-        const type = document.createElement('span');
-        type.textContent = classList[index];
-        item.appendChild(type);
-      }
-      diagram.appendChild(item);
-    });
-    card.appendChild(diagram);
-    const rear = document.createElement('p');
-    rear.className = 'coach-direction rear';
-    rear.textContent = 'Rear / guard';
-    card.appendChild(rear);
-    container.appendChild(card);
-  }
 
   function appendScheduleResult(container, data) {
     const header = createCard(trainTitle(data));
@@ -480,14 +443,13 @@
       [
         ['running', 'Running status'],
         ['schedule', 'Train schedule'],
-        ['coach', 'Coach position'],
       ].forEach(([action, label]) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.dataset.action = action;
         button.dataset.train = valueFor(train, ['TrainNumber']);
         button.dataset.startDate = valueFor(train, ['StartDate']);
-        const icon = action === 'running' ? 'train' : action === 'schedule' ? 'calendar' : 'route';
+        const icon = action === 'running' ? 'train' : 'calendar';
         AppIcons.setButton(button, icon, label);
         actions.appendChild(button);
       });
@@ -501,39 +463,6 @@
     }
   }
 
-  function appendTrainInstances(container, data) {
-    const card = createCard(trainTitle(data));
-    appendSummary(card, data, [
-      ['From', ['SrcName', 'Src']],
-      ['To', ['DstnName', 'Dstn']],
-    ]);
-    container.appendChild(card);
-    const instances = rowsFor(data, ['vInstanceList', 'instances', 'trains']);
-    if (!instances.length) {
-      appendEmpty(container, 'exceptions');
-      return;
-    }
-    instances.forEach(instance => {
-      const item = createCard(valueFor(instance, ['startDate']) || 'Train instance');
-      const position = valueFor(instance, ['trainPosition']);
-      if (position) {
-        const status = document.createElement('p');
-        status.className = 'current-position';
-        status.textContent = position;
-        item.appendChild(status);
-      }
-      const exception = valueFor(instance, ['excpMsg']);
-      const message = document.createElement('p');
-      message.className = exception ? 'run-alert' : 'instance-status';
-      message.textContent = exception || (Number(valueFor(instance, ['trainStatus'])) === 0
-        ? 'No exception reported · Yet to start'
-        : Number(valueFor(instance, ['trainStatus'])) === 2
-          ? 'No exception reported · Journey completed'
-          : 'No exception reported · Train running');
-      item.appendChild(message);
-      container.appendChild(item);
-    });
-  }
 
   function createRunningStopRow(item, index, currentCode, currentIndex) {
     const stop = item.station;
@@ -775,8 +704,6 @@
     empty.className = 'empty-result';
     const messages = {
       'station-board': 'No trains are listed for this station right now.',
-      'station-details': 'Station details are unavailable.',
-      coach: 'Coach position is not available for this train.',
       running: 'Live running details are not available for this train.',
       route: 'No route stops were found for this train.',
       schedule: 'No schedule stops were found for this train.',
@@ -793,22 +720,6 @@
       return;
     }
 
-    if (view === 'coach') {
-      appendCoachDiagram(container, data);
-      return;
-    }
-
-    if (view === 'station-details') {
-      const card = createCard('Station details');
-      const hasDetails = appendSummary(card, data, [
-        ['Station code', ['stationCode', 'station_code', 'code']],
-        ['Station', ['stationName', 'station_name', 'name']],
-      ]);
-      if (hasDetails) container.appendChild(card);
-      else appendEmpty(container, view);
-      return;
-    }
-
     if (view === 'running') {
       if (!appendRunningResult(container, data)) appendEmpty(container, view);
       return;
@@ -816,11 +727,6 @@
 
     if (view === 'schedule') {
       appendScheduleResult(container, data);
-      return;
-    }
-
-    if (view === 'exceptions') {
-      appendTrainInstances(container, data);
       return;
     }
 
@@ -904,19 +810,6 @@
     return `/api/train/${encodeURIComponent(trainNo)}/schedule`;
   }, 'schedule');
 
-  $('coachButton').addEventListener('click', () => {
-    const trainNo = trainNumber(fields.scheduleTrain.value);
-    if (!trainNo) {
-      $('scheduleResults').replaceChildren();
-      const error = document.createElement('p');
-      error.className = 'result-error';
-      error.textContent = 'Enter a valid train number of 4 to 6 digits.';
-      $('scheduleResults').appendChild(error);
-      return;
-    }
-    getData(`/api/train/${encodeURIComponent(trainNo)}/coach-position`, 'scheduleResults', 'coach position', 'coach');
-  });
-
   attachForm('runningForm', 'runningResults', 'running status', () => {
     const trainNo = trainNumber(fields.runningTrain.value);
     if (!trainNo) throw new Error('Enter a valid train number of 4 to 6 digits.');
@@ -966,20 +859,6 @@
     $('betweenResults').replaceChildren();
   });
 
-  $('exceptionForm').addEventListener('submit', event => {
-    event.preventDefault();
-    const trainNo = trainNumber(fields.exceptionTrain.value);
-    if (!trainNo) {
-      $('exceptionResults').replaceChildren();
-      const message = document.createElement('p');
-      message.className = 'result-error';
-      message.textContent = 'Enter a valid train number of 4 to 6 digits.';
-      $('exceptionResults').appendChild(message);
-      return;
-    }
-    getData(`/api/train/${encodeURIComponent(trainNo)}/details`, 'exceptionResults', 'train instances and exceptions', 'exceptions');
-  });
-
   $('routeStations').addEventListener('click', () => {
     const trainNo = trainNumber(fields.runningTrain.value);
     if (!trainNo) {
@@ -993,13 +872,6 @@
     const query = new URLSearchParams({ mode: 'stations' });
     getData(`/api/train/${encodeURIComponent(trainNo)}/live?${query}`, 'runningResults', 'train route', 'route');
   });
-
-  attachForm('stationForm', 'stationResults', 'station information', () => {
-    const code = stationCode(fields.stationCode.value);
-    if (!code) throw new Error('Choose a station suggestion or enter a valid station code.');
-    const query = new URLSearchParams({ mode: $('stationMode').value });
-    return `/api/station/${encodeURIComponent(code)}?${query}`;
-  }, () => $('stationMode').value === 'live' ? 'station-board' : 'station-details');
 
   function goTo(id) {
     if (window.TrainTabs) window.TrainTabs.show(id);
@@ -1030,11 +902,10 @@
     const button = event.target.closest('button[data-train]');
     if (!button) return;
     const trainNo = button.dataset.train;
-    if (button.dataset.action === 'schedule' || button.dataset.action === 'coach') {
+    if (button.dataset.action === 'schedule') {
       fields.scheduleTrain.value = trainNo;
       goTo('schedule');
-      if (button.dataset.action === 'coach') $('coachButton').click();
-      else $('scheduleForm').requestSubmit();
+      $('scheduleForm').requestSubmit();
       return;
     }
     if (button.dataset.action === 'running') {
@@ -1100,9 +971,7 @@
 
   suggestions('betweenFrom', '/api/stations', 'station');
   suggestions('betweenTo', '/api/stations', 'station');
-  suggestions('stationCode', '/api/stations', 'station');
   suggestions('scheduleTrain', '/api/trains', 'train');
   suggestions('runningTrain', '/api/trains', 'train');
-  suggestions('exceptionTrain', '/api/trains', 'train');
   $('copyTrainResults').addEventListener('click', copyTrainResults);
 })();

@@ -5,8 +5,6 @@
     { id: 'liveStation', label: 'Station board', icon: 'station' },
     { id: 'between', label: 'Between stations', icon: 'swap' },
     { id: 'schedule', label: 'Schedule', icon: 'calendar' },
-    { id: 'exception', label: 'Exceptions', icon: 'warning' },
-    { id: 'station', label: 'Station info', icon: 'location' },
   ];
   const holder = document.querySelector('.section-jump');
   if (!holder || !document.getElementById('running')) return;

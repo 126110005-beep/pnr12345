@@ -156,16 +156,6 @@ def schedule(train_no):
         return fail(e)
 
 
-@app.get("/train/<train_no>")
-def train_info(train_no):
-    if not re.fullmatch(r"\d{4,6}", train_no):
-        return fail("Train number must contain 4 to 6 digits.", 400)
-    try:
-        return ok(client.train_info(train_no))
-    except NTESError as e:
-        return fail(e)
-
-
 def live_for(train_no, date_arg):
     """Live status for a given date, or best-effort 'current run' if none."""
     if date_arg:
@@ -196,25 +186,6 @@ def live(train_no):
         return fail(e, 400)
     except NTESError as e:
         return fail(e)
-
-
-@app.get("/coach/<train_no>")
-def coach(train_no):
-    """Coach order is not its own NTES call; read it from the live-status data."""
-    if not re.fullmatch(r"\d{4,6}", train_no):
-        return fail("Train number must contain 4 to 6 digits.", 400)
-    try:
-        data = live_for(train_no, "")
-    except NTESError as e:
-        return fail(e)
-    stops = data.get("STNS") or []
-    first = stops[0] if stops else {}
-    return ok({
-        "TrainNo": data.get("TN"),
-        "TrainName": data.get("TNM"),
-        "CoachPosition": first.get("departureCoachPosition", ""),
-        "CoachClass": first.get("departureCoachClass", ""),
-    })
 
 
 @app.get("/station/<code>/live")

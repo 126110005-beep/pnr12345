@@ -27,7 +27,6 @@ const SERVICE_TOKEN = process.env.NTES_SERVICE_TOKEN || '';
 const CACHE_TIMES = {
   between: 5 * 60 * 1000,
   schedule: 24 * 60 * 60 * 1000,
-  coach: 24 * 60 * 60 * 1000,
   live: 2 * 60 * 1000,
   station: 5 * 60 * 1000,
   search: 6 * 60 * 60 * 1000,
@@ -117,18 +116,6 @@ async function trainSchedule(trainNo) {
   });
 }
 
-async function coachPosition(trainNo) {
-  return callService(`/coach/${encodeURIComponent(trainNo)}`, {
-    cacheKey: `rail:coach:${trainNo}`, ttl: CACHE_TIMES.coach,
-  });
-}
-
-async function trainDetails(trainNo) {
-  return callService(`/train/${encodeURIComponent(trainNo)}`, {
-    cacheKey: `rail:train:${trainNo}`, ttl: CACHE_TIMES.schedule,
-  });
-}
-
 async function liveTrainStatus({ trainNo, date }) {
   const day = date ? providerDate(date) : '';
   const query = day ? `?date=${day}` : '';
@@ -205,8 +192,6 @@ module.exports = {
   RailApiError,
   trainsBetween,
   trainSchedule,
-  coachPosition,
-  trainDetails,
   liveTrainStations,
   liveTrainStatus,
   stationInfo,

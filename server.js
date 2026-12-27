@@ -145,18 +145,6 @@ app.get('/api/train/:trainNo/schedule', (req, res) => {
   return sendRailResult(res, () => railEnquiries.trainSchedule(trainNo));
 });
 
-app.get('/api/train/:trainNo/coach-position', (req, res) => {
-  const trainNo = String(req.params.trainNo || '').trim();
-  if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
-  return sendRailResult(res, () => railEnquiries.coachPosition(trainNo));
-});
-
-app.get('/api/train/:trainNo/details', (req, res) => {
-  const trainNo = String(req.params.trainNo || '').trim();
-  if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
-  return sendRailResult(res, () => railEnquiries.trainDetails(trainNo));
-});
-
 app.get('/api/train/:trainNo/live', (req, res) => {
   const trainNo = String(req.params.trainNo || '').trim();
   if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
