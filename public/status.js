@@ -126,7 +126,6 @@ function shareText(d, passengerName, mobileNumber) {
     className && `*Class:* ${className}`,
     berthCount && `*No. of berths:* ${berthCount}`,
     display(passengerName) && `*Name:* ${display(passengerName)}`,
-    display(mobileNumber) && `*Mobile:* ${display(mobileNumber)}`,
   ].filter(Boolean).join('\n');
   const stationLines = [];
   const addStation = (label, station, date, time, details) => {
@@ -150,10 +149,12 @@ function shareText(d, passengerName, mobileNumber) {
   const travelDateLine = travellingDate && !sameValue(travellingDate, boardingDate)
     ? `*Travel date:* ${travellingDate}`
     : '';
+  const mobileLine = display(mobileNumber) && `*Mobile:* ${display(mobileNumber)}`;
   return [
     heading,
     stationLines.join('\n'),
     travelDateLine,
+    mobileLine,
   ].filter(Boolean).join('\n\n');
 }
 
