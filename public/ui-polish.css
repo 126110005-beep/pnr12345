@@ -226,3 +226,12 @@ button:active:not(:disabled), .btn:active, .button:active { transform: scale(0.9
 @keyframes how-focus { 0%, 5% { opacity: 0.45; transform: none; } 12%, 30% { opacity: 1; transform: translateY(-2px); } 38%, 100% { opacity: 0.45; transform: none; } }
 @media (max-width: 480px) { .how-demo { grid-template-columns: 1fr; } .how-arrow { transform: rotate(90deg); } }
 @media (prefers-reduced-motion: reduce) { .how-step { animation: none; opacity: 1; } }
+
+/* ---------- PNR: plain summary, change pulse, auto-refresh ---------- */
+.plain-summary { flex: 1 1 100%; margin: 6px 0 0; color: #14284b; font-size: 15px; font-weight: 700; line-height: 1.45; }
+.status-summary { flex-wrap: wrap; }
+.auto-refresh { display: inline-flex; align-items: center; gap: 6px; color: #c9d5ea; font-size: 12px; font-weight: 700; }
+.auto-refresh input { width: 18px; height: 18px; min-height: 0; accent-color: #d0aa62; }
+.status-changed { animation: status-pulse 1.6s ease-out 1; }
+@keyframes status-pulse { 0% { box-shadow: 0 0 0 0 rgba(208, 170, 98, 0.9); } 70% { box-shadow: 0 0 0 18px rgba(208, 170, 98, 0); } 100% { box-shadow: 0 0 0 0 rgba(208, 170, 98, 0); } }
+@media (prefers-reduced-motion: reduce) { .status-changed { animation: none; outline: 3px solid #d0aa62; } }

@@ -237,7 +237,7 @@ function downloadStatusImageBlob(blob) {
   setTimeout(() => URL.revokeObjectURL(url), 3000);
 }
 
-async function downloadStatusImage() {
+async function downloadStatusImage(shareInstead = false) {
   if (!lastResult) {
     setMsg('Check a PNR status before downloading an image.', true);
     return;
@@ -308,10 +308,21 @@ async function downloadStatusImage() {
     await document.fonts.ready;
   } catch (error) {}
 
-  canvas.toBlob(blob => {
+  canvas.toBlob(async blob => {
     if (!blob) {
       setMsg('Could not create the status image.', true);
       return;
+    }
+    if (shareInstead === true) {
+      const file = new File([blob], `PNR_${d.pnr}_status.png`, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: 'PNR status' });
+          return;
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+        }
+      }
     }
     downloadStatusImageBlob(blob);
     setMsg('Status image downloaded.');
@@ -464,13 +475,48 @@ function renderStatusSummary(passengers) {
   };
   add(`${passengers.length} passenger${passengers.length === 1 ? '' : 's'}`);
   Object.keys(counts).forEach(tone => { if (counts[tone]) add(`${counts[tone]} ${labels[tone]}`, tone); });
+  const plain = document.createElement('p');
+  plain.className = 'plain-summary';
+  plain.textContent = plainSummary(passengers, counts, lastResult && lastResult.chartStatus);
+  box.appendChild(plain);
+}
+
+// One readable sentence above the table, e.g. "2 of 3 passengers are confirmed; 1 is waitlisted (WL 4)."
+function plainSummary(passengers, counts, chartStatus) {
+  const total = passengers.length;
+  const parts = [];
+  if (counts.cnf === total) {
+    parts.push(total === 1 ? 'Your ticket is confirmed.' : `All ${total} passengers are confirmed.`);
+  } else {
+    const bits = [];
+    if (counts.cnf) bits.push(`${counts.cnf} of ${total} passengers confirmed`);
+    if (counts.rac) bits.push(`${counts.rac} ${counts.rac === 1 ? 'is' : 'are'} RAC (you may travel, berth not yet assigned)`);
+    if (counts.wl) {
+      const positions = passengers
+        .map(p => /(?:WL|WAITLIST)\D{0,3}(\d+)/i.exec(String(p.currentStatus || p.bookingStatus || '')))
+        .filter(Boolean).map(m => Number(m[1]));
+      const lowest = positions.length ? ` (best position ${Math.min(...positions)})` : '';
+      bits.push(`${counts.wl} ${counts.wl === 1 ? 'is' : 'are'} waitlisted${lowest}`);
+    }
+    if (counts.can) bits.push(`${counts.can} ${counts.can === 1 ? 'is' : 'are'} cancelled`);
+    parts.push(bits.length ? bits.join('; ').replace(/^./, c => c.toUpperCase()) + '.' : '');
+  }
+  if (/not/i.test(chartStatus || '')) parts.push('The chart is not prepared yet, so status can still change.');
+  else if (/prepared/i.test(chartStatus || '')) parts.push('The chart is prepared, so this status is final.');
+  return parts.filter(Boolean).join(' ');
 }
 
 function syncEmptyState() {
   $('emptyState').hidden = !$('result').hidden;
 }
 
+function statusSignature(d) {
+  return (d && Array.isArray(d.passengers) ? d.passengers : [])
+    .map(p => `${p.bookingStatus}>${p.currentStatus}`).join('|');
+}
+
 function show(d) {
+  const changed = lastResult && lastResult.pnr === d.pnr && statusSignature(lastResult) !== statusSignature(d);
   if (!lastResult || lastResult.pnr !== d.pnr) {
     $('sharePassengerName').value = '';
     $('shareMobileNumber').value = '';
@@ -519,10 +565,18 @@ function show(d) {
     : d.cached ? 'Shown from a recent check (updates every 10 minutes).' : '';
   $('result').hidden = false;
   $('resultActions').hidden = false;
-  $('lastChecked').textContent = d.cached ? 'Checked just now (cached)' : 'Checked just now';
+  const clock = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  $('lastChecked').textContent = `Updated ${clock}${d.cached ? ' (from a recent check)' : ''}`;
+  if (changed) {
+    $('result').classList.remove('status-changed');
+    void $('result').offsetWidth; // restart the pulse animation
+    $('result').classList.add('status-changed');
+    $('resultAnnouncement').textContent = 'Ticket status has changed.';
+    setMsg('Ticket status has changed since the last check.');
+  }
   $('shareSummary').hidden = false;
   syncEmptyState();
-  $('resultAnnouncement').textContent = `PNR status loaded${d.trainName ? ` for ${d.trainName}` : ''}.`;
+  if (!changed) $('resultAnnouncement').textContent = `PNR status loaded${d.trainName ? ` for ${d.trainName}` : ''}.`;
 }
 
 async function refreshStatus() {
@@ -710,13 +764,26 @@ $('notify').addEventListener('click', toggleAlerts);
 $('copySummary').addEventListener('click', copyJourneySummary);
 $('shareSummary').addEventListener('click', shareJourneySummary);
 $('copyPnrLink').addEventListener('click', copyPnrLink);
-$('printStatus').addEventListener('click', downloadStatusImage);
+$('printStatus').addEventListener('click', () => downloadStatusImage());
+$('shareCard').addEventListener('click', () => downloadStatusImage(true));
 $('shareMobileNumber').addEventListener('input', event => {
   event.target.value = event.target.value.replace(/\D/g, '');
 });
 window.addEventListener('pnr-history-updated', historyUpdated);
 window.addEventListener('pnr-backup-message', e => setMsg(e.detail.message, e.detail.bad));
 setInterval(pollSavedPnrs, 5 * 60 * 1000);
+
+// Optional auto-refresh while the page is open, only until the chart is prepared.
+const AUTO_KEY = 'pnr-auto-refresh';
+$('autoRefresh').checked = localStorage.getItem(AUTO_KEY) === '1';
+$('autoRefresh').addEventListener('change', () => {
+  try { localStorage.setItem(AUTO_KEY, $('autoRefresh').checked ? '1' : '0'); } catch (error) { /* optional preference */ }
+});
+setInterval(() => {
+  if (!$('autoRefresh').checked || document.visibilityState !== 'visible' || $('result').hidden) return;
+  if (lastResult && /prepared/i.test(lastResult.chartStatus || '') && !/not/i.test(lastResult.chartStatus || '')) return;
+  refreshStatus();
+}, 5 * 60 * 1000);
 showHistory();
 const initialPnr = new URLSearchParams(window.location.search).get('pnr');
 if (initialPnr && /^\d{10}$/.test(initialPnr)) {
