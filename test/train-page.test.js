@@ -123,3 +123,14 @@ test('waiting and cancelled trains are never shown as on time', () => {
   assert.equal(headline({ CPOS: 'Yet to start from its source', LDEL: '0', ISCANCEL: 1 }), 'Cancellation reported');
   assert.equal(headline({ CPOS: 'Departed from X', LDEL: '0', ISCANCEL: 0, LSTN: 'X', DSTN: 'Z' }), 'Running on time');
 });
+
+const keepStart = source.indexOf('  function keepsPickedDay(');
+const keepEnd = source.indexOf('  let dateChosen', keepStart);
+assert.ok(keepStart >= 0 && keepEnd > keepStart, 'keepsPickedDay must be present');
+const { keepsPickedDay } = new Function(`${source.slice(keepStart, keepEnd)}\nreturn { keepsPickedDay };`)();
+
+test('a picked day stays with its train and is dropped for a different one', () => {
+  assert.equal(keepsPickedDay('12301', '12301'), true);
+  assert.equal(keepsPickedDay('12301', '14217'), false);
+  assert.equal(keepsPickedDay('', '12301'), true, 'a day picked before the first search still counts');
+});

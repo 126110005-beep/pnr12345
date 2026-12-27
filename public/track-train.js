@@ -78,8 +78,8 @@
       renderData(result, payload.data, view);
       if (view === 'running') revealResults();
     } catch (error) {
-      autoRunPending = false;
       if (sequence !== requestCounters[resultId]) return;
+      autoRunPending = false;
       const errorText = error instanceof TypeError
         ? `${label} could not be loaded. Try again later.`
         : error instanceof Error && error.message
@@ -794,11 +794,21 @@
   }
 
   // Tracking finds the run that matters now (no date). A date is only sent when the user picked another day.
+  // The picked day belongs to one train: searching a different train goes back to its current run.
+  function keepsPickedDay(previousTrain, nextTrain) {
+    return !previousTrain || previousTrain === nextTrain;
+  }
   let dateChosen = false;
+  let trackedTrain = '';
   ['input', 'change'].forEach(type => fields.runningDate.addEventListener(type, () => { dateChosen = true; }));
   attachForm('runningForm', 'runningResults', 'train position', () => {
     const trainNo = trainNumber(fields.runningTrain.value);
     if (!trainNo) throw new Error('Enter a valid train number of 4 to 6 digits, or search by name.');
+    if (dateChosen && !keepsPickedDay(trackedTrain, trainNo)) {
+      dateChosen = false;
+      fields.runningDate.value = localDateValue(new Date());
+    }
+    trackedTrain = trainNo;
     const query = new URLSearchParams({ mode: 'status' });
     if (dateChosen && fields.runningDate.value) query.set('date', fields.runningDate.value);
     else autoRunPending = true;
