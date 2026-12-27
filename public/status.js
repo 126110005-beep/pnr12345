@@ -87,6 +87,13 @@ function renderStatusCell(cell, value) {
 
 function shareText(d, passengerName, mobileNumber) {
   const display = value => String(value || '').trim();
+  const stationCodesText = details => details
+    ? [display(details.zoneCode), display(details.divisionCode)].filter(Boolean).join(' | ')
+    : '';
+  const stationCodesLine = details => {
+    const codes = stationCodesText(details);
+    return codes ? `_${codes}_` : '';
+  };
   const formatDate = value => {
     const text = String(value || '').trim();
     let match = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/.exec(text);
@@ -105,6 +112,8 @@ function shareText(d, passengerName, mobileNumber) {
   const sameDate = sameValue(originDate, boardingDate);
   const sameStation = sameValue(originStation, boardingStation);
   const sameTime = sameValue(originTime, boardingTime);
+  const originStationCodes = stationCodesText(d.fromStationDetails);
+  const boardingStationCodes = stationCodesText(d.boardingStationDetails);
   const pairedDetail = (label, origin, boarding) => {
     if (!origin && !boarding) return '';
     if (!origin) return `*Boarding ${label}:* ${boarding}`;
@@ -144,19 +153,25 @@ function shareText(d, passengerName, mobileNumber) {
   const originBoardingLines = [];
   if (originBoarding) {
     originBoardingLines.push(`*Originating / Boarding:* ${originBoarding}`);
+    const stationCodes = sameValue(d.from, d.boarding || d.from)
+      ? originStationCodes || boardingStationCodes
+      : [originStationCodes, boardingStationCodes].filter(Boolean).join(' / ');
+    if (stationCodes) originBoardingLines.push(`_${stationCodes}_`);
   } else {
     const originLine = stopLine('Originating', originDate, originStation, originTime);
     const boardingLine = stopLine('Boarding', boardingDate, boardingStation, boardingTime);
     if (originLine) {
       originBoardingLines.push(originLine);
+      if (originStationCodes) originBoardingLines.push(`_${originStationCodes}_`);
     }
     if (boardingLine) {
       originBoardingLines.push(boardingLine);
+      if (boardingStationCodes) originBoardingLines.push(`_${boardingStationCodes}_`);
     }
   }
   const toStation = display(d.toName || d.to);
   const toStationLines = toStation
-    ? [`*To Station:* ${toStation}`]
+    ? [`*To Station:* ${toStation}`, stationCodesLine(d.toStationDetails)].filter(Boolean)
     : [];
   const tripLines = [
     display(d.pnr) && `*PNR No:* ${display(d.pnr)}`,
@@ -185,6 +200,16 @@ function dateBeforeByDays(value, days) {
   return `${String(date.getUTCDate()).padStart(2, '0')}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${date.getUTCFullYear()}`;
 }
 
+async function fetchStationDetails(code) {
+  const stationCode = String(code || '').trim().toUpperCase();
+  if (!stationCode) return null;
+  const response = await fetch(`/api/stations?q=${encodeURIComponent(stationCode)}`);
+  if (!response.ok) throw new Error(`Could not load station codes for ${stationCode}.`);
+  const stations = await response.json();
+  if (!Array.isArray(stations)) throw new Error('Station code lookup returned an invalid response.');
+  return stations.find(station => String(station.code || '').trim().toUpperCase() === stationCode) || null;
+}
+
 async function shareTextForJourney(d, passengerName, mobileNumber) {
   if (!d.trainNumber) throw new Error('Train number is required to determine the originating station.');
   const response = await fetch(`/api/train/${encodeURIComponent(d.trainNumber)}/schedule`);
@@ -198,6 +223,7 @@ async function shareTextForJourney(d, passengerName, mobileNumber) {
   const origin = stops[0];
   const originCode = String(origin.StationCode).trim().toUpperCase();
   const boardingCode = String(d.boarding || d.from || '').trim().toUpperCase();
+  const destinationCode = String(d.to || '').trim().toUpperCase();
   const boarding = stops.find(stop => String(stop.StationCode || '').trim().toUpperCase() === boardingCode);
   const boardingDate = d.boardingDate || d.journeyDate;
   const originDay = Number(origin.Day);
@@ -205,11 +231,17 @@ async function shareTextForJourney(d, passengerName, mobileNumber) {
   const originDate = Number.isInteger(originDay) && Number.isInteger(boardingDay) && boardingDay >= originDay
     ? dateBeforeByDays(boardingDate, boardingDay - originDay)
     : '';
+  const stationCodes = [...new Set([originCode, boardingCode, destinationCode].filter(Boolean))];
+  const stationDetails = new Map(await Promise.all(stationCodes.map(async code =>
+    [code, await fetchStationDetails(code)])));
 
   return shareText({
     ...d,
     from: originCode,
     fromName: origin.StationName || originCode,
+    fromStationDetails: stationDetails.get(originCode),
+    boardingStationDetails: stationDetails.get(boardingCode),
+    toStationDetails: stationDetails.get(destinationCode),
     originatingDate: d.originatingDate || originDate,
     originatingTime: d.originatingTime || origin.STD || origin.STA || '',
     boardingTime: d.boardingTime || (boarding && (boarding.STD || boarding.STA)) || '',
