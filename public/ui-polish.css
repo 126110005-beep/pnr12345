@@ -46,7 +46,7 @@
   position: absolute; top: 50%; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; transform: translateY(-50%);
   color: #14284b; background: #efe6cf; border: 1px solid #d8c8a2; border-radius: 12px; cursor: pointer;
 }
-.paste-btn:hover { background: #f5ecd6; }
+@media (hover: hover) { .paste-btn:hover { background: #f5ecd6; } }
 .paste-btn .ui-icon { width: 20px; height: 20px; }
 
 /* ---------- Empty state ---------- */
@@ -88,7 +88,7 @@
   min-height: 36px; padding: 0 13px; font: inherit; font-size: 13px; font-weight: 700; color: #14284b;
   background: #efe6cf; border: 1px solid #d8c8a2; border-radius: 999px; cursor: pointer;
 }
-.chip-btn:hover { background: #f5ecd6; }
+@media (hover: hover) { .chip-btn:hover { background: #f5ecd6; } }
 .chip-btn:focus-visible { outline: 3px solid #ffe08a; outline-offset: 2px; }
 .recent-chips:empty { display: none; }
 
@@ -267,7 +267,8 @@ button:active:not(:disabled), .btn:active, .button:active { transform: scale(0.9
 .suggestions li { display: flex; align-items: baseline; gap: 10px; padding: 11px 12px; border-radius: 10px; color: #172033; cursor: pointer; }
 .suggestions li strong { min-width: 58px; color: #14284b; font-size: 15px; letter-spacing: 0.04em; }
 .suggestions li span { color: #3e4a60; font-size: 14px; }
-.suggestions li:hover, .suggestions li.active { background: #fff3d2; }
+@media (hover: hover) { .suggestions li:hover { background: #fff3d2; } }
+.suggestions li.active { background: #fff3d2; }
 .more-day { margin: 10px 0 0; color: #d9b66a; }
 .more-day summary { width: fit-content; padding: 6px 2px; font-size: 13px; font-weight: 800; cursor: pointer; }
 .more-day .train-options { margin-top: 6px; }
@@ -282,3 +283,14 @@ button:active:not(:disabled), .btn:active, .button:active { transform: scale(0.9
 .run-platform-tag { grid-column: 1 / -1; width: fit-content; padding: 1px 8px; color: #14284b; background: #e7edf7; border-radius: 999px; font-size: 12px; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .run-progress-fill { transition: none; } }
 .run-hero-notice { width: fit-content; margin-top: 4px; padding: 6px 10px; color: #5c3300; background: #fff0d1; border-radius: 8px; font-size: 13px; font-weight: 700; }
+
+/* ---------- Phones ---------- */
+/* Buttons are controls: a long press must not select their label or flash a grey box. */
+button, summary, .tabbar a { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+dialog { overscroll-behavior: contain; }
+/* iPhones zoom into any box with text under 16px and do not zoom back out. */
+@media screen and (pointer: coarse) {
+  input, select, textarea,
+  .share-details input, .cell input, .cell select, .cell.station-pair input, .paste-bar textarea,
+  .train-options input[type="date"] { font-size: 16px; }
+}

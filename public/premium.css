@@ -26,13 +26,13 @@
   transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
-.topnav a:hover,
+@media (hover: hover) { .topnav a:hover,
 .topnav > button:not(.install-btn):hover,
 .wrap > nav a:hover {
   color: #fff;
   border-color: rgba(224, 189, 121, 0.72);
   background-color: rgba(255, 255, 255, 0.11);
-}
+} }
 
 .site-menu {
   position: relative;
@@ -86,7 +86,11 @@
   transform: translateY(2px) rotate(225deg);
 }
 
-.dropdown-menu > summary:hover,
+@media (hover: hover) { .dropdown-menu > summary:hover {
+  color: #fff;
+  border-color: rgba(224, 189, 121, 0.76);
+  background: rgba(255, 255, 255, 0.12);
+} }
 .dropdown-menu[open] > summary {
   color: #fff;
   border-color: rgba(224, 189, 121, 0.76);
@@ -125,7 +129,11 @@
   transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
 }
 
-.dropdown-menu-panel a:hover,
+@media (hover: hover) { .dropdown-menu-panel a:hover {
+  color: #14284b;
+  background: #f1eadb;
+  border-color: #d9cdb4;
+} }
 .dropdown-menu-panel a[aria-current="page"] {
   color: #14284b;
   background: #f1eadb;
@@ -278,16 +286,16 @@
   .wrap > .card{
     animation: premium-rise 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
   }
-.topnav a:hover,
-  .topnav > button:not(.install-btn):hover,
-  .wrap > nav a:hover,
-  .dropdown-menu-panel a:hover,
-  .result-actions button:hover,
-  .run-refresh:hover,
-  .run-date-tab:hover{
+@media (hover: hover) { .topnav a:hover,
+.topnav > button:not(.install-btn):hover,
+.wrap > nav a:hover,
+.dropdown-menu-panel a:hover,
+.result-actions button:hover,
+.run-refresh:hover,
+.run-date-tab:hover {
     transform: translateY(-2px);
     box-shadow: 0 8px 18px rgba(0, 0, 0, 0.13);
-  }
+  } }
 .topnav a:active,
   .topnav > button:not(.install-btn):active,
   .wrap > nav a:active,
@@ -457,14 +465,14 @@ body {
   text-decoration: none;
 }
 
-.topnav .brand:hover,
+@media (hover: hover) { .topnav .brand:hover,
 .topnav a.brand:hover {
   color: #fff;
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(224, 189, 121, 0.32);
   box-shadow: none;
   transform: none;
-}
+} }
 
 .brand img {
   display: block;
@@ -563,11 +571,11 @@ body {
   transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 
-.home-link-card:hover {
+@media (hover: hover) { .home-link-card:hover {
   border-color: rgba(224, 189, 121, 0.68);
   background-color: rgba(255, 255, 255, 0.075);
   box-shadow: 0 14px 30px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
+} }
 
 .home-link-icon {
   display: inline-flex;
@@ -640,9 +648,9 @@ body {
 /* ---------- Train enquiries ---------- */
 
 @media (prefers-reduced-motion: no-preference) {
-  .home-link-card:hover {
+  @media (hover: hover) { .home-link-card:hover {
     transform: translateY(-2px);
-  }
+  } }
 }
 
 @media (max-width: 560px) {

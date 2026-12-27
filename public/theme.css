@@ -74,7 +74,7 @@ html[data-theme="light"] .chip-btn { color: #14284b; }
 /* Saved PNR cards and menus (history) */
 html[data-theme="light"] .history { background: transparent; border: 0; box-shadow: none; }
 html[data-theme="light"] .hist-item { background: #fff; border-color: rgba(20, 40, 75, 0.15); box-shadow: 0 4px 14px rgba(20, 40, 75, 0.08); }
-html[data-theme="light"] .hist-item:hover { background: #fffaf0; border-color: #c99e52; }
+@media (hover: hover) { html[data-theme="light"] .hist-item:hover { background: #fffaf0; border-color: #c99e52; } }
 html[data-theme="light"] .hist-pick, html[data-theme="light"] .hist-pick strong, html[data-theme="light"] .hist-pnr { color: #14284b; }
 html[data-theme="light"] .hist-sub, html[data-theme="light"] .hist-empty, html[data-theme="light"] .hist-train { color: #3e4a60; }
 html[data-theme="light"] .hist-del { color: #55627a; }

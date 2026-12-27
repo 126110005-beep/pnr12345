@@ -125,7 +125,13 @@ app.get('/train-enquiries.html', (req, res) => {
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Vercel's network may keep a public answer for a while; browsers always ask again.
+function sharedCache(res, seconds) {
+  res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${seconds}`);
+}
+
 app.get('/api/stations', (req, res) => {
+  sharedCache(res, 24 * 60 * 60);
   // Runs on the bundled data/stations.json: no external API.
   res.json(railEnquiries.searchStations(String(req.query.q || '')));
 });
@@ -135,7 +141,9 @@ app.get('/api/trains', trainRateLimit, async (req, res) => {
   if (query.length < 3) return res.json([]); // NTES requires 3+ characters
   if (query.length > MAX_TRAIN_QUERY) return res.status(400).json({ error: 'Train search text is too long.' });
   try {
-    res.json(await railEnquiries.searchTrains(query));
+    const trains = await railEnquiries.searchTrains(query);
+    sharedCache(res, 60 * 60);
+    res.json(trains);
   } catch (err) {
     console.error('Train autocomplete error:', err.message);
     const status = Number.isInteger(err.statusCode) ? err.statusCode : 502;
@@ -149,9 +157,11 @@ function validTrainNumber(value) {
   return /^\d{4,6}$/.test(String(value || '').trim());
 }
 
-async function sendRailResult(res, operation) {
+async function sendRailResult(res, operation, cacheSeconds) {
   try {
-    return res.json(await operation());
+    const result = await operation();
+    if (cacheSeconds) sharedCache(res, cacheSeconds); // only successful answers are kept
+    return res.json(result);
   } catch (error) {
     const status = Number.isInteger(error.statusCode) ? error.statusCode : 502;
     console.error('Rail enquiry failed:', error.message);
@@ -162,7 +172,7 @@ async function sendRailResult(res, operation) {
 app.get('/api/train/:trainNo/schedule', trainRateLimit, (req, res) => {
   const trainNo = String(req.params.trainNo || '').trim();
   if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
-  return sendRailResult(res, () => railEnquiries.trainSchedule(trainNo));
+  return sendRailResult(res, () => railEnquiries.trainSchedule(trainNo), 60 * 60);
 });
 
 app.get('/api/train/:trainNo/live', trainRateLimit, (req, res) => {
@@ -339,7 +349,13 @@ async function fetchPnr(pnr) {
   return data;
 }
 
-app.get('/api/pnr/:pnr', pnrRateLimit, async (req, res) => {
+// Ticket details must not be kept by the browser or anything in between, including errors.
+function noStore(req, res, next) {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+}
+
+app.get('/api/pnr/:pnr', noStore, pnrRateLimit, async (req, res) => {
   const { pnr } = req.params;
   if (!/^\d{10}$/.test(pnr)) {
     return res.status(400).json({ error: 'PNR must be exactly 10 digits.' });

@@ -36,12 +36,12 @@ body.policy-page {
   transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 
-.policy-page .topnav a.policy-back:hover {
+@media (hover: hover) { .policy-page .topnav a.policy-back:hover {
   color: #fff;
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(224, 189, 121, 0.76);
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.13);
-}
+} }
 
 .policy {
   padding: clamp(24px, 5vw, 48px);
@@ -93,7 +93,7 @@ body.policy-page {
 .policy ul { margin: 10px 0 14px; padding-left: 22px; }
 .policy li + li { margin-top: 10px; }
 .policy a { color: #f0d99f; text-underline-offset: 3px; }
-.policy a:hover { color: #fff; }
+@media (hover: hover) { .policy a:hover { color: #fff; } }
 
 
 

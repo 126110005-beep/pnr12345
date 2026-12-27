@@ -23,7 +23,7 @@ body {
   font-size: 14px;
   transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
-.topnav a:hover { color: #fff; background: rgba(255, 255, 255, 0.1); border-color: rgba(224, 189, 121, 0.65); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16); }
+@media (hover: hover) { .topnav a:hover { color: #fff; background: rgba(255, 255, 255, 0.1); border-color: rgba(224, 189, 121, 0.65); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16); } }
 .skip-link {
   position: absolute; z-index: 10; top: 8px; left: 8px; padding: 10px 14px;
   color: #111827; background: #fff; border-radius: 8px; transform: translateY(-160%);
@@ -49,10 +49,10 @@ body {
   box-shadow: inset 0 1px 2px rgba(20, 40, 75, 0.06), 0 10px 30px rgba(0, 0, 0, 0.15); transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 .search input::placeholder { color: #687386; opacity: 1; font-weight: 600; letter-spacing: 0.025em; }
-.search input:hover { border-color: var(--brass); }
+@media (hover: hover) { .search input:hover { border-color: var(--brass); } }
 .search input:focus { border-color: var(--brass); box-shadow: 0 0 0 4px rgba(208, 170, 98, 0.25), 0 14px 32px rgba(0, 0, 0, 0.2); }
 .go { min-width: 170px; min-height: 58px; padding: 0 22px; font: inherit; font-weight: 800; color: #1c1405; background: linear-gradient(135deg, #efd18b, #c99e52); border: 1px solid rgba(255, 235, 182, 0.72); border-radius: 15px; cursor: pointer; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22); transition: transform 180ms ease, filter 180ms ease, box-shadow 180ms ease; }
-.go:hover { filter: brightness(1.06); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.24); }
+@media (hover: hover) { .go:hover { filter: brightness(1.06); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.24); } }
 .go:disabled { opacity: 0.6; cursor: wait; }
 .msg { min-height: 22px; margin: 10px 2px 0; font-size: 14px; color: #7fe0ae; }
 .msg.err { color: #ffb4ab; }
@@ -103,7 +103,7 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: 
   border-radius: 10px;
   cursor: pointer;
 }
-.mini-btn:hover { background: rgba(255, 255, 255, 0.16); }
+@media (hover: hover) { .mini-btn:hover { background: rgba(255, 255, 255, 0.16); } }
 .mini-btn:disabled { opacity: 0.58; cursor: wait; }
 .last-checked { margin-left: auto; font-size: 12px; color: #b9c3d8; }
 .journey-countdown { margin: 0 20px 14px; padding: 9px 12px; color: var(--navy); background: #e7edf7; border-radius: 9px; font-size: 14px; font-weight: 700; }
@@ -121,7 +121,8 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: 
 .status-explanation { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .status-guide { padding: 0 20px 14px; color: var(--ink); }
 .status-guide summary, .status-history summary { padding: 8px 0; color: var(--navy); font-size: 13px; font-weight: 800; cursor: pointer; transition: color 160ms ease; }
-.status-guide summary:hover, .status-history summary:hover { color: #8a641f; }
+@media (hover: hover) { .status-guide summary:hover,
+.status-history summary:hover { color: #8a641f; } }
 .status-guide dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 10px 0; }
 .status-guide dl div { display: grid; grid-template-columns: 72px 1fr; gap: 6px; }
 .status-guide dt { color: var(--navy); font-weight: 700; }
@@ -143,12 +144,14 @@ button, a, input, summary { touch-action: manipulation; }
   .result-actions:not([hidden]) { animation: soft-arrive 380ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
   .card:not([hidden]) { animation: card-arrive 460ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
   .mini-btn, .install-btn, .meta div, .journey-timeline li { transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
-  .mini-btn:hover, .install-btn:hover { transform: translateY(-1px); }
-  .mini-btn:hover { border-color: rgba(224, 189, 121, 0.65); box-shadow: 0 7px 18px rgba(0, 0, 0, 0.16); }
+  @media (hover: hover) { .mini-btn:hover,
+.install-btn:hover { transform: translateY(-1px); } }
+  @media (hover: hover) { .mini-btn:hover { border-color: rgba(224, 189, 121, 0.65); box-shadow: 0 7px 18px rgba(0, 0, 0, 0.16); } }
   .mini-btn:active, .install-btn:active { transform: translateY(0); }
-  .go:hover { transform: translateY(-2px); }
+  @media (hover: hover) { .go:hover { transform: translateY(-2px); } }
   .go:active { transform: translateY(0); }
-  .meta div:hover, .journey-timeline li:hover { transform: translateY(-1px); }
+  @media (hover: hover) { .meta div:hover,
+.journey-timeline li:hover { transform: translateY(-1px); } }
   @keyframes nav-arrive { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
   @keyframes soft-arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
   @keyframes hero-arrive { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }

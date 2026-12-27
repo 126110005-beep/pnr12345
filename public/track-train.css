@@ -47,7 +47,7 @@
 .result-item strong { display:block; margin-top:2px; color:var(--navy); font-size:14px; }
 .result-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
 .result-actions button { min-height:36px; padding:6px 9px; color:#fff; background:var(--navy); border:0; border-radius:7px; font:inherit; font-size:12px; font-weight:800; cursor:pointer; }
-.result-actions button:hover { background:#244779; }
+@media (hover: hover) { .result-actions button:hover { background:#244779; } }
 .api-note { padding:8px; color:#c4cede; text-align:center; font-size:12px; }
 .loading { padding:13px; color:var(--navy); background:#f3efe6; border-radius:9px; }
 .result-error { padding:11px 13px; color:#7a1b13; background:#fff0ee; border:1px solid #e6aaa3; border-radius:9px; }

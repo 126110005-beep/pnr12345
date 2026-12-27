@@ -35,7 +35,7 @@
   cursor: pointer;
   transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
-.hist-clear:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, 0.14); border-color: rgba(224, 189, 121, 0.65); }
+@media (hover: hover) { .hist-clear:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, 0.14); border-color: rgba(224, 189, 121, 0.65); } }
 .hist-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .hist-item {
   display: flex;
@@ -46,7 +46,7 @@
   border-radius: 12px;
   transition: border-color 0.18s, background 0.18s;
 }
-.hist-item:hover { border-color: #d0aa62; background: rgba(255, 255, 255, 0.12); }
+@media (hover: hover) { .hist-item:hover { border-color: #d0aa62; background: rgba(255, 255, 255, 0.12); } }
 .hist-pick {
   display: flex;
   flex-direction: column;
@@ -73,12 +73,12 @@
   cursor: pointer;
 }
 .hist-del .ui-icon { width: 18px; height: 18px; margin: auto; }
-.hist-del:hover { color: #ffb4ab; background: rgba(255, 255, 255, 0.06); }
+@media (hover: hover) { .hist-del:hover { color: #ffb4ab; background: rgba(255, 255, 255, 0.06); } }
 .hist-pick:focus-visible, .hist-del:focus-visible, .hist-clear:focus-visible { outline: 3px solid #e8c878; outline-offset: -3px; }
 @media (prefers-reduced-motion: no-preference) {
-  .hist-item:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2); }
+  @media (hover: hover) { .hist-item:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2); } }
   .hist-pick, .hist-del { transition: color 160ms ease, background-color 160ms ease, transform 160ms ease; }
-  .hist-clear:hover:not(:disabled) { transform: translateY(-1px); }
+  @media (hover: hover) { .hist-clear:hover:not(:disabled) { transform: translateY(-1px); } }
 }
 @media (max-width: 560px) {
   .hist-head { flex-wrap: wrap; gap: 8px; }
@@ -94,7 +94,8 @@
   color: #e0e7f2; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 10px; cursor: pointer; list-style: none;
 }
 .hist-menu > summary::-webkit-details-marker { display: none; }
-.hist-menu[open] > summary, .hist-menu > summary:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(224, 189, 121, 0.65); }
+@media (hover: hover) { .hist-menu > summary:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(224, 189, 121, 0.65); } }
+.hist-menu[open] > summary { background: rgba(255, 255, 255, 0.14); border-color: rgba(224, 189, 121, 0.65); }
 .hist-menu > summary:focus-visible { outline: 3px solid #e8c878; outline-offset: 2px; }
 .hist-menu-panel {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 6px; min-width: 170px; padding: 8px;
