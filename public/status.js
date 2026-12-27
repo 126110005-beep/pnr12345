@@ -103,44 +103,15 @@ function shareText(d, passengerName, mobileNumber) {
   };
   const originDate = formatDate(d.originatingDate);
   const boardingDate = formatDate(d.boardingDate || d.journeyDate);
+  const travellingDate = formatDate(d.journeyDate);
   const originStation = display(d.fromName || d.from);
   const boardingStation = display(d.boardingName || d.boarding || d.fromName || d.from);
   const originTime = display(d.originatingTime);
   const boardingTime = display(d.boardingTime);
   const sameValue = (first, second) =>
     !!first && !!second && first.trim().toUpperCase() === second.trim().toUpperCase();
-  const sameDate = sameValue(originDate, boardingDate);
-  const sameStation = sameValue(originStation, boardingStation);
-  const sameTime = sameValue(originTime, boardingTime);
-  const originStationCodes = stationCodesText(d.fromStationDetails);
-  const boardingStationCodes = stationCodesText(d.boardingStationDetails);
-  const pairedDetail = (label, origin, boarding) => {
-    if (!origin && !boarding) return '';
-    if (!origin) return `*Boarding ${label}:* ${boarding}`;
-    if (!boarding) return `*Originating ${label}:* ${origin}`;
-    return `*${label}:* ${sameValue(origin, boarding) ? origin : `Originating ${origin} / Boarding ${boarding}`}`;
-  };
-  const stopLine = (label, date, station, time) => {
-    const details = [
-      date && `*Date:* ${date}`,
-      station && `*Station:* ${station}`,
-      time && `*Time:* ${time}`,
-    ].filter(Boolean);
-    return details.length ? `*${label}:* ${details.join(' | ')}` : '';
-  };
-  const originBoarding = sameDate || sameStation || sameTime
-    ? [
-      pairedDetail('Date', originDate, boardingDate),
-      pairedDetail('Station', originStation, boardingStation),
-      pairedDetail('Time', originTime, boardingTime),
-    ].filter(Boolean).join(' | ')
-    : '';
   const passengers = Array.isArray(d.passengers) ? d.passengers : [];
   const berthCount = passengers.length;
-  const berthWords = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-  const requiredBerths = berthCount
-    ? `${String(berthCount).padStart(2, '0')}${berthWords[berthCount] ? ` (${berthWords[berthCount]})` : ''}`
-    : '';
   const classCode = String(d.travelClass || '').trim().toUpperCase().replace(/[\s-]/g, '');
   const classNames = {
     '1A': '1st AC', '1AC': '1st AC',
@@ -150,47 +121,47 @@ function shareText(d, passengerName, mobileNumber) {
     SL: 'Sleeper', SLEEPER: 'Sleeper',
     CC: 'AC Chair Car', EC: 'Executive Chair Car', '2S': 'Second Sitting',
   };
-  const originBoardingLines = [];
-  if (originBoarding) {
-    originBoardingLines.push(`*Originating / Boarding:* ${originBoarding}`);
-    const stationCodes = sameValue(d.from, d.boarding || d.from)
-      ? originStationCodes || boardingStationCodes
-      : [originStationCodes, boardingStationCodes].filter(Boolean).join(' / ');
-    if (stationCodes) originBoardingLines.push(`_${stationCodes}_`);
+  const className = classNames[classCode] || display(d.travelClass);
+  const heading = [
+    display(d.pnr) && `PNR ${display(d.pnr)}`,
+    display(d.trainNumber) && `Train ${display(d.trainNumber)}`,
+  ].filter(Boolean).join(' · ');
+  const tripDetails = [
+    className && `*Class:* ${className}`,
+    berthCount && `*Berths:* ${berthCount}`,
+  ].filter(Boolean).join(' · ');
+  const stationLines = [];
+  const addStation = (label, station, date, time, details) => {
+    if (!station && !date && !time) return;
+    stationLines.push(`*${label}:* ${[station, date, time].filter(Boolean).join(' · ')}`);
+    const codes = station && stationCodesLine(details);
+    if (codes) stationLines.push(codes);
+  };
+  const sameStop = originStation && boardingStation &&
+    sameValue(originStation, boardingStation) &&
+    sameValue(originDate, boardingDate) &&
+    sameValue(originTime, boardingTime);
+  if (sameStop) {
+    addStation('Origin/boarding', originStation, originDate, originTime, d.fromStationDetails);
   } else {
-    const originLine = stopLine('Originating', originDate, originStation, originTime);
-    const boardingLine = stopLine('Boarding', boardingDate, boardingStation, boardingTime);
-    if (originLine) {
-      originBoardingLines.push(originLine);
-      if (originStationCodes) originBoardingLines.push(`_${originStationCodes}_`);
-    }
-    if (boardingLine) {
-      originBoardingLines.push(boardingLine);
-      if (boardingStationCodes) originBoardingLines.push(`_${boardingStationCodes}_`);
-    }
+    addStation('Origin', originStation, originDate, originTime, d.fromStationDetails);
+    addStation('Boarding', boardingStation, boardingDate, boardingTime, d.boardingStationDetails);
   }
   const toStation = display(d.toName || d.to);
-  const toStationLines = toStation
-    ? [`*To Station:* ${toStation}`, stationCodesLine(d.toStationDetails)].filter(Boolean)
-    : [];
-  const tripLines = [
-    display(d.pnr) && `*PNR No:* ${display(d.pnr)}`,
-    ...originBoardingLines,
-    formatDate(d.journeyDate || d.boardingDate) && `*Travelling Date:* ${formatDate(d.journeyDate || d.boardingDate)}`,
-    ...toStationLines,
-    display(d.trainNumber) && `*Train Number:* ${display(d.trainNumber)}`,
-    (classNames[classCode] || display(d.travelClass)) && `*Class:* ${classNames[classCode] || display(d.travelClass)}`,
-    requiredBerths && `*Required Berth:* ${requiredBerths}`,
-  ].filter(Boolean);
-  const passengerLines = [
+  addStation('To', toStation, '', '', d.toStationDetails);
+  const travelDateLine = travellingDate && !sameValue(travellingDate, boardingDate)
+    ? `*Travel date:* ${travellingDate}`
+    : '';
+  const passengerLine = [
     display(passengerName) && `*Name:* ${display(passengerName)}`,
-    display(mobileNumber) && `*Contact No:* ${display(mobileNumber)}`,
-  ].filter(Boolean);
+    display(mobileNumber) && `*Mobile:* ${display(mobileNumber)}`,
+  ].filter(Boolean).join(' · ');
   return [
-    '*PNR TRAVEL DETAILS*',
-    ...tripLines,
-    ...(passengerLines.length ? ['', '*PASSENGER DETAILS*', ...passengerLines] : []),
-  ].join('\n');
+    [heading && `*${heading}*`, tripDetails].filter(Boolean).join('\n'),
+    stationLines.join('\n'),
+    travelDateLine,
+    passengerLine,
+  ].filter(Boolean).join('\n\n');
 }
 
 function dateBeforeByDays(value, days) {

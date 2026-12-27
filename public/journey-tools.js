@@ -39,6 +39,57 @@
     return String(value || '').trim() || fallback;
   }
 
+  function formatTripShareSummary(trip, origin, destination) {
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(trip.date || '').trim());
+    const date = dateMatch
+      ? `${dateMatch[3]}.${dateMatch[2]}.${dateMatch[1].slice(-2)}`
+      : String(trip.date || '').trim();
+    const originParts = [
+      origin.name,
+      date,
+      trip.departure && `Dep ${trip.departure}`,
+    ].filter(Boolean);
+    const destinationParts = [
+      destination.name,
+      trip.arrival && `Arr ${trip.arrival}`,
+    ].filter(Boolean);
+    const travelDetails = [
+      trip.travelClass && `Class ${trip.travelClass}`,
+      trip.quota && `Quota ${trip.quota}`,
+      trip.coachBerth && `Coach/berth ${trip.coachBerth}`,
+    ].filter(Boolean).join(' · ');
+    return [
+      `*${String(trip.train || '').trim() || 'Train journey'}*`,
+      originParts.length && `*Origin:* ${originParts.join(' · ')}`,
+      origin.codes && `_${origin.codes}_`,
+      destinationParts.length && `*To:* ${destinationParts.join(' · ')}`,
+      destination.codes && `_${destination.codes}_`,
+      travelDetails,
+      'PNR/contact omitted for privacy.',
+    ].filter(Boolean).join('\n');
+  }
+
+  async function resolveShareStation(value) {
+    const input = String(value || '').trim();
+    if (!input) return { name: '', codes: '' };
+    const query = input.split(/\s+-\s*/)[0];
+    const response = await fetch(`/api/stations?q=${encodeURIComponent(query)}`);
+    if (!response.ok) throw new Error(`Could not load station codes for ${query}.`);
+    const results = await response.json();
+    if (!Array.isArray(results)) throw new Error('Station code lookup returned an invalid response.');
+    const normalizedQuery = query.toUpperCase();
+    const station = results.find(item =>
+      String(item.code || '').toUpperCase() === normalizedQuery ||
+      String(item.name || '').toUpperCase() === normalizedQuery);
+    const name = station && station.name
+      ? station.name
+      : (input.includes(' - ') ? input.slice(input.indexOf(' - ') + 3).trim() : input);
+    const codes = station
+      ? [station.zoneCode, station.divisionCode].map(code => String(code || '').trim()).filter(Boolean).join(' | ')
+      : '';
+    return { name, codes };
+  }
+
   function makeId() {
     return typeof crypto !== 'undefined' && crypto.randomUUID
       ? crypto.randomUUID()
@@ -438,15 +489,17 @@
   $('shareTrip').addEventListener('click', async () => {
     const trip = trips.find(item => item.id === activeTripId);
     if (!trip) return;
-    const summary = [
-      trip.train,
-      `Route: ${trip.from} to ${trip.to}`,
-      `Date: ${trip.date}`,
-      trip.departure ? `Departure: ${trip.departure}` : '',
-      `Class: ${trip.travelClass || 'Not specified'}`,
-      trip.coachBerth ? `Coach/berth: ${trip.coachBerth}` : '',
-      'PNR and passenger contact details are excluded.',
-    ].filter(Boolean).join('\n');
+    let summary;
+    try {
+      const [origin, destination] = await Promise.all([
+        resolveShareStation(trip.from),
+        resolveShareStation(trip.to),
+      ]);
+      summary = formatTripShareSummary(trip, origin, destination);
+    } catch (error) {
+      report(error.message || 'Could not prepare the journey summary.', true);
+      return;
+    }
     try {
       if (navigator.share) await navigator.share({ title: 'Journey summary', text: summary });
       else if (navigator.clipboard && navigator.clipboard.writeText) {
