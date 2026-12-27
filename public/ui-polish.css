@@ -189,6 +189,10 @@ button:active:not(:disabled), .btn:active, .button:active { transform: scale(0.9
 .plain-summary { flex: 1 1 100%; margin: 6px 0 0; color: #14284b; font-size: 15px; font-weight: 700; line-height: 1.45; }
 .status-summary { flex-wrap: wrap; }
 .auto-refresh { display: inline-flex; align-items: center; gap: 6px; color: #c9d5ea; font-size: 12px; font-weight: 700; }
+.action-msg { flex: 1 1 100%; margin: 0; color: #7fe0ae; font-size: 14px; }
+.action-msg:empty { display: none; }
+.action-msg.err { color: #ffb4ab; }
+#result, #trainResults { scroll-margin-top: 12px; }
 .auto-refresh input { width: 18px; height: 18px; min-height: 0; accent-color: #d0aa62; }
 .status-changed { animation: status-pulse 1.6s ease-out 1; }
 @keyframes status-pulse { 0% { box-shadow: 0 0 0 0 rgba(208, 170, 98, 0.9); } 70% { box-shadow: 0 0 0 18px rgba(208, 170, 98, 0); } 100% { box-shadow: 0 0 0 0 rgba(208, 170, 98, 0); } }

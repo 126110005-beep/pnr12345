@@ -65,7 +65,7 @@
     <p id="pageMessage" class="msg" role="status" aria-live="polite"></p>
 
     <section id="trainResults" class="card train-results" aria-label="Train running status" hidden>
-      <div id="runningResults" class="result-area" role="region" aria-label="Train running status" aria-live="polite"></div>
+      <div id="runningResults" class="result-area"></div>
     </section>
     <div id="resultTools" class="train-result-tools" hidden>
       <button id="copyTrainResults" class="mini-btn" type="button" data-icon="copy">Copy visible results</button>
@@ -73,6 +73,7 @@
 
     <p class="api-note">Train positions come from NTES and may be delayed by a few minutes. Confirm time-sensitive information with official railway channels.</p>
       </main>
+  <p id="resultAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
   <script src="icons.js"></script>
   <script src="navigation.js"></script>
   <script src="tabbar.js"></script>

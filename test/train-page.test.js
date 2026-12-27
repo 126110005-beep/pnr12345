@@ -134,3 +134,28 @@ test('a picked day stays with its train and is dropped for a different one', () 
   assert.equal(keepsPickedDay('12301', '14217'), false);
   assert.equal(keepsPickedDay('', '12301'), true, 'a day picked before the first search still counts');
 });
+
+const refreshStart = source.indexOf('  const LIVE_REFRESH_MS');
+const refreshEnd = source.indexOf('  // Updates the result in place.', refreshStart);
+const liveStateStart = source.indexOf('  function runState(');
+const liveStateEnd = source.indexOf('  // Big at-a-glance answer', liveStateStart);
+assert.ok(refreshStart >= 0 && refreshEnd > refreshStart && liveStateEnd > liveStateStart, 'refresh helpers must be present');
+const { shouldRefresh } = new Function(
+  `${helperSource}\n${source.slice(liveStateStart, liveStateEnd)}\n${source.slice(refreshStart, refreshEnd)}\nreturn { shouldRefresh };`)();
+
+test('a moving or waiting train is refreshed after two minutes, only while visible and online', () => {
+  const moving = { checkedAt: 0, data: { CPOS: 'Departed from KOTA JN(KOTA) at 03:20', LDEL: '4', LSTN: 'KOTA', DSTN: 'NDLS' } };
+  assert.equal(shouldRefresh(moving, 119999, true, true), false);
+  assert.equal(shouldRefresh(moving, 120000, true, true), true);
+  assert.equal(shouldRefresh(moving, 120000, false, true), false);
+  assert.equal(shouldRefresh(moving, 120000, true, false), false);
+  assert.equal(shouldRefresh({ checkedAt: 0, data: { CPOS: 'Yet to start from its source' } }, 120000, true, true), true);
+});
+
+test('finished, cancelled and missing runs are not refreshed', () => {
+  const due = data => shouldRefresh({ checkedAt: 0, data }, 999999, true, true);
+  assert.equal(due({ CPOS: 'Arrived at NEW DELHI(NDLS)', LDEL: '0', LSTN: 'NDLS', DSTN: 'NDLS' }), false);
+  assert.equal(due({ CPOS: 'Yet to start', ISCANCEL: '1' }), false);
+  assert.equal(due({}), false);
+  assert.equal(shouldRefresh(null, 999999, true, true), false);
+});

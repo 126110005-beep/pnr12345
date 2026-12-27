@@ -175,6 +175,7 @@
   "@Quick dates": "तेज़ तारीखें",
   "@Train tools": "ट्रेन के उपकरण",
   "@Train number or name": "ट्रेन नंबर या नाम",
+  "Could not refresh the live position. Still showing the last one.": "लाइव स्थिति ताज़ा नहीं हो सकी। पिछली स्थिति दिखाई जा रही है।",
   "@Train suggestions": "ट्रेन के सुझाव",
   "@Saved trains": "सहेजी गई ट्रेनें"
 };

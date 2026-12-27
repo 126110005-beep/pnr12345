@@ -49,6 +49,10 @@ html[data-theme="light"] .empty-state strong { color: #14284b; }
 html[data-theme="light"] .how-demo { background: rgba(255, 255, 255, 0.7); border-color: rgba(20, 40, 75, 0.15); }
 html[data-theme="light"] .how-step small { color: #3e4a60; }
 html[data-theme="light"] .auto-refresh { color: #3e4a60; }
+html[data-theme="light"] .share-details label { color: #3e4a60; }
+html[data-theme="light"] .action-msg { color: #14532d; }
+html[data-theme="light"] .action-msg.err { color: #a3261b; }
+html[data-theme="light"] .home-link-cta { color: #7a5514; }
 html[data-theme="light"] .mini-btn { color: #14284b; background: #fff; border-color: rgba(20, 40, 75, 0.22); }
 html[data-theme="light"] .last-checked { color: #55627a; }
 /* Requisition steps */

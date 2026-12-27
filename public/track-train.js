@@ -60,14 +60,86 @@
   }
   let autoRunPending = false;
 
+  // One short sentence for screen readers, instead of reading the whole result out again.
+  function announce(text) { $('resultAnnouncement').textContent = text; }
+
+  // ---- Keeping the position current while the page is open ----
+  const LIVE_REFRESH_MS = 2 * 60 * 1000; // the server keeps a position for two minutes
+  let liveRun = null; // the result on screen: { url, auto, data, checkedAt }
+  let liveRefreshing = false;
+
+  // Only a run that can still change is refreshed: not a finished, cancelled or missing one.
+  function shouldRefresh(run, now, visible, online) {
+    if (!run || !visible || !online || now - run.checkedAt < LIVE_REFRESH_MS) return false;
+    const state = runState(run.data);
+    return state.moving || state.headline === 'Not started yet';
+  }
+
+  // Updates the result in place. The old position stays on screen until, and unless, a new one arrives.
+  async function refreshLive() {
+    if (!liveRun || liveRefreshing) return;
+    const run = liveRun;
+    const result = $('runningResults');
+    const button = result.querySelector('[data-running-refresh]');
+    liveRefreshing = true;
+    if (button) AppIcons.setLabel(button, 'Refreshing...'); // not disabled: that would drop keyboard focus
+    try {
+      const response = await fetch(run.url);
+      const payload = await response.json().catch(() => null);
+      if (run !== liveRun) return; // another train or day was opened meanwhile
+      if (!response.ok || !payload || !payload.data) throw new Error('refresh failed');
+      const before = runState(run.data).headline;
+      run.data = payload.data;
+      run.checkedAt = Date.now();
+      if (run.auto && !dateChosen) startDateFromRun(run.data);
+      redrawInPlace(result, run.data);
+      showMessage('');
+      const state = runState(run.data);
+      if (state.headline !== before) announce(state.headline);
+    } catch (error) {
+      if (run !== liveRun) return;
+      run.checkedAt = Date.now(); // wait for the next turn instead of retrying straight away
+      showMessage('Could not refresh the live position. Still showing the last one.', true);
+      if (button) AppIcons.setLabel(button, 'Refresh');
+    } finally {
+      liveRefreshing = false;
+    }
+  }
+
+  // Redraws without closing sections the user opened or losing keyboard focus.
+  function redrawInPlace(result, data) {
+    const controls = () => [...result.querySelectorAll('button, summary')];
+    const sections = () => [...result.querySelectorAll('details')];
+    const focused = controls().indexOf(document.activeElement);
+    const controlCount = controls().length;
+    const opened = sections().map(section => section.open);
+    const tabs = result.querySelector('.run-date-tabs');
+    const tabScroll = tabs ? tabs.scrollLeft : 0;
+    renderData(result, data, 'running');
+    if (sections().length === opened.length) sections().forEach((section, index) => { section.open = opened[index]; });
+    if (focused >= 0 && controls().length === controlCount) controls()[focused].focus({ preventScroll: true });
+    const newTabs = result.querySelector('.run-date-tabs');
+    if (newTabs) newTabs.scrollLeft = tabScroll;
+  }
+
+  function refreshIfDue() {
+    if (shouldRefresh(liveRun, Date.now(), document.visibilityState === 'visible', navigator.onLine)) refreshLive();
+  }
+  setInterval(refreshIfDue, 15 * 1000);
+  document.addEventListener('visibilitychange', refreshIfDue);
+  window.addEventListener('online', refreshIfDue);
+
   async function getData(url, resultId, label, view) {
     const result = $(resultId);
+    liveRun = null;
+    const auto = autoRunPending;
     result.replaceChildren();
     const loading = document.createElement('p');
     loading.className = 'loading';
     loading.textContent = `Loading ${label}...`;
     result.appendChild(loading);
     showMessage('');
+    announce(loading.textContent);
     const sequence = (requestCounters[resultId] = (requestCounters[resultId] || 0) + 1);
     try {
       const response = await fetch(url);
@@ -76,7 +148,11 @@
       if (sequence !== requestCounters[resultId]) return; // a newer lookup replaced this one
       if (view === 'running' && autoRunPending) { autoRunPending = false; startDateFromRun(payload.data); }
       renderData(result, payload.data, view);
-      if (view === 'running') revealResults();
+      if (view === 'running' && payload.data) {
+        liveRun = { url, auto, data: payload.data, checkedAt: Date.now() };
+        announce([trainTitle(payload.data, ''), runState(payload.data).headline].filter(Boolean).join(': '));
+        revealResults();
+      }
     } catch (error) {
       if (sequence !== requestCounters[resultId]) return;
       autoRunPending = false;
@@ -774,6 +850,9 @@
         url = buildUrl();
       } catch (error) {
         const result = $(resultId);
+        liveRun = null;
+        requestCounters[resultId] = (requestCounters[resultId] || 0) + 1; // drop a lookup still running
+        announce(error.message);
         result.replaceChildren();
         const message = document.createElement('p');
         message.className = 'result-error';
@@ -816,7 +895,10 @@
       return;
     }
     if (event.target.closest('button[data-running-refresh]')) {
-      $('runningForm').requestSubmit();
+      // A different train or a newly picked day needs a full lookup; otherwise update in place.
+      const typed = trainNumber(fields.runningTrain.value);
+      if (!liveRun || (typed && typed !== trackedTrain) || (liveRun.auto && dateChosen)) $('runningForm').requestSubmit();
+      else refreshLive();
     }
   });
 

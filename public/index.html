@@ -85,26 +85,6 @@
       <p><strong>Check any PNR in seconds</strong></p>
       <p>Type your 10-digit PNR, or tap the paste icon to pick it out of a copied WhatsApp message.</p>
     </section>
-    <div id="resultActions" class="result-actions" hidden>
-      <div class="share-details" role="group" aria-label="Optional details to include in the share summary">
-        <label for="sharePassengerName">Passenger name
-          <input id="sharePassengerName" type="text" autocomplete="off" />
-        </label>
-        <label for="shareMobileNumber">Mobile number
-          <input id="shareMobileNumber" type="tel" inputmode="tel" autocomplete="off" />
-        </label>
-      </div>
-      <button id="refresh" class="mini-btn" type="button" data-icon="refresh">Refresh status</button>
-      <button id="notify" class="mini-btn" type="button" data-icon="bell">Alert me while this page is open</button>
-      <button id="copySummary" class="mini-btn" type="button" data-icon="copy">Copy journey summary</button>
-      <button id="shareSummary" class="mini-btn" type="button" data-icon="share">Share</button>
-      <button id="shareCard" class="mini-btn" type="button" data-icon="share">Share as image</button>
-      <label class="auto-refresh"><input id="autoRefresh" type="checkbox" /> Auto-refresh every 5 min</label>
-      <button id="copyPnrLink" class="mini-btn" type="button" data-icon="copy">Copy PNR link</button>
-      <button id="printStatus" class="mini-btn" type="button" data-icon="download">Download status image</button>
-      <span id="lastChecked" class="last-checked"></span>
-    </div>
-
     <section id="result" class="card" aria-label="PNR journey details" hidden>
       <div class="card-head">
         <div>
@@ -164,6 +144,27 @@
         <ol id="statusTimeline"></ol>
       </details>
     </section>
+
+    <div id="resultActions" class="result-actions" hidden>
+      <div class="share-details" role="group" aria-label="Optional details to include in the share summary">
+        <label for="sharePassengerName">Passenger name
+          <input id="sharePassengerName" type="text" autocomplete="off" />
+        </label>
+        <label for="shareMobileNumber">Mobile number
+          <input id="shareMobileNumber" type="tel" inputmode="tel" autocomplete="off" />
+        </label>
+      </div>
+      <button id="refresh" class="mini-btn" type="button" data-icon="refresh">Refresh status</button>
+      <button id="notify" class="mini-btn" type="button" data-icon="bell">Alert me while this page is open</button>
+      <button id="copySummary" class="mini-btn" type="button" data-icon="copy">Copy journey summary</button>
+      <button id="shareSummary" class="mini-btn" type="button" data-icon="share">Share</button>
+      <button id="shareCard" class="mini-btn" type="button" data-icon="share">Share as image</button>
+      <label class="auto-refresh"><input id="autoRefresh" type="checkbox" /> Auto-refresh every 5 min</label>
+      <button id="copyPnrLink" class="mini-btn" type="button" data-icon="copy">Copy PNR link</button>
+      <button id="printStatus" class="mini-btn" type="button" data-icon="download">Download status image</button>
+      <span id="lastChecked" class="last-checked"></span>
+      <p id="actionMsg" class="action-msg" aria-hidden="true"></p>
+    </div>
 
     <section class="home-links" aria-labelledby="exploreTitle">
       <div class="home-links-head">

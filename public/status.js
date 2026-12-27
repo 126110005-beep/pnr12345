@@ -2,10 +2,19 @@
 
 const $ = id => document.getElementById(id);
 let lastResult = null;
+let checkRun = 0; // number of the latest lookup, so an older, slower answer is ignored
+
+// The buttons under a result act on the PNR being shown, not on whatever is typed in the box.
+function shownPnr() {
+  return lastResult && !$('result').hidden ? lastResult.pnr : $('pnr').value.trim();
+}
 
 function setMsg(text, bad) {
   $('msg').textContent = text || '';
   $('msg').className = 'msg' + (bad ? ' err' : '');
+  // Repeated beside the buttons under the result, where the line at the top is out of view.
+  $('actionMsg').textContent = text || '';
+  $('actionMsg').className = 'action-msg' + (bad ? ' err' : '');
 }
 
 function journeyCountdown(value) {
@@ -408,7 +417,7 @@ async function copyText(text) {
 }
 
 async function copyPnrLink() {
-  const pnr = $('pnr').value.trim();
+  const pnr = shownPnr();
   if (!/^\d{10}$/.test(pnr)) return;
   const url = new URL('/index.html', window.location.origin);
   url.searchParams.set('pnr', pnr);
@@ -575,7 +584,7 @@ function show(d) {
 }
 
 async function refreshStatus() {
-  const pnr = $('pnr').value.trim();
+  const pnr = shownPnr();
   if (!/^\d{10}$/.test(pnr)) return;
   const btn = $('refresh');
   btn.disabled = true;
@@ -618,7 +627,7 @@ async function toggleAlerts() {
     setMsg('Enable notifications in your browser settings.', true);
     return;
   }
-  const pnr = $('pnr').value.trim();
+  const pnr = shownPnr();
   if (!/^\d{10}$/.test(pnr)) return;
   const key = 'pnr-alert-' + pnr;
   if (localStorage.getItem(key)) {
@@ -682,17 +691,23 @@ async function check(pnr, force) {
     return;
   }
   $('pnr').removeAttribute('aria-invalid');
+  const run = ++checkRun;
+  // Checking the PNR already on screen keeps it there, so a failed refresh loses nothing.
+  const refreshing = !!lastResult && lastResult.pnr === pnr && !$('result').hidden;
   const btn = $('go');
   btn.disabled = true; AppIcons.setLabel(btn, 'Checking...');
   setMsg('');
-  $('result').hidden = true;
-  $('resultActions').hidden = true;
-  $('skeleton').hidden = false;
-  syncEmptyState();
-  $('emptyState').hidden = true;
+  if (!refreshing) {
+    $('result').hidden = true;
+    $('resultActions').hidden = true;
+    $('skeleton').hidden = false;
+    syncEmptyState();
+    $('emptyState').hidden = true;
+  }
   try {
     const res = await fetch('/api/pnr/' + pnr + (force ? '?refresh=1' : ''));
     const d = await res.json().catch(() => null);
+    if (run !== checkRun) return;
     if (!res.ok || !d) throw new Error((d && d.error) || 'Could not fetch this PNR. The service may be busy, so please try again.');
     show(d);
     const { cached, ...api } = d;
@@ -701,9 +716,17 @@ async function check(pnr, force) {
     showHistory();
     const alertKey = 'pnr-alert-' + pnr;
     AppIcons.setLabel($('notify'), localStorage.getItem(alertKey) ? 'Turn off alerts' : 'Alert me while this page is open');
+    // Everything above the result has settled now, so bring a new result into view.
+    $('skeleton').hidden = true;
+    if (!refreshing) {
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      $('result').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+    }
   } catch (err) {
-    setMsg(err.message, true);
+    if (run !== checkRun) return;
+    setMsg(refreshing ? `${err.message} Still showing the last result.` : err.message, true);
   } finally {
+    if (run !== checkRun) return;
     btn.disabled = false; AppIcons.setLabel(btn, 'Check status');
     $('skeleton').hidden = true;
     syncEmptyState();
