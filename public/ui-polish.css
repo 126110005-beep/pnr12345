@@ -235,3 +235,19 @@ a.dash-card:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(224
 
 .profile-item { display: flex; align-items: center; gap: 12px; }
 .avatar { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #1c1405; background: linear-gradient(135deg, #efd18b, #c99e52); font-size: 14px; font-weight: 800; }
+
+/* ---------- Global polish: tap targets, press feedback, contrast ---------- */
+@media (pointer: coarse) {
+  button, .btn, .button, .small-button, .text-button, .chip-btn, .seg-tab, summary, select,
+  input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
+  .small-button, .chip-btn { padding-inline: 14px; }
+}
+button, .btn, .button, .dash-card, .help-card, .tabbar a { transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease; }
+button:active:not(:disabled), .btn:active, .button:active, .dash-card:active, .help-card:active { transform: scale(0.97); }
+.tabbar a:active { transform: scale(0.94); }
+.hint, .subtext, .dash-note, .trip-end span, .legal-line { color: #5b6678; }
+.hero .subtext, .legal-line, .dash-note { color: #b9c8e0; }
+@media (prefers-reduced-motion: reduce) {
+  button, .btn, .button, .dash-card, .help-card, .tabbar a { transition: none; }
+  button:active:not(:disabled), .btn:active, .button:active, .dash-card:active, .help-card:active, .tabbar a:active { transform: none; }
+}
