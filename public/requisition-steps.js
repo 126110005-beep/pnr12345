@@ -107,7 +107,7 @@
   check = id => {
     const ok = originalCheck(id);
     const row = rowOf(id);
-    if (row) row.classList.toggle('good', ok && !!document.getElementById(id).value.trim());
+    if (row) row.classList.toggle('good', ok && !row.classList.contains('bad') && !!document.getElementById(id).value.trim());
     return ok;
   };
   document.getElementById('form').addEventListener('input', event => {

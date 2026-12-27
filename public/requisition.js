@@ -94,6 +94,20 @@ const RULES = {
   to: v => /^[A-Za-z0-9]{1,6}(?:\s*-\s*[^\r\n]+)?$/.test(v) || 'Use the station code or code and full name.',
 };
 
+// Checks the two journey dates against each other and today. Values are DD-MM-YYYY; `today` is a
+// Date. A train may have started days ago, so only the boarding date has to be today or later.
+function dateProblem(id, originDate, boardingDate, today = new Date()) {
+  if ((id !== 'originDate' && id !== 'boardingDate') || dateRule(boardingDate) !== true) return '';
+  const day = value => { const [d, m, y] = value.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+  const passed = day(boardingDate) < new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  // Equal dates share one visible box (the originating date), so the message has to show there.
+  if (passed && (id === 'boardingDate' || originDate === boardingDate)) return 'This journey date has already passed.';
+  if (id === 'boardingDate' && dateRule(originDate) === true && day(boardingDate) < day(originDate)) {
+    return 'The boarding date cannot be before the originating date.';
+  }
+  return '';
+}
+
 /* ---------- Build the rows ---------- */
 function buildRows() {
   const host = $('rows');
@@ -312,9 +326,11 @@ function check(id) {
   let msg = '';
   if (!v && REQUIRED.includes(id)) msg = 'This field is required.';
   else if (v && RULES[id]) { const r = RULES[id](v); if (r !== true) msg = r; }
+  if (!msg && v) msg = dateProblem(id, $('originDate').value.trim(), $('boardingDate').value.trim());
   const row = rowOf(id);
-  row.classList.toggle('bad', !!msg);
   $(id).setAttribute('aria-invalid', String(!!msg));
+  // Date and station rows hold two fields: the row stays marked while either one is wrong.
+  row.classList.toggle('bad', !!row.querySelector('[aria-invalid="true"]'));
   const hint = $(`${id}Hint`);
   hint.textContent = msg;
   hint.classList.remove('ok');
@@ -399,6 +415,12 @@ function formatStation(code, name) {
   if (!n || n === c || n.includes(c)) return c;
   return `${c} - ${n}`;
 }
+// The passenger may board after the station the ticket starts from, so the boarding point wins.
+function boardingStation(d) {
+  const code = String(d.boarding || '').trim().toUpperCase();
+  const start = String(d.from || '').trim().toUpperCase();
+  return code && code !== start ? formatStation(code, d.boardingName) : formatStation(d.from, d.fromName);
+}
 // Puts a PNR status result into the form (used by "Fetch details" and by saved PNRs)
 function applyApi(d) {
   setApiVal('train', [d.trainNumber, d.trainName].filter(Boolean).join(' - '));
@@ -406,7 +428,7 @@ function applyApi(d) {
   setApiVal('boardingDate', toDisplayDate(d.boardingDate || d.journeyDate));
   setApiVal('cls', toClassCode(d.travelClass));
   setApiVal('originFrom', '');
-  setApiVal('from', formatStation(d.from, d.fromName));
+  setApiVal('from', boardingStation(d));
   setApiVal('to', formatStation(d.to, d.toName));
   ['from', 'to'].forEach(loadStationSuggestionsIfPresent);
   if (d.passengers && d.passengers.length) setVal('berths', d.passengers.length);
@@ -414,7 +436,11 @@ function applyApi(d) {
   fitAllInputText();
 }
 
-async function fillOriginDateFromSchedule(d) {
+// Each fill (lookup, saved PNR, typing another PNR, clearing) gets a number. An answer that
+// arrives after a newer one started is dropped, so one PNR's details never land on another's form.
+let fillRun = 0;
+
+async function fillOriginDateFromSchedule(d, isCurrent = () => true) {
   const existingDate = $('originDate').value;
   if (!d.trainNumber) return !!existingDate;
   const boardingDate = d.boardingDate || d.journeyDate;
@@ -422,6 +448,7 @@ async function fillOriginDateFromSchedule(d) {
 
   const response = await fetch(`/api/train/${encodeURIComponent(d.trainNumber)}/schedule`);
   const schedule = await response.json();
+  if (!isCurrent()) return false;
   if (!response.ok) throw new Error(schedule.error || 'Could not load the train schedule.');
   const stations = schedule.data && schedule.data.stations;
   if (!Array.isArray(stations) || !stations.length) return false;
@@ -430,6 +457,7 @@ async function fillOriginDateFromSchedule(d) {
   if (originStop.StationCode) {
     setApiVal('originFrom', formatStation(originStop.StationCode, originStop.StationName));
     await loadStations(originStop.StationCode);
+    if (!isCurrent()) return false;
   }
   refreshPairedFields();
   if (!boardingDate || !boardingCode) return !!originStop.StationCode;
@@ -455,26 +483,30 @@ function pnrHint(text, ok) {
 async function fetchPnr() {
   const pnr = $('pnr').value.trim();
   if (!check('pnr') || !pnr) return;
+  const run = ++fillRun;
+  const isCurrent = () => run === fillRun;
   const btn = $('fetchPnr');
   btn.disabled = true; AppIcons.setLabel(btn, 'Fetching...');
   try {
     const res = await fetch('/api/pnr/' + pnr);
     const d = await res.json().catch(() => null);
+    if (!isCurrent()) return;
     if (!res.ok || !d) throw new Error((d && d.error) || 'Could not fetch this PNR. The service may be busy, so please try again.');
 
     applyApi(d);
     let dateWarning = '';
     try {
-      if (!await fillOriginDateFromSchedule(d) && !$('originDate').value) {
+      if (!await fillOriginDateFromSchedule(d, isCurrent) && !$('originDate').value) {
         dateWarning = ' Could not determine the originating date from the train schedule.';
       }
     } catch (err) {
       dateWarning = ` Could not determine the originating date: ${err.message}`;
     }
+    if (!isCurrent()) return;
     FIELDS.forEach(id => { if ($(id).value && rowOf(id).classList.contains('bad')) check(id); });
 
     const { cached, ...api } = d;
-    PnrHistory.save(pnr, { api, form: snapshot() });
+    PnrHistory.save(pnr, { api, form: snapshot(), filled: snapshot() });
     showHistory();
 
     pnrHint((d.mock
@@ -482,6 +514,7 @@ async function fetchPnr() {
       : 'Filled from PNR status. Add the passenger name and mobile number, then check everything.')
       + dateWarning, !dateWarning);
   } catch (err) {
+    if (!isCurrent()) return;
     pnrHint(err.message, false);
     rowOf('pnr').classList.add('bad');
   } finally {
@@ -500,53 +533,76 @@ function showHistory() {
 window.addEventListener('pnr-history-updated', showHistory);
 window.addEventListener('pnr-backup-message', e => say(e.detail.message, e.detail.bad));
 
+// Puts back what the user changed by hand. `filled` is what the ticket gave at the time, so
+// untouched values follow the latest ticket while edited ones are kept.
+function restoreEdits(entry, ids = PER_PNR) {
+  const { form: saved = {}, filled, api } = entry;
+  ids.forEach(id => {
+    if (id === 'pnr' || !saved[id]) return;
+    const untouched = filled
+      ? saved[id] === filled[id]
+      // Older entries stored the ticket's first station as the boarding station.
+      : id === 'from' && saved.from === formatStation(api.from, api.fromName);
+    if (!untouched || !$(id).value) $(id).value = saved[id];
+  });
+}
+
 // Bring back everything saved for a PNR
 async function loadPnr(pnr) {
+  const run = ++fillRun;
+  const isCurrent = () => run === fillRun;
   const e = PnrHistory.get(pnr);
   const requestOf = $('requestOf').value;
   const hasSavedForm = !!(e && e.form);
   $('pnr').value = pnr;
   lastPnr = pnr;
   // Restore saved form details, or keep the current requestor for status-only entries.
-  PER_PNR.forEach(id => { if (id !== 'pnr') $(id).value = (e && e.form && e.form[id]) || ''; });
+  PER_PNR.forEach(id => { if (id !== 'pnr') $(id).value = (hasSavedForm && e.form[id]) || ''; });
   if (!hasSavedForm) $('requestOf').value = requestOf;
   let dateWarning = '';
-  if (e && e.form) {
-    if (e.api) applyApi(e.api);
-    if (e.form.originDate) $('originDate').value = e.form.originDate;
-    if (e.form.boardingDate) $('boardingDate').value = e.form.boardingDate;
-    const legacyDate = e.form.date;
-    if (!$('originDate').value && legacyDate) $('originDate').value = toDisplayDate(legacyDate) || legacyDate;
-    if (!$('boardingDate').value && legacyDate) $('boardingDate').value = toDisplayDate(legacyDate) || legacyDate;
-    if (e.api) {
-      try {
-        if (!await fillOriginDateFromSchedule(e.api) && !$('originDate').value) {
-          dateWarning = ' Could not determine the originating date from the train schedule.';
-        }
-      } catch (err) {
-        dateWarning = ` Could not determine the originating date: ${err.message}`;
-      }
-    }
-    pnrHint('Loaded the details you saved for this PNR.' + dateWarning, !dateWarning);
-  } else if (e && e.api) {
+  const patch = {};
+  if (e && e.api) {
     applyApi(e.api);
+    const ticketValues = snapshot();
+    restoreEdits(e); // show the user's values straight away; the schedule can take a few seconds
+    const shownBefore = snapshot();
+    let scheduleValues = {};
     try {
-      if (!await fillOriginDateFromSchedule(e.api) && !$('originDate').value) {
+      const found = await fillOriginDateFromSchedule(e.api, isCurrent);
+      if (!isCurrent()) return;
+      scheduleValues = { originFrom: $('originFrom').value, originDate: $('originDate').value };
+      if (!found && !$('originDate').value) {
         dateWarning = ' Could not determine the originating date from the train schedule.';
       }
     } catch (err) {
+      if (!isCurrent()) return;
       dateWarning = ` Could not determine the originating date: ${err.message}`;
     }
+    patch.filled = { ...ticketValues, ...scheduleValues };
+    // Only the origin came from the schedule, so only the origin may need putting back. Other
+    // fields are left alone: the user may have been typing in them while it loaded.
+    restoreEdits(e, ['originFrom', 'originDate']);
+    ['originFrom', 'originDate'].forEach(id => { if (!$(id).value) $(id).value = shownBefore[id]; });
+  }
+  if (hasSavedForm) {
+    const legacyDate = e.form.date;
+    if (!$('originDate').value && legacyDate) $('originDate').value = toDisplayDate(legacyDate) || legacyDate;
+    if (!$('boardingDate').value && legacyDate) $('boardingDate').value = toDisplayDate(legacyDate) || legacyDate;
+    if (!e.api) ['originFrom', 'from', 'to'].forEach(loadStationSuggestionsIfPresent);
+    pnrHint('Loaded the details you saved for this PNR.' + dateWarning, !dateWarning);
+  } else if (e && e.api) {
     pnrHint('Filled from your earlier PNR status check. Add the passenger name and mobile number.' + dateWarning, !dateWarning);
   }
-  if (hasSavedForm && !e.api) {
-    ['originFrom', 'from', 'to'].forEach(loadStationSuggestionsIfPresent);
-  }
-  form.querySelectorAll('.row').forEach(r => r.classList.remove('bad'));
+  form.querySelectorAll('.row').forEach(r => {
+    r.classList.remove('bad');
+    r.querySelectorAll('[aria-invalid]').forEach(field => field.removeAttribute('aria-invalid'));
+  });
   refreshPairedFields();
   fitAllInputText();
-  PnrHistory.save(pnr);   // moves it to the top
+  if (patch.filled) patch.form = snapshot();
+  PnrHistory.save(pnr, patch);   // moves it to the top
   showHistory();
+  form.dispatchEvent(new Event('input')); // refreshes the "From PNR / Edited" labels
 }
 
 // Save the current form under its PNR (only when the PNR is a valid 10 digits)
@@ -893,6 +949,9 @@ async function shareImage() {
 form.addEventListener('submit', e => { e.preventDefault(); shareImage(); });
 
 $('reset').addEventListener('click', () => {
+  const filledIn = FIELDS.some(id => SIGNER[id] === undefined && $(id).value.trim());
+  if (filledIn && !confirm('Clear this form? PNRs already saved in this browser stay saved.')) return;
+  fillRun += 1; // a lookup still running must not refill the cleared form
   FIELDS.forEach(id => {
     if (SIGNER[id] === undefined) $(id).value = '';
     $(id).removeAttribute('aria-invalid');
@@ -954,6 +1013,7 @@ showHistory();
 // A new PNR is saved straight away.
 $('pnr').addEventListener('input', e => {
   const v = e.target.value = e.target.value.replace(/\D/g, '');
+  if (v !== lastPnr) fillRun += 1; // a lookup still running belongs to the previous PNR
   if (v.length < 10) { lastPnr = ''; return; }
   if (v === lastPnr) return;
   lastPnr = v;
@@ -982,7 +1042,11 @@ FIELDS.forEach(id => {
     el.addEventListener('input', rememberSoon);
     el.addEventListener('change', rememberSoon);
   }
-  el.addEventListener('blur', () => { if (REQUIRED.includes(id) && el.value.trim()) check(id); });
+  el.addEventListener('blur', () => {
+    if (!REQUIRED.includes(id) || !el.value.trim()) return;
+    check(id);
+    if (id === 'originDate' && $('boardingDate').value.trim()) check('boardingDate');
+  });
 });
 $('fetchPnr').addEventListener('click', fetchPnr);
 
