@@ -1,0 +1,232 @@
+// Receives content shared to the installed app (for example from WhatsApp), finds the PNR
+// in it, and hands it to the requisition form. Everything runs in the browser: shared
+// files are never uploaded; only the PNR itself is sent to /api/pnr.
+(() => {
+  const INBOX_CACHE = 'pnr-share-inbox';
+  const MAX_FILE_BYTES = 25 * 1024 * 1024;
+  const MAX_ZIP_ENTRIES = 25;
+  const MAX_PDF_PAGES = 5;
+  const IMAGE_EXT = /\.(jpe?g|png|webp|bmp|gif)$/i;
+
+  const scriptCache = {};
+  function loadScript(src) {
+    if (!scriptCache[src]) {
+      scriptCache[src] = new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = src;
+        el.onload = resolve;
+        el.onerror = () => reject(new Error('Could not load ' + src));
+        document.head.appendChild(el);
+      });
+    }
+    return scriptCache[src];
+  }
+
+  /* ---------- Reading what the service worker stored ---------- */
+  async function readInbox() {
+    if (!('caches' in window)) return null;
+    const cache = await caches.open(INBOX_CACHE);
+    const metaResponse = await cache.match('/__share/meta');
+    if (!metaResponse) return null;
+    const meta = await metaResponse.json();
+    const files = [];
+    for (let i = 0; i < (meta.files || []).length; i += 1) {
+      const response = await cache.match('/__share/file/' + i);
+      if (!response) continue;
+      const blob = await response.blob();
+      files.push(new File([blob], meta.files[i].name || 'shared-file', { type: meta.files[i].type || blob.type }));
+    }
+    await caches.delete(INBOX_CACHE);
+    return { text: [meta.title, meta.text, meta.url].filter(Boolean).join('\n'), files };
+  }
+
+  /* ---------- Per-type text extraction ---------- */
+  let ocrWorkerPromise;
+  async function ocrWorker() {
+    if (!ocrWorkerPromise) {
+      ocrWorkerPromise = (async () => {
+        await loadScript('/vendor/tesseract/tesseract.min.js');
+        return Tesseract.createWorker('eng', 1, {
+          workerPath: '/vendor/tesseract/worker.min.js',
+          corePath: '/vendor/tesseract/',
+          langPath: '/vendor/tesseract/lang',
+          gzip: true,
+        });
+      })();
+      ocrWorkerPromise.catch(() => { ocrWorkerPromise = null; });
+    }
+    return ocrWorkerPromise;
+  }
+
+  async function ocr(source) {
+    const worker = await ocrWorker();
+    const { data } = await worker.recognize(source);
+    return data.text || '';
+  }
+
+  async function imageText(file) {
+    // Phone screenshots are large; shrinking keeps OCR fast without hurting ticket text.
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 2200 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close && bitmap.close();
+    return ocr(canvas);
+  }
+
+  async function pdfText(file) {
+    const pdfjs = await import('/vendor/pdfjs/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
+    const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    let out = '';
+    const pages = Math.min(pdf.numPages, MAX_PDF_PAGES);
+    for (let n = 1; n <= pages; n += 1) {
+      const page = await pdf.getPage(n);
+      const content = await page.getTextContent();
+      out += content.items.map(item => item.str).join(' ') + '\n';
+    }
+    if (out.replace(/\s/g, '').length >= 40) return out;
+
+    // Scanned PDF with no text layer: render the pages and read them with OCR.
+    for (let n = 1; n <= pages; n += 1) {
+      const page = await pdf.getPage(n);
+      const viewport = page.getViewport({ scale: 2 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      out += '\n' + await ocr(canvas);
+    }
+    return out;
+  }
+
+  // Minimal ZIP reader (WhatsApp chat exports are .zip files holding _chat.txt and media).
+  async function zipEntries(file) {
+    const buffer = await file.arrayBuffer();
+    const view = new DataView(buffer);
+    let eocd = -1;
+    for (let i = buffer.byteLength - 22; i >= Math.max(0, buffer.byteLength - 65557); i -= 1) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('This ZIP file could not be read.');
+    const count = view.getUint16(eocd + 10, true);
+    let offset = view.getUint32(eocd + 16, true);
+    const decoder = new TextDecoder();
+    const entries = [];
+    for (let i = 0; i < count && entries.length < MAX_ZIP_ENTRIES; i += 1) {
+      if (view.getUint32(offset, true) !== 0x02014b50) break;
+      const method = view.getUint16(offset + 10, true);
+      const compressedSize = view.getUint32(offset + 20, true);
+      const nameLength = view.getUint16(offset + 28, true);
+      const extraLength = view.getUint16(offset + 30, true);
+      const commentLength = view.getUint16(offset + 32, true);
+      const localOffset = view.getUint32(offset + 42, true);
+      const name = decoder.decode(new Uint8Array(buffer, offset + 46, nameLength));
+      offset += 46 + nameLength + extraLength + commentLength;
+      if (name.endsWith('/') || !/\.(txt|pdf|jpe?g|png|webp)$/i.test(name)) continue;
+
+      const localNameLength = view.getUint16(localOffset + 26, true);
+      const localExtraLength = view.getUint16(localOffset + 28, true);
+      const start = localOffset + 30 + localNameLength + localExtraLength;
+      const raw = new Uint8Array(buffer, start, compressedSize);
+      let bytes;
+      if (method === 0) bytes = raw;
+      else if (method === 8 && 'DecompressionStream' in window) {
+        const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      } else continue;
+      entries.push(new File([bytes], name.split('/').pop()));
+    }
+    return entries;
+  }
+
+  async function fileText(file, depth = 0) {
+    if (file.size > MAX_FILE_BYTES) return '';
+    const name = file.name || '';
+    const type = file.type || '';
+    if (type.startsWith('text/') || /\.txt$/i.test(name)) return file.text();
+    if (type === 'application/pdf' || /\.pdf$/i.test(name)) return pdfText(file);
+    if (type.startsWith('image/') || IMAGE_EXT.test(name)) return imageText(file);
+    if (depth === 0 && (/zip/.test(type) || /\.zip$/i.test(name))) {
+      let out = '';
+      for (const entry of await zipEntries(file)) out += '\n' + await fileText(entry, 1);
+      return out;
+    }
+    return '';
+  }
+
+  /* ---------- Putting the result on the page ---------- */
+  function panel() {
+    return document.getElementById('shareImport');
+  }
+
+  function show(message, kind) {
+    const box = panel();
+    if (!box) return null;
+    box.hidden = false;
+    box.className = 'share-import no-print' + (kind ? ' ' + kind : '');
+    box.textContent = message;
+    return box;
+  }
+
+  function showChoices(candidates, onPick) {
+    const box = show('Several numbers were found in the shared content. Choose the PNR:');
+    candidates.slice(0, 8).forEach(c => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'share-choice';
+      button.textContent = c.pnr + (c.keyword ? ' (labelled PNR)' : '');
+      button.addEventListener('click', () => onPick(c.pnr));
+      box.appendChild(button);
+    });
+  }
+
+  async function run(useCandidate) {
+    show('Reading the shared content for a PNR…');
+    try {
+      const inbox = await readInbox();
+      if (!inbox) {
+        show('Nothing was received. Share a message, screenshot, PDF or chat export from WhatsApp to this app.', 'bad');
+        return;
+      }
+
+      let text = inbox.text;
+      for (const file of inbox.files) {
+        show(`Reading ${file.name || 'shared file'}…`);
+        try {
+          text += '\n' + await fileText(file);
+        } catch (error) {
+          console.error('Could not read shared file:', error);
+        }
+      }
+      if (ocrWorkerPromise) ocrWorkerPromise.then(w => w.terminate()).catch(() => {});
+
+      const candidates = PnrExtract.extractPnrs(text);
+      if (!candidates.length) {
+        show('No 10-digit PNR was found in the shared content. Type the PNR manually below.', 'bad');
+        return;
+      }
+      const chosen = PnrExtract.pickPnr(candidates);
+      if (chosen) {
+        show(`Found PNR ${chosen}. Fetching details…`, 'ok');
+        await useCandidate(chosen);
+        show(`PNR ${chosen} was found in the shared content and the form is filled below. Check every field.`, 'ok');
+      } else {
+        showChoices(candidates, pnr => {
+          show(`Using PNR ${pnr}. Fetching details…`, 'ok');
+          Promise.resolve(useCandidate(pnr)).then(() => show(`PNR ${pnr} selected and the form is filled below. Check every field.`, 'ok'));
+        });
+      }
+    } catch (error) {
+      console.error('Share import failed:', error);
+      show('The shared content could not be read. Type the PNR manually below.', 'bad');
+    }
+  }
+
+  window.ShareImport = { run, fileText };
+})();

@@ -29,6 +29,19 @@ WhatsApp journey summaries use the train schedule to distinguish the train's
 originating station from the PNR boarding station and include their scheduled
 dates and times when available.
 
+## Share from WhatsApp
+
+Once the app is installed (Chrome menu, Install app), it appears in the Android
+share sheet. Share a WhatsApp message, screenshot, PDF, or chat export
+(`.txt` or `.zip`) to Rail Journey: the PNR is found on the device, details
+are fetched, and the requisition form is filled. Screenshots and scanned PDFs
+are read with Tesseract OCR and PDFs with pdf.js, both bundled in
+`public/vendor` (Apache-2.0) and run in the browser, so shared files are never
+uploaded. If more than one number is found, you choose the PNR. Installed
+apps pick up the share option after Chrome refreshes the app manifest, which
+can take a day; reinstalling applies it immediately. iOS does not support
+share targets for web apps.
+
 ## Android
 
 The website can be installed from a supported browser as a PWA. An Android

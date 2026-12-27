@@ -987,6 +987,27 @@ FIELDS.forEach(id => {
   el.addEventListener('blur', () => { if (REQUIRED.includes(id) && el.value.trim()) check(id); });
 });
 $('fetchPnr').addEventListener('click', fetchPnr);
+
+// Opened through the share sheet (e.g. WhatsApp -> Rail Journey): find the PNR and fill the form.
+(function handleShare() {
+  const status = new URLSearchParams(location.search).get('share');
+  if (!status) return;
+  history.replaceState(null, '', location.pathname);
+  if (status !== '1') {
+    const box = $('shareImport');
+    box.hidden = false;
+    box.className = 'share-import no-print bad';
+    box.textContent = status === 'unavailable'
+      ? 'Sharing needs the installed app. Install Rail Journey from your browser, then share again.'
+      : 'The shared content could not be received. Type the PNR manually below.';
+    return;
+  }
+  ShareImport.run(async pnr => {
+    $('pnr').value = pnr;
+    $('pnr').dispatchEvent(new Event('input', { bubbles: true }));
+    await fetchPnr();
+  });
+})();
 $('pnr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fetchPnr(); } });
 
 $('sigOpen').addEventListener('click', () => { dlg.showModal(); switchTab('draw'); $('tabDraw').focus(); });

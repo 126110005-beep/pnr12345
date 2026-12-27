@@ -86,6 +86,12 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
   }]);
 });
 
+// Shares only reach the service worker when the app is installed and active. If a share
+// arrives here instead, send the user to the form with a hint rather than a 404/405.
+app.post('/share-target', (req, res) => {
+  res.redirect(303, '/requisition.html?share=unavailable');
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/stations', (req, res) => {

@@ -1,4 +1,5 @@
 const CACHE_NAME = 'pnr-app-static-__APP_VERSION__';
+const SHARE_CACHE = 'pnr-share-inbox';
 const APP_ASSETS = [
   '/index.html',
   '/requisition.html',
@@ -19,6 +20,8 @@ const APP_ASSETS = [
   '/premium.css',
   '/navigation.js',
   '/pwa.js',
+  '/pnr-extract.js',
+  '/share-import.js',
   '/manifest.webmanifest',
   '/app-icon.svg',
   '/app-icon-192.png',
@@ -45,9 +48,38 @@ self.addEventListener('activate', event => {
   );
 });
 
+// Receives content shared from other apps (WhatsApp etc.) via the manifest share_target.
+// Files stay on the device: they are parked in a temporary cache for the page to read.
+async function receiveShare(request) {
+  try {
+    const form = await request.formData();
+    const files = form.getAll('files').filter(file => file instanceof File);
+    await caches.delete(SHARE_CACHE);
+    const cache = await caches.open(SHARE_CACHE);
+    await cache.put('/__share/meta', new Response(JSON.stringify({
+      title: String(form.get('title') || ''),
+      text: String(form.get('text') || ''),
+      url: String(form.get('url') || ''),
+      files: files.map(file => ({ name: file.name, type: file.type })),
+    }), { headers: { 'Content-Type': 'application/json' } }));
+    for (let i = 0; i < files.length; i += 1) {
+      await cache.put('/__share/file/' + i, new Response(files[i], {
+        headers: { 'Content-Type': files[i].type || 'application/octet-stream' },
+      }));
+    }
+    return Response.redirect(new URL('/requisition.html?share=1', self.location.origin).href, 303);
+  } catch (error) {
+    return Response.redirect(new URL('/requisition.html?share=failed', self.location.origin).href, 303);
+  }
+}
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
+  if (request.method === 'POST' && url.origin === self.location.origin && url.pathname === '/share-target') {
+    event.respondWith(receiveShare(request));
+    return;
+  }
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
