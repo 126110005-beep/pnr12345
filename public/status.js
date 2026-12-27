@@ -87,20 +87,6 @@ function renderStatusCell(cell, value) {
 
 function shareText(d, passengerName, mobileNumber) {
   const display = value => String(value || '').trim();
-  const stationDetailsText = details => {
-    if (!details) return '';
-    const namedCode = (name, code) => name
-      ? `${name}${code ? ` (${code})` : ''}`
-      : code || '';
-    return [
-      namedCode(details.zoneName, details.zoneCode) && `Zone: ${namedCode(details.zoneName, details.zoneCode)}`,
-      namedCode(details.divisionName, details.divisionCode) && `Division: ${namedCode(details.divisionName, details.divisionCode)}`,
-    ].filter(Boolean).join(' | ');
-  };
-  const stationDetailsLine = (label, details) => {
-    const text = stationDetailsText(details);
-    return text ? `_${label ? `${label}: ` : ''}${text}_` : '';
-  };
   const formatDate = value => {
     const text = String(value || '').trim();
     let match = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/.exec(text);
@@ -114,9 +100,6 @@ function shareText(d, passengerName, mobileNumber) {
   const boardingStation = display(d.boardingName || d.boarding || d.fromName || d.from);
   const originTime = display(d.originatingTime);
   const boardingTime = display(d.boardingTime);
-  const originStationDetails = stationDetailsText(d.fromStationDetails);
-  const boardingStationDetails = stationDetailsText(d.boardingStationDetails);
-  const toStationDetails = stationDetailsText(d.toStationDetails);
   const sameValue = (first, second) =>
     !!first && !!second && first.trim().toUpperCase() === second.trim().toUpperCase();
   const sameDate = sameValue(originDate, boardingDate);
@@ -161,27 +144,19 @@ function shareText(d, passengerName, mobileNumber) {
   const originBoardingLines = [];
   if (originBoarding) {
     originBoardingLines.push(`*Originating / Boarding:* ${originBoarding}`);
-    if (sameStation && originStationDetails && originStationDetails === boardingStationDetails) {
-      originBoardingLines.push(stationDetailsLine('', d.fromStationDetails));
-    } else {
-      originBoardingLines.push(stationDetailsLine('Originating', d.fromStationDetails));
-      originBoardingLines.push(stationDetailsLine('Boarding', d.boardingStationDetails));
-    }
   } else {
     const originLine = stopLine('Originating', originDate, originStation, originTime);
     const boardingLine = stopLine('Boarding', boardingDate, boardingStation, boardingTime);
     if (originLine) {
       originBoardingLines.push(originLine);
-      if (originStation) originBoardingLines.push(stationDetailsLine('', d.fromStationDetails));
     }
     if (boardingLine) {
       originBoardingLines.push(boardingLine);
-      if (boardingStation) originBoardingLines.push(stationDetailsLine('', d.boardingStationDetails));
     }
   }
   const toStation = display(d.toName || d.to);
   const toStationLines = toStation
-    ? [`*To Station:* ${toStation}`, stationDetailsLine('', d.toStationDetails)].filter(Boolean)
+    ? [`*To Station:* ${toStation}`]
     : [];
   const tripLines = [
     display(d.pnr) && `*PNR No:* ${display(d.pnr)}`,
@@ -231,22 +206,10 @@ async function shareTextForJourney(d, passengerName, mobileNumber) {
     ? dateBeforeByDays(boardingDate, boardingDay - originDay)
     : '';
 
-  let originStationDetails = originCode === String(d.from || '').trim().toUpperCase()
-    ? d.fromStationDetails
-    : null;
-  if (!originStationDetails) {
-    const stationResponse = await fetch(`/api/stations?q=${encodeURIComponent(originCode)}`);
-    if (!stationResponse.ok) throw new Error('Could not load originating station details.');
-    const stationMatches = await stationResponse.json();
-    originStationDetails = stationMatches.find(station =>
-      String(station.code || '').toUpperCase() === originCode) || null;
-  }
-
   return shareText({
     ...d,
     from: originCode,
     fromName: origin.StationName || originCode,
-    fromStationDetails: originStationDetails,
     originatingDate: d.originatingDate || originDate,
     originatingTime: d.originatingTime || origin.STD || origin.STA || '',
     boardingTime: d.boardingTime || (boarding && (boarding.STD || boarding.STA)) || '',
