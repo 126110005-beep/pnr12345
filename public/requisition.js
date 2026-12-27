@@ -70,7 +70,6 @@ const SIGNER = {
   signName: 'MANISH GUPTA', designation: 'CMI CT GIM', contactNo: '093-48349',
   signMobile: '9724045398', officeAddress: 'AREA MANAGER OFFICE GANDHIDHAM KUTCH',
 };
-const LABEL = Object.fromEntries(ROWS.filter(r => r.id).map(r => [r.id, r.label]));
 const LEGACY_DRAFT_KEY = 'ns871a-draft';
 const SIG_KEY = 'ns871a-signature';
 const SIGNER_KEY = 'ns871a-signer';
@@ -460,8 +459,8 @@ async function fetchPnr() {
   btn.disabled = true; AppIcons.setLabel(btn, 'Fetching...');
   try {
     const res = await fetch('/api/pnr/' + pnr);
-    const d = await res.json();
-    if (!res.ok) throw new Error(d.error || 'Could not fetch this PNR.');
+    const d = await res.json().catch(() => null);
+    if (!res.ok || !d) throw new Error((d && d.error) || 'Could not fetch this PNR. The service may be busy, so please try again.');
 
     applyApi(d);
     let dateWarning = '';
@@ -791,7 +790,6 @@ async function createImageBlob() {
       x.fillText(r.label.toUpperCase(), W / 2, y + BAR / 2 + 1);
       y += BAR; continue;
     }
-    const stationGroup = r.id === 'originFrom';
     const h = rowHeight(r);
     x.fillStyle = LABEL_BG; x.fillRect(0, y, LW, h);
     x.fillStyle = r.y ? YELLOW : '#fff'; x.fillRect(LW, y, W - LW, h);

@@ -35,6 +35,36 @@ app.use((error, req, res, next) => {
   return next(error);
 });
 
+// Basic per-IP rate limiting for routes whose cache misses call the slow NTES service.
+const RATE_WINDOW_MS = 60 * 1000;
+
+function createRateLimiter({ max, message }) {
+  const buckets = new Map();
+  return function rateLimit(req, res, next) {
+    const now = Date.now();
+    if (buckets.size > 5000) {
+      for (const [key, bucket] of buckets) {
+        if (now - bucket.start >= RATE_WINDOW_MS) buckets.delete(key);
+      }
+    }
+    const key = req.ip || 'unknown';
+    let bucket = buckets.get(key);
+    if (!bucket || now - bucket.start >= RATE_WINDOW_MS) {
+      bucket = { start: now, count: 0 };
+      buckets.set(key, bucket);
+    }
+    bucket.count += 1;
+    if (bucket.count > max) {
+      res.setHeader('Retry-After', String(Math.ceil((bucket.start + RATE_WINDOW_MS - now) / 1000)));
+      return res.status(429).json({ error: message });
+    }
+    return next();
+  };
+}
+
+const pnrRateLimit = createRateLimiter({ max: 20, message: 'Too many PNR lookups. Please wait a minute and try again.' });
+const trainRateLimit = createRateLimiter({ max: 60, message: 'Too many train requests. Please wait a minute and try again.' });
+
 // Fake data is opt-in (USE_MOCK=true) so a missing env var in production can
 // never serve sample PNR data.
 const USE_MOCK = String(process.env.USE_MOCK || '').toLowerCase() === 'true';
@@ -74,9 +104,10 @@ app.get('/api/stations', (req, res) => {
   res.json(railEnquiries.searchStations(String(req.query.q || '')));
 });
 
-app.get('/api/trains', async (req, res) => {
+app.get('/api/trains', trainRateLimit, async (req, res) => {
   const query = String(req.query.q || '').trim();
   if (query.length < 3) return res.json([]); // NTES requires 3+ characters
+  if (query.length > MAX_TRAIN_QUERY) return res.status(400).json({ error: 'Train search text is too long.' });
   try {
     res.json(await railEnquiries.searchTrains(query));
   } catch (err) {
@@ -85,6 +116,8 @@ app.get('/api/trains', async (req, res) => {
     res.status(status).json({ error: err.message || 'Train suggestions could not be loaded. Enter the train manually.' });
   }
 });
+
+const MAX_TRAIN_QUERY = 40;
 
 function validTrainNumber(value) {
   return /^\d{4,6}$/.test(String(value || '').trim());
@@ -100,13 +133,13 @@ async function sendRailResult(res, operation) {
   }
 }
 
-app.get('/api/train/:trainNo/schedule', (req, res) => {
+app.get('/api/train/:trainNo/schedule', trainRateLimit, (req, res) => {
   const trainNo = String(req.params.trainNo || '').trim();
   if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
   return sendRailResult(res, () => railEnquiries.trainSchedule(trainNo));
 });
 
-app.get('/api/train/:trainNo/live', (req, res) => {
+app.get('/api/train/:trainNo/live', trainRateLimit, (req, res) => {
   const trainNo = String(req.params.trainNo || '').trim();
   if (!validTrainNumber(trainNo)) return res.status(400).json({ error: 'Enter a valid train number.' });
   const mode = String(req.query.mode || 'status');
@@ -133,32 +166,6 @@ function rememberPnr(pnr, data) {
     cache.delete(cache.keys().next().value);
   }
   cache.set(pnr, { data, time: now });
-}
-
-// Basic per-IP rate limit for the expensive PNR lookup (cache misses call NTES).
-const RATE_WINDOW_MS = 60 * 1000;
-const RATE_MAX_REQUESTS = 20;
-const rateBuckets = new Map();
-
-function pnrRateLimit(req, res, next) {
-  const now = Date.now();
-  if (rateBuckets.size > 5000) {
-    for (const [key, bucket] of rateBuckets) {
-      if (now - bucket.start >= RATE_WINDOW_MS) rateBuckets.delete(key);
-    }
-  }
-  const key = req.ip || 'unknown';
-  let bucket = rateBuckets.get(key);
-  if (!bucket || now - bucket.start >= RATE_WINDOW_MS) {
-    bucket = { start: now, count: 0 };
-    rateBuckets.set(key, bucket);
-  }
-  bucket.count += 1;
-  if (bucket.count > RATE_MAX_REQUESTS) {
-    res.setHeader('Retry-After', String(Math.ceil((bucket.start + RATE_WINDOW_MS - now) / 1000)));
-    return res.status(429).json({ error: 'Too many PNR lookups. Please wait a minute and try again.' });
-  }
-  return next();
 }
 
 // ---------- Fake data for development ----------
@@ -290,6 +297,22 @@ function normalize(pnr, raw) {
 }
 
 // ---------- The API route the frontend calls ----------
+const inFlightPnr = new Map();
+
+async function fetchPnr(pnr) {
+  let data;
+  if (USE_MOCK) {
+    data = mockPnr(pnr);
+  } else {
+    // Ask the free NTES service (ntes_service/app.py)
+    const raw = await railEnquiries.pnrStatus(pnr);
+    data = normalize(pnr, raw);
+  }
+  rememberPnr(pnr, data);
+  await setCached(`pnr:${pnr}`, data, CACHE_MS);
+  return data;
+}
+
 app.get('/api/pnr/:pnr', pnrRateLimit, async (req, res) => {
   const { pnr } = req.params;
   if (!/^\d{10}$/.test(pnr)) {
@@ -313,19 +336,13 @@ app.get('/api/pnr/:pnr', pnrRateLimit, async (req, res) => {
   }
 
   try {
-    let data;
-
-    if (USE_MOCK) {
-      data = mockPnr(pnr);
-    } else {
-      // 3. Ask the free NTES service (ntes_service/app.py)
-      const raw = await railEnquiries.pnrStatus(pnr);
-      data = normalize(pnr, raw);
+    // Concurrent lookups of the same PNR share one upstream call instead of each hitting NTES.
+    let pending = inFlightPnr.get(pnr);
+    if (!pending) {
+      pending = fetchPnr(pnr).finally(() => inFlightPnr.delete(pnr));
+      inFlightPnr.set(pnr, pending);
     }
-
-    // 4. Save to cache and send to the browser
-    rememberPnr(pnr, data);
-    await setCached(`pnr:${pnr}`, data, CACHE_MS);
+    const data = await pending;
     res.json(data);
   } catch (err) {
     console.error('Error:', err.message);

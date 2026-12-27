@@ -60,8 +60,8 @@
     showMessage('');
     try {
       const response = await fetch(url);
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || `Could not load ${label}.`);
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload) throw new Error((payload && payload.error) || `Could not load ${label}. The service may be busy, so please try again.`);
       renderData(result, payload.data, view);
     } catch (error) {
       const errorText = error instanceof TypeError
@@ -119,8 +119,8 @@
   }
 
   function stationTitle(row) {
-    const name = valueFor(row, ['stationName', 'station_name', 'StationName', 'stnName', 'stationFullName', 'station', 'stn', 'name']);
-    const code = valueFor(row, ['stationCode', 'station_code', 'StationCode', 'stnCode', 'stn', 'code']);
+    const name = valueFor(row, ['stationName', 'station_name', 'StationName', 'stnName', 'stationFullName', 'SN', 'station', 'stn', 'name']);
+    const code = valueFor(row, ['stationCode', 'station_code', 'StationCode', 'stnCode', 'SC', 'stn', 'code']);
     if (name && code) return `${name} (${code.toUpperCase()})`;
     if (name || code) return name || code.toUpperCase();
     if (row && typeof row === 'object') {

@@ -630,8 +630,8 @@ async function check(pnr, force) {
   $('emptyState').hidden = true;
   try {
     const res = await fetch('/api/pnr/' + pnr + (force ? '?refresh=1' : ''));
-    const d = await res.json();
-    if (!res.ok) throw new Error(d.error || 'Could not fetch this PNR.');
+    const d = await res.json().catch(() => null);
+    if (!res.ok || !d) throw new Error((d && d.error) || 'Could not fetch this PNR. The service may be busy, so please try again.');
     show(d);
     const { cached, ...api } = d;
     PnrHistory.saveStatus(pnr, api);

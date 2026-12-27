@@ -10,6 +10,7 @@ import time
 from datetime import datetime, timedelta
 
 from flask import Flask, jsonify, request
+from werkzeug.exceptions import HTTPException
 from ntes import NTESClient, NTESError
 
 app = Flask(__name__)
@@ -40,6 +41,15 @@ def ntes_date(value):
         y, mo, d = int(m[1]), int(m[2]), int(m[3])
     datetime(y, mo, d)  # raises ValueError for impossible dates
     return f"{d:02d}-{MONTHS[mo - 1]}-{y}"
+
+
+@app.errorhandler(Exception)
+def unexpected_error(error):
+    """Always answer with JSON so the Node server can show a clean message."""
+    if isinstance(error, HTTPException):
+        return fail(error.description, error.code or 500)
+    app.logger.exception("Unhandled NTES service error")
+    return fail("The NTES service had an unexpected problem.", 502)
 
 
 @app.get("/")
