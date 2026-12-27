@@ -18,7 +18,9 @@ npm run dev
 
 Open the website URL printed by `npm run dev`. The command starts the Express
 website and, when `NTES_SERVICE_URL` is local, the Flask NTES adapter. Set
-Turso credentials in `.env` to enable shared response caching. Do not commit
+Turso credentials in `.env` to enable shared response caching (keys are
+hashed; PNR results expire after 10 minutes). Set `USE_MOCK=true` only for
+sample data. Do not commit
 `.env`, service credentials, or signing keys.
 
 Station fields and PNR share text display zone and division details when they

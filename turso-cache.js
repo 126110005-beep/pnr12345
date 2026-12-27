@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const { createClient } = require('@libsql/client');
 
 const MAX_MEMORY_ENTRIES = 500;
@@ -8,6 +9,11 @@ let client;
 let schemaPromise;
 let writesSinceCleanup = 0;
 
+// Keys (e.g. a PNR) are hashed so raw identifiers are never stored in the database.
+function storageKey(key) {
+  return crypto.createHash('sha256').update(String(key)).digest('hex');
+}
+
 function getClient() {
   if (!databaseUrl || !authToken) return null;
   if (!client) client = createClient({ url: databaseUrl, authToken });
@@ -17,7 +23,7 @@ function getClient() {
 async function ensureSchema(database) {
   if (!schemaPromise) {
     schemaPromise = database.execute(`
-      CREATE TABLE IF NOT EXISTS autocomplete_cache (
+      CREATE TABLE IF NOT EXISTS response_cache (
         cache_key TEXT PRIMARY KEY,
         payload TEXT NOT NULL,
         expires_at INTEGER NOT NULL
@@ -54,8 +60,8 @@ async function getCached(key) {
     if (!database) return undefined;
     await ensureSchema(database);
     const result = await database.execute({
-      sql: 'SELECT payload, expires_at FROM autocomplete_cache WHERE cache_key = ?',
-      args: [key],
+      sql: 'SELECT payload, expires_at FROM response_cache WHERE cache_key = ?',
+      args: [storageKey(key)],
     });
     const row = result.rows[0];
     if (!row) return undefined;
@@ -63,8 +69,8 @@ async function getCached(key) {
     const expiresAt = Number(row.expires_at);
     if (expiresAt <= now) {
       await database.execute({
-        sql: 'DELETE FROM autocomplete_cache WHERE cache_key = ?',
-        args: [key],
+        sql: 'DELETE FROM response_cache WHERE cache_key = ?',
+        args: [storageKey(key)],
       });
       return undefined;
     }
@@ -73,7 +79,7 @@ async function getCached(key) {
     remember(key, value, expiresAt);
     return value;
   } catch (error) {
-    console.error('Turso autocomplete cache read failed:', errorMessage(error));
+    console.error('Turso response cache read failed:', errorMessage(error));
     return undefined;
   }
 }
@@ -87,24 +93,24 @@ async function setCached(key, value, ttlMs) {
     if (!database) return;
     await ensureSchema(database);
     await database.execute({
-      sql: `INSERT INTO autocomplete_cache (cache_key, payload, expires_at)
+      sql: `INSERT INTO response_cache (cache_key, payload, expires_at)
         VALUES (?, ?, ?)
         ON CONFLICT(cache_key) DO UPDATE SET
           payload = excluded.payload,
           expires_at = excluded.expires_at`,
-      args: [key, JSON.stringify(value), expiresAt],
+      args: [storageKey(key), JSON.stringify(value), expiresAt],
     });
 
     writesSinceCleanup += 1;
     if (writesSinceCleanup >= 100) {
       writesSinceCleanup = 0;
       await database.execute({
-        sql: 'DELETE FROM autocomplete_cache WHERE expires_at <= ?',
+        sql: 'DELETE FROM response_cache WHERE expires_at <= ?',
         args: [Date.now()],
       });
     }
   } catch (error) {
-    console.error('Turso autocomplete cache write failed:', errorMessage(error));
+    console.error('Turso response cache write failed:', errorMessage(error));
   }
 }
 

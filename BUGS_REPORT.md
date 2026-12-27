@@ -5,7 +5,7 @@
 This repository is a Node.js/Express website with plain HTML, CSS, and browser
 JavaScript under `public/`. `server.js` serves the pages and `/api/*` routes;
 train and PNR requests go through the Flask service in `ntes_service/app.py`.
-Requisitions and shared response caching use Turso. User journey tools and PNR
+Shared response caching uses Turso (requisition submission is not stored server-side). User journey tools and PNR
 history are stored in browser local storage. Vercel deploys the Express site
 and Flask adapter as separate functions.
 

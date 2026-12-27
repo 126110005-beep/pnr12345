@@ -79,7 +79,7 @@ succeeded.
   rating, and the required app-content declarations.
 - Link the final privacy policy on the store listing and inside the app.
 - Complete the Data safety form to cover local browser storage, PNR queries and
-  server cache, requisition details stored in Turso, and relevant service
+  server cache (Turso), and relevant service
   providers. Confirm data types and retention against the final deployment.
 - Ensure the app offers stable, useful mobile functionality beyond merely
   wrapping a static website. Google Play makes the final policy decision; a

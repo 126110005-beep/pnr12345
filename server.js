@@ -12,6 +12,8 @@ const railEnquiries = require('./rail-enquiries');
 const { stationNames, getStationMetadata } = railEnquiries;
 
 const app = express();
+// Vercel and most hosts sit behind one proxy; needed for a correct req.ip.
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
 app.use(express.json({ limit: '500kb' }));
 
@@ -33,8 +35,9 @@ app.use((error, req, res, next) => {
   return next(error);
 });
 
-// While USE_MOCK is true, the app returns fake data without calling NTES.
-const USE_MOCK = process.env.USE_MOCK !== 'false';
+// Fake data is opt-in (USE_MOCK=true) so a missing env var in production can
+// never serve sample PNR data.
+const USE_MOCK = String(process.env.USE_MOCK || '').toLowerCase() === 'true';
 
 // Serve the frontend files from public/.
 app.get('/', (req, res) => {
@@ -181,6 +184,45 @@ app.get('/api/station/:code', (req, res) => {
 // is answered from memory instead of calling the API again.
 const cache = new Map();
 const CACHE_MS = 10 * 60 * 1000;
+const MAX_PNR_CACHE_ENTRIES = 500;
+
+function rememberPnr(pnr, data) {
+  const now = Date.now();
+  for (const [key, entry] of cache) {
+    if (now - entry.time >= CACHE_MS) cache.delete(key);
+  }
+  cache.delete(pnr);
+  while (cache.size >= MAX_PNR_CACHE_ENTRIES) {
+    cache.delete(cache.keys().next().value);
+  }
+  cache.set(pnr, { data, time: now });
+}
+
+// Basic per-IP rate limit for the expensive PNR lookup (cache misses call NTES).
+const RATE_WINDOW_MS = 60 * 1000;
+const RATE_MAX_REQUESTS = 20;
+const rateBuckets = new Map();
+
+function pnrRateLimit(req, res, next) {
+  const now = Date.now();
+  if (rateBuckets.size > 5000) {
+    for (const [key, bucket] of rateBuckets) {
+      if (now - bucket.start >= RATE_WINDOW_MS) rateBuckets.delete(key);
+    }
+  }
+  const key = req.ip || 'unknown';
+  let bucket = rateBuckets.get(key);
+  if (!bucket || now - bucket.start >= RATE_WINDOW_MS) {
+    bucket = { start: now, count: 0 };
+    rateBuckets.set(key, bucket);
+  }
+  bucket.count += 1;
+  if (bucket.count > RATE_MAX_REQUESTS) {
+    res.setHeader('Retry-After', String(Math.ceil((bucket.start + RATE_WINDOW_MS - now) / 1000)));
+    return res.status(429).json({ error: 'Too many PNR lookups. Please wait a minute and try again.' });
+  }
+  return next();
+}
 
 // ---------- Fake data for development ----------
 function mockPnr(pnr) {
@@ -311,7 +353,7 @@ function normalize(pnr, raw) {
 }
 
 // ---------- The API route the frontend calls ----------
-app.get('/api/pnr/:pnr', async (req, res) => {
+app.get('/api/pnr/:pnr', pnrRateLimit, async (req, res) => {
   const { pnr } = req.params;
   if (!/^\d{10}$/.test(pnr)) {
     return res.status(400).json({ error: 'PNR must be exactly 10 digits.' });
@@ -328,7 +370,7 @@ app.get('/api/pnr/:pnr', async (req, res) => {
   if (req.query.refresh !== '1') {
     const tursoHit = await getCached(`pnr:${pnr}`);
     if (tursoHit) {
-      cache.set(pnr, { data: tursoHit, time: Date.now() });
+      rememberPnr(pnr, tursoHit);
       return res.json({ ...tursoHit, cached: true });
     }
   }
@@ -345,7 +387,7 @@ app.get('/api/pnr/:pnr', async (req, res) => {
     }
 
     // 4. Save to cache and send to the browser
-    cache.set(pnr, { data, time: Date.now() });
+    rememberPnr(pnr, data);
     await setCached(`pnr:${pnr}`, data, CACHE_MS);
     res.json(data);
   } catch (err) {
