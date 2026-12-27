@@ -87,13 +87,12 @@ function renderStatusCell(cell, value) {
 
 function shareText(d, passengerName, mobileNumber) {
   const display = value => String(value || '').trim();
-  const stationCodesText = details => details
-    ? [display(details.zoneCode), display(details.divisionCode)].filter(Boolean).join(' | ')
+  const stationCodesLine = details => details
+    ? [display(details.zoneCode), display(details.divisionCode)]
+      .filter(Boolean)
+      .map(code => `_${code}_`)
+      .join('\n')
     : '';
-  const stationCodesLine = details => {
-    const codes = stationCodesText(details);
-    return codes ? `_${codes}_` : '';
-  };
   const formatDate = value => {
     const text = String(value || '').trim();
     let match = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/.exec(text);

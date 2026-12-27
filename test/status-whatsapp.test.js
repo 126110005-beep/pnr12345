@@ -71,14 +71,14 @@ test('WhatsApp format is compact and keeps station codes for all date/station/ti
     const text = shareText(data, 'Test Passenger', '9876543210');
 
     assert.ok(text.startsWith('*PNR 1234567890 · Train 12958*\n*Class:* 3rd AC · *Berths:* 2'));
-    assert.ok(text.includes('*To:* Ahmedabad\n_WR | ADI_'));
+    assert.ok(text.includes('*To:* Ahmedabad\n_WR_\n_ADI_'));
     assert.ok(text.includes('*Name:* Test Passenger · *Mobile:* 9876543210'));
     assert.doesNotMatch(text, /Zone:|Division:|NORTHERN RAILWAY|CENTRAL RAILWAY|WESTERN RAILWAY|BHUSAVAL/);
     if (sameDate && sameStation && sameTime) {
-      assert.ok(text.includes('*Origin/boarding:* New Delhi · 27.12.26 · 20:00\n_NR | DLI_'));
+      assert.ok(text.includes('*Origin/boarding:* New Delhi · 27.12.26 · 20:00\n_NR_\n_DLI_'));
     } else {
-      assert.ok(text.includes('*Origin:* New Delhi · 27.12.26 · 20:00\n_NR | DLI_'));
-      const boardingCodes = sameStation ? '_NR | DLI_' : '_CR | BSL_';
+      assert.ok(text.includes('*Origin:* New Delhi · 27.12.26 · 20:00\n_NR_\n_DLI_'));
+      const boardingCodes = sameStation ? '_NR_\n_DLI_' : '_CR_\n_BSL_';
       assert.ok(text.includes(`*Boarding:* ${sameStation ? 'New Delhi' : 'Bhusaval'} · ${sameDate ? '27.12.26' : '28.12.26'} · ${sameTime ? '20:00' : '21:00'}\n${boardingCodes}`));
     }
   }
@@ -128,9 +128,9 @@ test('WhatsApp journey sharing fetches codes for each unique station', async () 
     '/api/stations?q=BSL',
     '/api/stations?q=NDLS',
   ]);
-  assert.ok(text.includes('*Origin:* New Delhi · 27.12.26 · 20:00\n_NR | DLI_'));
-  assert.ok(text.includes('*Boarding:* Bhusaval · 27.12.26 · 21:00\n_CR | BSL_'));
-  assert.ok(text.includes('*To:* Ahmedabad\n_WR | ADI_'));
+  assert.ok(text.includes('*Origin:* New Delhi · 27.12.26 · 20:00\n_NR_\n_DLI_'));
+  assert.ok(text.includes('*Boarding:* Bhusaval · 27.12.26 · 21:00\n_CR_\n_BSL_'));
+  assert.ok(text.includes('*To:* Ahmedabad\n_WR_\n_ADI_'));
   assert.doesNotMatch(text, /Zone:|Division:|NORTHERN RAILWAY|CENTRAL RAILWAY|WESTERN RAILWAY|BHUSAVAL/);
 });
 
@@ -168,9 +168,11 @@ test('saved journey sharing uses compact station-code rows and excludes private 
   assert.equal(text, [
     '*12958 - Example Express*',
     '*Origin:* AHMEDABAD JN · 27.12.26 · Dep 18:20',
-    '_WR | ADI_',
+    '_WR_',
+    '_ADI_',
     '*To:* NEW DELHI · Arr 23:15',
-    '_NR | DLI_',
+    '_NR_',
+    '_DLI_',
     'Class 3A · Quota General · Coach/berth S1/42',
     'PNR/contact omitted for privacy.',
   ].join('\n'));

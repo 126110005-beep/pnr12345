@@ -61,9 +61,9 @@
     return [
       `*${String(trip.train || '').trim() || 'Train journey'}*`,
       originParts.length && `*Origin:* ${originParts.join(' · ')}`,
-      origin.codes && `_${origin.codes}_`,
+      origin.codes.length && origin.codes.map(code => `_${code}_`).join('\n'),
       destinationParts.length && `*To:* ${destinationParts.join(' · ')}`,
-      destination.codes && `_${destination.codes}_`,
+      destination.codes.length && destination.codes.map(code => `_${code}_`).join('\n'),
       travelDetails,
       'PNR/contact omitted for privacy.',
     ].filter(Boolean).join('\n');
@@ -71,7 +71,7 @@
 
   async function resolveShareStation(value) {
     const input = String(value || '').trim();
-    if (!input) return { name: '', codes: '' };
+    if (!input) return { name: '', codes: [] };
     const query = input.split(/\s+-\s*/)[0];
     const response = await fetch(`/api/stations?q=${encodeURIComponent(query)}`);
     if (!response.ok) throw new Error(`Could not load station codes for ${query}.`);
@@ -85,8 +85,8 @@
       ? station.name
       : (input.includes(' - ') ? input.slice(input.indexOf(' - ') + 3).trim() : input);
     const codes = station
-      ? [station.zoneCode, station.divisionCode].map(code => String(code || '').trim()).filter(Boolean).join(' | ')
-      : '';
+      ? [station.zoneCode, station.divisionCode].map(code => String(code || '').trim()).filter(Boolean)
+      : [];
     return { name, codes };
   }
 
