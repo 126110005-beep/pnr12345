@@ -325,3 +325,16 @@ dialog { overscroll-behavior: contain; }
 
 .topnav .install-hint.ios { display: block; flex-basis: 100%; font-size: 12px; }
 html[data-theme="light"] .topnav .install-hint.ios { color: #14284b; }
+
+/* Ticket status inside the form preview */
+.waiting-status { margin-top: 12px; }
+.waiting-status[hidden] { display: none; }
+.waiting-status table { width: 100%; border-collapse: collapse; font-size: 14px; color: #fff; }
+.waiting-status caption { text-align: left; color: #d9b66a; font-weight: 800; font-size: 12px; text-transform: uppercase; margin-bottom: 4px; }
+.waiting-status th { text-align: left; font-size: 12px; color: #a9b8cf; }
+.waiting-status th, .waiting-status td { padding: 4px 8px 4px 0; }
+.waiting-status tr.wl td:last-child { color: #ffb4a9; font-weight: 800; }
+html[data-theme="light"] .waiting-status table { color: #14284b; }
+html[data-theme="light"] .waiting-status caption { color: #7a5a14; }
+html[data-theme="light"] .waiting-status th { color: #4a5874; }
+html[data-theme="light"] .waiting-status tr.wl td:last-child { color: #a3261b; }

@@ -4,6 +4,7 @@
   const KEY = 'rail-lang';
   const lang = (() => { try { return localStorage.getItem(KEY) || 'en'; } catch (e) { return 'en'; } })();
   const DICT = {
+  "Waiting status": "प्रतीक्षा स्थिति",
   "On iPhone: open in Safari, tap Share, then Add to Home Screen.": "iPhone पर: Safari में खोलें, Share दबाएँ, फिर Add to Home Screen चुनें।",
   "PNR status help": "PNR स्थिति सहायता",
   "Train running status help": "ट्रेन की चालू स्थिति सहायता",

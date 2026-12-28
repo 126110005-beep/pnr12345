@@ -139,7 +139,40 @@
   const previewTitle = document.createElement('h2');
   previewTitle.textContent = 'Preview';
   const previewList = document.createElement('dl');
-  preview.append(previewTitle, previewList);
+  // Ticket status from the PNR lookup: shown here only, never written on the form itself.
+  const waiting = document.createElement('div');
+  waiting.className = 'waiting-status';
+  waiting.hidden = true;
+  let ticket = null;
+  function waitingRows(passengers) {
+    return (passengers || []).map((p, i) => ({
+      number: String(p.number || i + 1),
+      booking: p.bookingStatus || '\u2014',
+      current: p.currentStatus || '\u2014',
+      waitlisted: /WL/i.test(p.currentStatus || ''),
+    }));
+  }
+  function renderWaiting() {
+    const rows = ticket && ticket.pnr === valueOf('pnr') ? waitingRows(ticket.passengers) : [];
+    waiting.hidden = !rows.length;
+    waiting.replaceChildren();
+    if (!rows.length) return;
+    const table = document.createElement('table');
+    const caption = table.createCaption();
+    caption.textContent = 'Waiting status';
+    const head = table.createTHead().insertRow();
+    ['#', 'Booking status', 'Current status'].forEach(text => {
+      const th = document.createElement('th'); th.scope = 'col'; th.textContent = text; head.appendChild(th);
+    });
+    const body = table.createTBody();
+    rows.forEach(row => {
+      const tr = body.insertRow();
+      if (row.waitlisted) tr.className = 'wl';
+      [row.number, row.booking, row.current].forEach(text => { tr.insertCell().textContent = text; });
+    });
+    waiting.appendChild(table);
+  }
+  preview.append(previewTitle, previewList, waiting);
   nav.before(preview);
   const valueOf = id => { const el = document.getElementById(id); return el ? (el.value || '').trim() : ''; };
   function renderPreview() {
@@ -156,6 +189,7 @@
       row.append(dt, dd);
       previewList.appendChild(row);
     });
+    renderWaiting();
   }
 
   /* ---------- Source cues: fetched from the PNR or edited by hand ---------- */
@@ -165,6 +199,8 @@
   const originalApplyApi = applyApi;
   applyApi = d => {
     originalApplyApi(d);
+    ticket = { pnr: valueOf('pnr'), passengers: d.passengers };
+    renderPreview();
     fetched = {};
     TICKET_FIELDS.forEach(id => { fetched[id] = valueOf(id); });
     refreshCues();
