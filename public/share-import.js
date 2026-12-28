@@ -1,6 +1,6 @@
 // Receives content shared to the installed app (for example from WhatsApp), finds the PNR
-// in it, and hands it to the requisition form. Everything runs in the browser: shared
-// files are never uploaded; only the PNR itself is sent to /api/pnr.
+// in it, and hands it to the requisition form. Files are read in the browser. Only a picture
+// the first reader cannot read is sent (through this site) to OCR.space; see the privacy page.
 (() => {
   const INBOX_CACHE = 'pnr-share-inbox';
   const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -134,11 +134,55 @@
     }
   }
 
-  // One quick upright reading, then the second reader, which also copes with sideways pictures.
+  // OCR.space takes seconds. A JPEG small enough for the server is sent through /api/ocr.
+  function asJpeg(source) {
+    let side = 1800;
+    let data = '';
+    do {
+      const scale = Math.min(1, side / Math.max(source.width, source.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(source.width * scale);
+      canvas.height = Math.round(source.height * scale);
+      canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+      data = canvas.toDataURL('image/jpeg', 0.82);
+      side = Math.round(side * 0.8);
+    } while (data.length > 450000 && side > 600);
+    return data;
+  }
+
+  // The online reading, or null when it cannot be used (offline, limit reached, not set up).
+  // Engine 2 is the quick one; engine 3, which reads handwriting, is used if that finds nothing.
+  async function readOnline(source, seen) {
+    show('Reading online. The picture is sent to OCR.space…');
+    const settled = text => PnrExtract.isCertain(text)
+      || ((seen || PnrExtract.isBookingScreen(text)) && PnrExtract.extractPnrs(text).length > 0);
+    const image = asJpeg(source);
+    let found = null;
+    for (const engine of [2, 3]) {
+      try {
+        const response = await fetch('/api/ocr', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image, engine }),
+        });
+        if (!response.ok) throw new Error('status ' + response.status);
+        const { text } = await response.json();
+        if (settled(text)) return text;
+        if (found === null || PnrExtract.extractPnrs(text).length) found = text;
+      } catch (error) {
+        console.error('Online reading failed:', error);
+        break;
+      }
+    }
+    return found;
+  }
+
+  // One quick upright reading, then OCR.space. The on-device second reader is the fallback
+  // for when the online one cannot be used.
   async function readPicture(canvas) {
     const first = await ocr(canvas);
     if (PnrExtract.isCertain(first)) return first;
-    const better = await readHarder(canvas, PnrExtract.extractPnrs(first).length > 0);
+    const seen = PnrExtract.extractPnrs(first).length > 0;
+    let better = await readOnline(canvas, seen);
+    if (better === null) better = await readHarder(canvas, seen);
     if (better === null) return readTurned(async degrees => degrees ? ocr(turned(canvas, degrees)) : first);
     return PnrExtract.extractPnrs(better).length ? better : first + '\n' + better;
   }

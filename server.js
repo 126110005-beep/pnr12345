@@ -122,6 +122,37 @@ app.get('/service-worker.js', (req, res, next) => {
   });
 });
 
+// Pictures the first reader in the browser cannot read are passed on to OCR.space. The key
+// stays on this server, and neither the picture nor its text is logged or stored.
+const ocrRateLimit = createRateLimiter({ max: 12, message: 'Too many pictures. Please wait a minute and try again.' });
+const PICTURE_DATA = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
+
+app.post('/api/ocr', ocrRateLimit, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const apiKey = process.env.OCR_SPACE_API_KEY;
+  if (!apiKey) return res.status(503).json({ error: 'Online reading is not set up.' });
+  const { image, engine } = req.body || {};
+  if (typeof image !== 'string' || !PICTURE_DATA.test(image) || ![2, 3].includes(engine)) {
+    return res.status(400).json({ error: 'A JPEG picture and engine 2 or 3 are required.' });
+  }
+  try {
+    const form = new FormData();
+    form.set('base64Image', image);
+    form.set('OCREngine', String(engine));
+    form.set('detectOrientation', 'true');
+    form.set('scale', 'true');
+    const response = await fetch('https://api.ocr.space/parse/image', {
+      method: 'POST', headers: { apikey: apiKey }, body: form, signal: AbortSignal.timeout(20000),
+    });
+    const data = await response.json();
+    if (!response.ok || data.IsErroredOnProcessing) throw new Error(`status ${response.status}`);
+    return res.json({ text: (data.ParsedResults || []).map(page => page.ParsedText || '').join('\n') });
+  } catch (error) {
+    console.error('Online reading failed:', error.message);
+    return res.status(502).json({ error: 'The online reader could not read the picture.' });
+  }
+});
+
 // Shares only reach the service worker when the app is installed and active. If a share
 // arrives here instead, send the user to the form with a hint rather than a 404/405.
 app.post('/share-target', (req, res) => {
