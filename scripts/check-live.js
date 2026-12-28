@@ -1,7 +1,7 @@
 // Checks that the live site and the railway service behind it still work.
 // Run: node scripts/check-live.js [site address]
 // GitHub runs it on a schedule (.github/workflows/live-check.yml) and emails when it fails.
-const SITE = 'https://pnr12345.vercel.app';
+const SITE = 'https://railjourney.app';
 const DAILY_TRAIN = '12951'; // runs every day, so NTES always has a run for it
 const UNKNOWN_PNR = '1234567890'; // not a real ticket: "not found" proves the PNR lookup works
 

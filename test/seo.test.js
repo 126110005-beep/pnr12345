@@ -10,7 +10,7 @@ for (const [page, words] of [['index.html', /PNR Status/], ['track-train.html', 
     const html = read(page);
     assert.match(html.match(/<title>(.*?)<\/title>/)[1], words);
     const data = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
-    assert.strictEqual(data.url, `https://pnr12345.vercel.app/${page}`);
+    assert.strictEqual(data.url, `https://railjourney.app/${page}`);
     assert.match(html, /<section class="guide"/);
   });
 

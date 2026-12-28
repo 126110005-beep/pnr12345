@@ -50,12 +50,12 @@ test('search engines get a description, an address and a sitemap entry for every
   const read = name => fs.readFileSync(path.join(root, 'public', name), 'utf8');
   const sitemap = read('sitemap.xml');
   for (const page of ['index', 'requisition', 'track-train', 'privacy']) {
-    const url = `https://pnr12345.vercel.app/${page}.html`;
+    const url = `https://railjourney.app/${page}.html`;
     assert.ok(read(`${page}.html`).includes(`<link rel="canonical" href="${url}" />`), page);
     assert.ok(sitemap.includes(`<loc>${url}</loc>`), page);
     if (page !== 'privacy') assert.match(read(`${page}.html`), /<meta name="description" content="[^"]{50,160}"/, page);
   }
-  assert.match(read('robots.txt'), /Sitemap: https:\/\/pnr12345\.vercel\.app\/sitemap\.xml/);
+  assert.match(read('robots.txt'), /Sitemap: https:\/\/railjourney\.app\/sitemap\.xml/);
 });
 
 test('pages load fonts only from this site, and every preloaded font exists', () => {
