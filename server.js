@@ -34,8 +34,19 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+// The PaddleOCR worker (reads difficult ticket pictures) needs to build code from text. Only
+// that one background file gets this; it can load and contact nothing but this site.
+const PADDLE_WORKER_PATH = '/vendor/paddle/assets/';
+const PADDLE_WORKER_POLICY = [
+  "default-src 'none'",
+  "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'",
+  "worker-src 'self' blob:",
+  "connect-src 'self' data:",
+].join('; ');
+
 app.use((req, res, next) => {
-  res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+  const isPaddleWorker = req.path.startsWith(PADDLE_WORKER_PATH);
+  res.setHeader('Content-Security-Policy', isPaddleWorker ? PADDLE_WORKER_POLICY : CONTENT_SECURITY_POLICY);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
