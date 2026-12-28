@@ -64,10 +64,35 @@
     return data.text || '';
   }
 
-  async function imageText(file) {
+  // Ticket photos are often sideways, so turn the picture until a PNR can be read.
+  async function readTurned(readAt, turns = [0, 270, 90, 180]) {
+    const texts = [];
+    for (const degrees of turns) {
+      const text = await readAt(degrees);
+      if (PnrExtract.isCertain(text)) return text;
+      texts.push(text);
+    }
+    return texts.join('\n');
+  }
+
+  function turned(source, degrees) {
+    if (!degrees) return source;
+    const sideways = degrees % 180 !== 0;
+    const canvas = document.createElement('canvas');
+    canvas.width = sideways ? source.height : source.width;
+    canvas.height = sideways ? source.width : source.height;
+    const ctx = canvas.getContext('2d');
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(degrees * Math.PI / 180);
+    ctx.drawImage(source, -source.width / 2, -source.height / 2);
+    return canvas;
+  }
+
+  async function imageText(file, turns) {
     // Phone screenshots are large; shrinking keeps OCR fast without hurting ticket text.
     const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 2200 / Math.max(bitmap.width, bitmap.height));
+    // Small photos (WhatsApp compresses them) are enlarged, which reads printed text better.
+    const scale = Math.min(2, 2200 / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
@@ -76,7 +101,7 @@
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close && bitmap.close();
-    return ocr(canvas);
+    return readTurned(degrees => ocr(turned(canvas, degrees)), turns);
   }
 
   async function pdfText(file) {
@@ -90,9 +115,9 @@
       const content = await page.getTextContent();
       out += content.items.map(item => item.str).join(' ') + '\n';
     }
-    if (out.replace(/\s/g, '').length >= 40) return out;
+    if (PnrExtract.extractPnrs(out).length) return out;
 
-    // Scanned PDF with no text layer: render the pages and read them with OCR.
+    // Scanned PDF, or a text layer without the PNR: render the pages and read them with OCR.
     for (let n = 1; n <= pages; n += 1) {
       const page = await pdf.getPage(n);
       const viewport = page.getViewport({ scale: 2 });
@@ -100,7 +125,7 @@
       canvas.width = viewport.width;
       canvas.height = viewport.height;
       await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-      out += '\n' + await ocr(canvas);
+      out += '\n' + await readTurned(degrees => ocr(turned(canvas, degrees)));
     }
     return out;
   }
@@ -151,7 +176,8 @@
     const type = file.type || '';
     if (type.startsWith('text/') || /\.txt$/i.test(name)) return file.text();
     if (type === 'application/pdf' || /\.pdf$/i.test(name)) return pdfText(file);
-    if (type.startsWith('image/') || IMAGE_EXT.test(name)) return imageText(file);
+    if (type.startsWith('image/') || IMAGE_EXT.test(name)) // Pictures inside a chat export are only read upright, to keep a large export quick.
+      return imageText(file, depth ? [0] : undefined);
     if (depth === 0 && (/zip/.test(type) || /\.zip$/i.test(name))) {
       let out = '';
       for (const entry of await zipEntries(file)) out += '\n' + await fileText(entry, 1);
@@ -238,5 +264,5 @@
     }
   }
 
-  window.ShareImport = { run, analyze, show, fileText };
+  window.ShareImport = { run, analyze, show, fileText, readTurned };
 })();

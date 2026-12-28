@@ -23,9 +23,20 @@
       if (digits.length === 10) found.set(digits, { pnr: digits, keyword: true });
     }
 
+    // Printed counter tickets show the PNR as "123-4567890", and a photo may lose the label.
+    const ticket = /(?<![\d-])([1-9]\d{2})\s?-\s?(\d{7})(?![\d-])/g;
+    while ((match = ticket.exec(text))) {
+      const digits = match[1] + match[2];
+      if (!found.has(digits)) found.set(digits, { pnr: digits, keyword: false });
+    }
+
+    // A printed counter ticket also carries phone numbers, and its PNR is always labelled or
+    // written "123-4567890", so bare 10-digit numbers on it are ignored.
+    const counterTicket = /CUM\s+RESERVATION|RESERVATION\s+TICKET/i.test(text);
     const plain = /(?<![\d.])\d{10}(?![\d]|\.\d)/g;
     while ((match = plain.exec(text))) {
       if (found.has(match[0])) continue;
+      if (counterTicket && !KEYWORD.test(text.slice(Math.max(0, match.index - 14), match.index))) continue;
       found.set(match[0], { pnr: match[0], keyword: KEYWORD.test(text.slice(Math.max(0, match.index - 14), match.index)) });
     }
 
@@ -40,5 +51,10 @@
     return null;
   }
 
-  return { extractPnrs, pickPnr };
+  // True when the text shows a labelled or ticket-style PNR, not just some 10-digit number.
+  function isCertain(text) {
+    return extractPnrs(text).some(c => c.keyword) || /(?<![\d-])[1-9]\d{2}\s?-\s?\d{7}(?![\d-])/.test(text);
+  }
+
+  return { extractPnrs, pickPnr, isCertain };
 });

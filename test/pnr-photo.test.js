@@ -1,0 +1,54 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { extractPnrs, pickPnr, isCertain } = require('../public/pnr-extract.js');
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'share-import.js'), 'utf8');
+function load() {
+  const window = {};
+  new Function('window', 'document', 'PnrExtract', source)(window, {}, { extractPnrs, pickPnr, isCertain });
+  return window.ShareImport;
+}
+
+test('a PNR printed as 3 and 7 digits is found without its label', () => {
+  assert.equal(pickPnr(extractPnrs('210-1234567 12046 29-12-2026 843')), '2101234567');
+});
+
+test('other hyphenated numbers are not taken for a PNR', () => {
+  assert.deepEqual(extractPnrs('call 080-1234567, ref 9210-1234567, id 210-1234567-8'), []);
+});
+
+test('a sideways photo is turned until a PNR can be read', async () => {
+  const tried = [];
+  const text = await load().readTurned(async degrees => {
+    tried.push(degrees);
+    return degrees === 270 ? 'PNR NO. 210-1234567' : 'nothing useful';
+  });
+  assert.match(text, /210-1234567/);
+  assert.deepEqual(tried, [0, 270]);
+});
+
+test('an upright photo is read only once', async () => {
+  const tried = [];
+  await load().readTurned(async degrees => { tried.push(degrees); return 'PNR 2101234567'; });
+  assert.deepEqual(tried, [0]);
+});
+
+test('a photo with no PNR keeps the text of every turn', async () => {
+  const text = await load().readTurned(async degrees => `side${degrees}`);
+  assert.equal(text, 'side0\nside270\nside90\nside180');
+});
+
+test('on a printed counter ticket, a bare phone number is not taken for the PNR', () => {
+  const ticket = 'JOURNEY CM RESERVATION TICKET\n12046 29-12-2026\nRBCPL (1142345678) GSM-119';
+  assert.deepEqual(extractPnrs(ticket), []);
+  assert.equal(pickPnr(extractPnrs(ticket + '\n210-1234567')), '2101234567');
+});
+
+test('a bare number in one turn does not stop the photo being turned', async () => {
+  const text = await load().readTurned(async degrees => ({
+    0: 'RBCPL (1142345678)', 270: 'JOURNEY CUM RESERVATION TICKET 12046',
+  }[degrees] || ''));
+  assert.deepEqual(extractPnrs(text), []);
+});
