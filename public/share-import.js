@@ -58,10 +58,29 @@
     return ocrWorkerPromise;
   }
 
-  async function ocr(source) {
+  async function recognize(source) {
     const worker = await ocrWorker();
     const { data } = await worker.recognize(source);
-    return data.text || '';
+    return { text: data.text || '', confidence: data.confidence || 0 };
+  }
+
+  const ocr = async source => (await recognize(source)).text;
+
+  // A clear document takes a second or two; a photo of a screen can keep a phone busy for
+  // much longer without a result, so the first look is stopped after `limit` milliseconds.
+  async function glance(source, limit) {
+    await ocrWorker(); // loading does not count
+    let timer;
+    const late = new Promise(resolve => { timer = setTimeout(resolve, limit, null); });
+    const reading = recognize(source);
+    reading.catch(() => {});
+    const result = await Promise.race([reading, late]);
+    clearTimeout(timer);
+    if (result) return result;
+    const worker = await ocrWorker();
+    ocrWorkerPromise = null; // a stopped worker cannot be used again
+    worker.terminate();
+    return { text: '', confidence: 0 };
   }
 
   // Ticket photos are often sideways, so turn the picture until a PNR can be read.
@@ -73,6 +92,18 @@
       texts.push(text);
     }
     return texts.join('\n');
+  }
+
+  // A copy at most `side` pixels long. Phones shrink crudely by default, which breaks up digits.
+  function shrunk(source, side) {
+    const scale = Math.min(1, side / Math.max(source.width, source.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(source.width * scale);
+    canvas.height = Math.round(source.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    return canvas;
   }
 
   function turned(source, degrees) {
@@ -113,90 +144,151 @@
   const SECOND_READER_SIDE = 1400;
 
   // The second reader's text, or null when it cannot be used (for example offline the first
-  // time). `seen` is true when the first reader saw an unlabelled number.
-  async function readHarder(source, seen) {
+  // time). `enough` is asked after each turn of the picture whether to stop.
+  async function readHarder(source, enough) {
     show('Reading more carefully. The first time downloads about 70 MB, so please wait…');
     try {
       const engine = await paddle();
-      const scale = Math.min(1, SECOND_READER_SIDE / Math.max(source.width, source.height));
-      const small = document.createElement('canvas');
-      small.width = Math.round(source.width * scale);
-      small.height = Math.round(source.height * scale);
-      small.getContext('2d').drawImage(source, 0, 0, small.width, small.height);
-      return await readTurned(async degrees => {
+      const small = shrunk(source, SECOND_READER_SIDE);
+      const texts = [];
+      for (const degrees of [0, 270, 90, 180]) {
         const [result] = await engine.predict(turned(small, degrees));
-        return result.items.map(item => item.text).join('\n');
-      }, undefined, text => PnrExtract.isCertain(text)
-        || ((seen || PnrExtract.isBookingScreen(text)) && PnrExtract.extractPnrs(text).length > 0));
+        texts.push(result.items.map(item => item.text).join('\n'));
+        if (await enough(texts[texts.length - 1])) return texts[texts.length - 1];
+      }
+      return texts.join('\n');
     } catch (error) {
       console.error('Could not use the second reader:', error);
       return null;
     }
   }
 
-  // OCR.space takes seconds. A JPEG small enough for the server is sent through /api/ocr.
-  function asJpeg(source) {
-    let side = 1800;
+  // OCR.space takes about a second. A JPEG small enough for the server goes through /api/ocr.
+  function asJpeg(source, side) {
+    const canvas = shrunk(source, side);
     let data = '';
-    do {
-      const scale = Math.min(1, side / Math.max(source.width, source.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(source.width * scale);
-      canvas.height = Math.round(source.height * scale);
-      canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
-      data = canvas.toDataURL('image/jpeg', 0.82);
-      side = Math.round(side * 0.8);
-    } while (data.length > 450000 && side > 600);
+    for (const quality of [0.9, 0.8, 0.7, 0.55, 0.4]) {
+      data = canvas.toDataURL('image/jpeg', quality);
+      if (data.length <= 450000) break;
+    }
     return data;
   }
 
-  // The online reading, or null when it cannot be used (offline, limit reached, not set up).
-  // Engine 2 is the quick one; engine 3, which reads handwriting, is used if that finds nothing.
-  // Engine 2 has misread a digit of a counter ticket, so there both must give the same PNR;
-  // false means they did not, and neither reading may be used.
-  async function readOnline(source, seen) {
-    show('Reading online. The picture is sent to OCR.space…');
-    const settled = text => PnrExtract.isCertain(text)
-      || ((seen || PnrExtract.isBookingScreen(text)) && PnrExtract.extractPnrs(text).length > 0);
-    const image = asJpeg(source);
-    const pnrOf = text => PnrExtract.pickPnr(PnrExtract.extractPnrs(text));
-    let found = null;
-    let ticketText = null;
-    for (const engine of [2, 3]) {
-      try {
-        const response = await fetch('/api/ocr', {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image, engine }),
-        });
-        if (!response.ok) throw new Error('status ' + response.status);
-        const { text } = await response.json();
-        if (ticketText !== null) return pnrOf(text) && pnrOf(text) === pnrOf(ticketText) ? ticketText : false;
-        if (PnrExtract.isCounterTicket(text)) { ticketText = text; continue; }
-        if (settled(text)) return text;
-        if (found === null || PnrExtract.extractPnrs(text).length) found = text;
-      } catch (error) {
-        console.error('Online reading failed:', error);
-        break;
-      }
+  // { text } from the online reader, or { stop } when asking again would not help.
+  async function readOnline(source, side) {
+    try {
+      const response = await fetch('/api/ocr', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ image: asJpeg(source, side) }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (response.ok) return { text: (await response.json()).text || '' };
+      return { text: '', stop: response.status === 503 || response.status === 429 };
+    } catch (error) {
+      console.error('Online reading failed:', error);
+      return { text: '', stop: error.name !== 'TimeoutError' };
     }
-    // A counter ticket without its second reading is not trusted either.
-    return ticketText !== null ? false : found;
   }
 
-  // One quick upright reading, then OCR.space. The on-device second reader is the fallback
-  // for when the online one cannot be used.
-  async function readPicture(canvas) {
-    const first = await ocr(canvas);
-    if (PnrExtract.isCertain(first)) return first;
-    const seen = PnrExtract.extractPnrs(first).length > 0;
-    let better = await readOnline(canvas, seen);
-    if (better === false) {
-      // The on-device reader decides. If it cannot run, show the picture rather than guess.
-      const sure = await readHarder(canvas, false);
-      return sure || '';
+  // The booking for a PNR: its details, null when there is none, undefined when unknown.
+  const bookings = new Map();
+  function bookingOf(pnr) {
+    if (!bookings.has(pnr)) {
+      bookings.set(pnr, (async () => {
+        try {
+          const response = await fetch('/api/pnr/' + pnr, { signal: AbortSignal.timeout(15000) });
+          if (response.ok) return await response.json();
+          if (response.status === 404) return null;
+        } catch { /* offline or busy: unknown */ }
+        bookings.delete(pnr);
+        return undefined;
+      })());
     }
-    if (better === null) better = await readHarder(canvas, seen);
-    if (better === null) return readTurned(async degrees => degrees ? ocr(turned(canvas, degrees)) : first);
-    return PnrExtract.extractPnrs(better).length ? better : first + '\n' + better;
+    return bookings.get(pnr);
+  }
+
+  // The same picture misread at one size is often right at another, so up to three are tried.
+  const ONLINE_SIDES = [1800, 1000, 1300];
+  const MAX_BOOKING_CHECKS = 5;
+  // A small first look tells a clear screenshot or e-ticket (confidence over 80 in tests) from a
+  // photo (under 70). Photos cost a phone up to 10 seconds at full size and still gave no PNR.
+  const FIRST_LOOK_SIDE = 1200;
+  const CLEAR_DOCUMENT = 75;
+  const FIRST_LOOK_MS = 5000;
+
+  // Reads one picture. Every number read is checked against its booking: the train printed on
+  // the document must be the booking's train. The order is the reader on the device, then
+  // OCR.space, then PaddleOCR on the device. Without proof, only two different readers giving
+  // the same number are believed; otherwise '' is returned and the picture is shown instead.
+  async function readPicture(canvas, original = canvas) {
+    const texts = [];
+    const readers = new Map(); // PNR -> which readers gave it
+    const checked = new Map(); // PNR -> its booking
+    const isTicket = () => PnrExtract.isCounterTicket(texts.join('\n'));
+    const asText = pnrs => pnrs.map(pnr => 'PNR ' + pnr).join('\n');
+
+    async function proven(reader, text) {
+      texts.push(text);
+      const found = PnrExtract.extractPnrs(text).slice(0, 3);
+      for (const { pnr } of found) readers.set(pnr, (readers.get(pnr) || new Set()).add(reader));
+      const all = texts.join('\n');
+      const matches = () => [...checked].filter(([, booking]) => booking && PnrExtract.matchesBooking(all, booking)).map(([pnr]) => pnr);
+      // Labelled numbers first: a lookup of the mobile number beside them only costs time. So
+      // does looking up a stray number from a first reading that shows no train number.
+      const readable = reader !== 'first' || /(?<![\d.-])\d{5}(?![\d.-])/.test(text);
+      for (const labelled of [true, false]) {
+        const open = found.filter(item => item.keyword === labelled && !checked.has(item.pnr))
+          .slice(0, Math.max(0, MAX_BOOKING_CHECKS - checked.size));
+        if (open.length && (labelled || readable)) {
+          if (reader !== 'first') show('Checking the number against its booking…');
+          await Promise.all(open.map(async ({ pnr }) => checked.set(pnr, await bookingOf(pnr))));
+        }
+        if (matches().length) break;
+      }
+      return matches();
+    }
+    const agreed = () => [...readers].filter(([, by]) => by.size > 1 && (!isTicket() || by.has('device'))).map(([pnr]) => pnr);
+
+    const look = await glance(shrunk(canvas, FIRST_LOOK_SIDE), FIRST_LOOK_MS);
+    let sure = await proven('first', look.text);
+    if (sure.length) return asText(sure);
+    if (look.confidence >= CLEAR_DOCUMENT) {
+      // Small print can be misread in the first look, so only the full-size reading is trusted:
+      // there a labelled PNR (a message or an e-ticket) is enough by itself, except on a ticket.
+      const full = await ocr(canvas);
+      sure = await proven('first', full);
+      if (sure.length) return asText(sure);
+      if (PnrExtract.extractPnrs(full).some(found => found.keyword) && !isTicket()) return full;
+    }
+
+    for (const side of ONLINE_SIDES) {
+      show('Reading online. The picture is sent to OCR.space…');
+      const { text, stop } = await readOnline(original, side);
+      sure = await proven('online', text);
+      if (!sure.length) sure = agreed();
+      if (sure.length) return asText(sure);
+      // Bookings cannot be looked up at the moment, so more readings would prove nothing.
+      const pick = PnrExtract.pickPnr(PnrExtract.extractPnrs(text));
+      if (pick && !isTicket() && checked.has(pick) && checked.get(pick) === undefined) return asText([pick]);
+      if (stop) break;
+    }
+
+    const device = await readHarder(original, async text => {
+      sure = await proven('device', text);
+      if (!sure.length) sure = agreed();
+      return sure.length > 0 || PnrExtract.isCertain(text);
+    });
+    if (sure.length) return asText(sure);
+    if (device === null) {
+      // Neither better reader can run (offline the first time): turn for the first one.
+      const text = await readTurned(degrees => ocr(turned(canvas, degrees)));
+      sure = await proven('first', text);
+      return sure.length ? asText(sure) : (isTicket() ? '' : text);
+    }
+    // On its own it is believed only while no booking contradicts it.
+    const pick = PnrExtract.pickPnr(PnrExtract.extractPnrs(device));
+    return pick && !checked.get(pick) ? asText([pick]) : '';
   }
 
   async function imageText(file, turns) {
@@ -211,9 +303,10 @@
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close && bitmap.close();
-    // Pictures inside a chat export are not worth the slower second reading.
-    return turns ? readTurned(degrees => ocr(turned(canvas, degrees)), turns) : readPicture(canvas);
+    // Pictures inside a chat export are only read on the device, to keep a large export quick.
+    if (turns) return readTurned(degrees => ocr(turned(canvas, degrees)), turns);
+    // The better readers get the photo as it was taken: enlarging it first caused misread digits.
+    try { return await readPicture(canvas, bitmap); } finally { if (bitmap.close) bitmap.close(); }
   }
 
   async function pdfText(file) {
@@ -404,5 +497,5 @@
     }
   }
 
-  window.ShareImport = { run, analyze, show, fileText, readTurned };
+  window.ShareImport = { run, analyze, show, fileText, readTurned, glance };
 })();

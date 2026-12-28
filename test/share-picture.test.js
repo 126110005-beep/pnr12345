@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'share-impor
 // Shares one "picture" whose reading gives `words`, and returns what ends up in the panel.
 const offline = async () => { throw new Error('offline'); };
 
-async function share(words, fetchOnline = offline) {
+async function share(words, fetchOnline = offline, confidence = 90) {
   const added = [];
   const box = { hidden: true, className: '', textContent: '', append: (...items) => added.push(...items), appendChild: item => added.push(item) };
   const element = tag => ({ tag, toDataURL: () => 'data:image/jpeg;base64,eA==', getContext: () => ({ fillRect() {}, drawImage() {}, translate() {}, rotate() {} }), addEventListener() {} });
@@ -18,7 +18,7 @@ async function share(words, fetchOnline = offline) {
   const window = { caches: {} };
   const document = { getElementById: () => box, createElement: element, head: { appendChild: script => script.onload() } };
   let readings = 0;
-  const Tesseract = { createWorker: async () => ({ recognize: async () => { readings += 1; return { data: { text: words } }; }, terminate() {} }) };
+  const Tesseract = { createWorker: async () => ({ recognize: async () => { readings += 1; return { data: { text: words, confidence } }; }, terminate() {} }) };
   new Function('window', 'document', 'PnrExtract', 'caches', 'createImageBitmap', 'Tesseract', 'fetch', source)(
     window, document, extract,
     { open: async () => cache, delete: async () => {} },
@@ -46,14 +46,28 @@ test('every file the second reader loads is on the site', () => {
   }
 });
 
-test('a clearly labelled PNR needs only one reading', async () => {
-  const { readings } = await share('PNR 2101234567');
-  assert.equal(readings, 1);
+test('a clear document is read again at full size before its PNR is trusted', async () => {
+  const { readings, box } = await share('PNR 2101234567');
+  assert.equal(readings, 2);
+  assert.match(box.textContent, /2101234567/);
 });
 
-test('without the second reader, the first one still tries every turn', async () => {
-  const { readings } = await share('only handwriting');
-  assert.equal(readings, 4);
+test('a photo gets one quick look on the device, then the online reader', async () => {
+  const web = site([ticket('210-1234567')], { 2101234567: mine });
+  const { readings } = await share('smudge', web.fetch, 40);
+  assert.equal(readings, 1);
+  assert.equal(web.calls.ocr, 1);
+});
+
+test('a number from a blurred photo is not trusted on the first look', async () => {
+  const web = site(['PNR No 2101234567 Train No 12046'], { 2101234567: mine, 2101234587: other });
+  const { box } = await share('PNR 2101234587', web.fetch, 40);
+  assert.match(box.textContent, /2101234567/);
+});
+
+test('without the better readers, the first one tries every turn', async () => {
+  const { readings } = await share('only handwriting', offline, 40);
+  assert.equal(readings, 5);
 });
 
 test('the second reader gets a smaller picture and may use the graphics chip', () => {
@@ -61,43 +75,90 @@ test('the second reader gets a smaller picture and may use the graphics chip', (
   assert.match(source, /const SECOND_READER_SIDE = 1400;/);
 });
 
-const replies = texts => {
-  const calls = [];
-  return { calls, fetch: async (url, options) => { calls.push(JSON.parse(options.body).engine); return new Response(JSON.stringify({ text: texts[calls.length - 1] })); } };
+// A stand-in for this site: `texts` are the online readings in order, `bookings` the known PNRs.
+const site = (texts, bookings = {}) => {
+  const calls = { ocr: 0, pnr: [] };
+  return { calls, fetch: async (url, options) => {
+    if (url === '/api/ocr') {
+      assert.match(JSON.parse(options.body).image, /^data:image\/jpeg/);
+      const text = texts[calls.ocr];
+      calls.ocr += 1;
+      return text === undefined ? new Response('{}', { status: 502 }) : new Response(JSON.stringify({ text }));
+    }
+    const pnr = url.split('/').pop();
+    calls.pnr.push(pnr);
+    if (bookings === 'down') return new Response('{}', { status: 503 });
+    return bookings[pnr] ? new Response(JSON.stringify(bookings[pnr])) : new Response('{}', { status: 404 });
+  } };
 };
+const mine = { trainNumber: '12046', journeyDate: '29-12-2026', from: 'CDG', to: 'NDLS' };
+const other = { trainNumber: '19019', journeyDate: '02-01-2027', from: 'BDTS', to: 'HW' };
+const ticket = (number, train = '12046') => `JOURNEY CUM RESERVATION TICKET\n${number} ${train} 29-12-2026`;
 
-test('a picture the first reader misses is read online, fastest engine first', async () => {
-  const online = replies(['PNR 2101234567']);
-  const { readings } = await share('only handwriting', online.fetch);
-  assert.deepEqual(online.calls, [2]);
-  assert.equal(readings, 1);
+test('a clearly labelled PNR is never sent online', async () => {
+  const web = site([]);
+  await share('PNR 2101234567', web.fetch);
+  assert.equal(web.calls.ocr, 0);
 });
 
-test('the handwriting engine is tried when the fast one finds no PNR', async () => {
-  const online = replies(['smudge', 'P.N.R. No. 2101234567']);
-  await share('only handwriting', online.fetch);
-  assert.deepEqual(online.calls, [2, 3]);
-});
-
-test('a picture the first reader can read is never sent online', async () => {
-  const online = replies([]);
-  await share('PNR 2101234567', online.fetch);
-  assert.deepEqual(online.calls, []);
-});
-
-const ticket = number => `JOURNEY CUM RESERVATION TICKET\n${number}`;
-
-test('a counter ticket is filled only when both online readings agree', async () => {
-  const online = replies([ticket('210-1234567'), ticket('210-1234567')]);
-  const { box, pictures } = await share('faint print', online.fetch);
-  assert.deepEqual(online.calls, [2, 3]);
+test('one online reading is enough when the booking is for the train on the ticket', async () => {
+  const web = site([ticket('210-1234567')], { 2101234567: mine });
+  const { box } = await share('faint print', web.fetch);
+  assert.equal(web.calls.ocr, 1);
   assert.match(box.textContent, /2101234567/);
-  assert.equal(pictures.length, 0);
 });
 
-test('when the readings of a counter ticket differ, no number is guessed', async () => {
-  const online = replies([ticket('210-1234567'), ticket('210-1234587')]);
-  const { box, pictures } = await share('faint print', online.fetch);
-  assert.doesNotMatch(box.textContent, /2101234/);
+test('a misread digit that leads to a booking on another train is rejected and read again', async () => {
+  const web = site([ticket('210-1234587'), ticket('210-1234567')], { 2101234587: other, 2101234567: mine });
+  const { box } = await share('faint print', web.fetch);
+  assert.equal(web.calls.ocr, 2);
+  assert.match(box.textContent, /2101234567/);
+});
+
+test('the same unproven number twice from one reader is not believed on a ticket', async () => {
+  const web = site([ticket('210-1234587'), ticket('210-1234587'), ticket('210-1234587')], { 2101234587: other });
+  const { box, pictures } = await share('faint print', web.fetch);
+  assert.doesNotMatch(box.textContent, /2101234587/);
   assert.equal(pictures.length, 1);
+});
+
+test('a ticket number misread by the first reader is not trusted without its booking', async () => {
+  const web = site([ticket('210-1234567')], { 2101234567: mine });
+  const { box } = await share(ticket('210-1234587'), web.fetch);
+  assert.match(box.textContent, /2101234567/);
+});
+
+test('the booking tells the PNR from a mobile number on the same letter', async () => {
+  const web = site(['Train No 12046\n9876543210\n2101234567'], { 2101234567: mine });
+  const { box } = await share('handwriting', web.fetch);
+  assert.match(box.textContent, /2101234567/);
+});
+
+test('a labelled PNR that fits needs no lookup of the mobile number beside it', async () => {
+  const web = site(['Train No 12046\nPNR No 2101234567\n9876543210'], { 2101234567: mine });
+  await share('handwriting', web.fetch);
+  assert.ok(!web.calls.pnr.includes('9876543210'));
+});
+
+test('when bookings cannot be looked up, a letter is not read over and over', async () => {
+  const web = site(['P.N.R. No. 2101234567'], 'down');
+  const { box } = await share('handwriting', web.fetch);
+  assert.equal(web.calls.ocr, 1);
+  assert.match(box.textContent, /2101234567/);
+});
+
+test('a first look that takes too long is stopped and its worker replaced', async () => {
+  let started = 0;
+  let stopped = 0;
+  const Tesseract = { createWorker: async () => {
+    started += 1;
+    return { recognize: () => new Promise(() => {}), terminate() { stopped += 1; } };
+  } };
+  const window = {};
+  const document = { createElement: () => ({}), head: { appendChild: script => script.onload() } };
+  new Function('window', 'document', 'PnrExtract', 'Tesseract', source)(window, document, extract, Tesseract);
+  assert.deepEqual(await window.ShareImport.glance({}, 10), { text: '', confidence: 0 });
+  await window.ShareImport.glance({}, 10);
+  assert.equal(started, 2);
+  assert.equal(stopped, 2);
 });

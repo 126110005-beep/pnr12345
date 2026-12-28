@@ -37,7 +37,7 @@ const image = 'data:image/jpeg;base64,aGVsbG8=';
 
 test('without a key nothing is sent anywhere', async () => {
   sent = [];
-  const { status } = await post({ image, engine: 2 }, '10.1.0.1');
+  const { status } = await post({ image }, '10.1.0.1');
   assert.equal(status, 503);
   assert.equal(sent.length, 0);
 });
@@ -45,27 +45,26 @@ test('without a key nothing is sent anywhere', async () => {
 test('a picture is passed on with the key in a header and its text returned', async () => {
   process.env.OCR_SPACE_API_KEY = 'test-key';
   sent = [];
-  const { status, body } = await post({ image, engine: 3 }, '10.1.0.2');
+  const { status, body } = await post({ image }, '10.1.0.2');
   assert.equal(status, 200);
   assert.deepEqual(body, { text: 'PNR 2101234567' });
   assert.equal(sent[0].url, 'https://api.ocr.space/parse/image');
   assert.equal(sent[0].options.headers.apikey, 'test-key');
-  assert.equal(sent[0].options.body.get('OCREngine'), '3');
+  assert.equal(sent[0].options.body.get('OCREngine'), '2');
   assert.equal(sent[0].options.body.get('base64Image'), image);
 });
 
-test('only pictures and the two engines are accepted', async () => {
+test('only pictures are accepted', async () => {
   process.env.OCR_SPACE_API_KEY = 'test-key';
   sent = [];
-  assert.equal((await post({ image: 'https://example.com/a.jpg', engine: 2 }, '10.1.0.3')).status, 400);
-  assert.equal((await post({ image, engine: 9 }, '10.1.0.3')).status, 400);
+  assert.equal((await post({ image: 'https://example.com/a.jpg' }, '10.1.0.3')).status, 400);
   assert.equal(sent.length, 0);
 });
 
 test('a failure at the reader is reported without its details', async () => {
   process.env.OCR_SPACE_API_KEY = 'test-key';
   answer = { IsErroredOnProcessing: true, ErrorMessage: ['secret internal detail'] };
-  const { status, body } = await post({ image, engine: 2 }, '10.1.0.4');
+  const { status, body } = await post({ image }, '10.1.0.4');
   assert.equal(status, 502);
   assert.doesNotMatch(body.error, /secret/);
 });

@@ -69,3 +69,16 @@ test('a photo of the booking screen is recognised, so it is not turned around ne
   assert.equal(isBookingScreen('Check PNR status\nJOURNEY DETAILS\n2101234567'), true);
   assert.equal(isBookingScreen('ALL INDIA PASSENGER HELPLINE NUMBER\n2101234567'), false);
 });
+
+test('a booking fits a document by its train, or by date and place', () => {
+  const { matchesBooking } = require('../public/pnr-extract.js');
+  const booking = { trainNumber: '12046', trainName: 'CDG SHATABDI EXP', journeyDate: '29-12-2026', from: 'CDG', to: 'NDLS', fromName: 'CHANDIGARH', toName: 'NEW DELHI' };
+  assert.equal(matchesBooking('By Train No 12046', booking), true);
+  assert.equal(matchesBooking('Journey Date 29/12/26 From CDG', booking), true);
+  assert.equal(matchesBooking('29 - 12 - 2026 Chandigarh', booking), true);
+  assert.equal(matchesBooking('BRD CHANDIGARH SCH DEP 29-12 18:43(TUE)', booking), true);
+  assert.equal(matchesBooking('BRD CHANDIGARH SCH DEP 28-12 18:43(MON)', booking), false);
+  assert.equal(matchesBooking('Journey Date 29/12/26', booking), false);
+  assert.equal(matchesBooking('From CDG to NDLS', booking), false);
+  assert.equal(matchesBooking('ticket 912046 of 28-12-2026 CDG', booking), false);
+});

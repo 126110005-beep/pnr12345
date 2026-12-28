@@ -124,25 +124,27 @@ app.get('/service-worker.js', (req, res, next) => {
 
 // Pictures the first reader in the browser cannot read are passed on to OCR.space. The key
 // stays on this server, and neither the picture nor its text is logged or stored.
-const ocrRateLimit = createRateLimiter({ max: 12, message: 'Too many pictures. Please wait a minute and try again.' });
+const ocrRateLimit = createRateLimiter({ max: 20, message: 'Too many pictures. Please wait a minute and try again.' });
 const PICTURE_DATA = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
 
 app.post('/api/ocr', ocrRateLimit, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const apiKey = process.env.OCR_SPACE_API_KEY;
   if (!apiKey) return res.status(503).json({ error: 'Online reading is not set up.' });
-  const { image, engine } = req.body || {};
-  if (typeof image !== 'string' || !PICTURE_DATA.test(image) || ![2, 3].includes(engine)) {
-    return res.status(400).json({ error: 'A JPEG picture and engine 2 or 3 are required.' });
+  const { image } = req.body || {};
+  if (typeof image !== 'string' || !PICTURE_DATA.test(image)) {
+    return res.status(400).json({ error: 'A JPEG picture is required.' });
   }
   try {
     const form = new FormData();
     form.set('base64Image', image);
-    form.set('OCREngine', String(engine));
+    // Engine 2 answers in about a second and stays on OCR.space's own servers. Engine 3 took up to
+    // 20 seconds, failed often and uses outside cloud partners.
+    form.set('OCREngine', '2');
     form.set('detectOrientation', 'true');
     form.set('scale', 'true');
     const response = await fetch('https://api.ocr.space/parse/image', {
-      method: 'POST', headers: { apikey: apiKey }, body: form, signal: AbortSignal.timeout(20000),
+      method: 'POST', headers: { apikey: apiKey }, body: form, signal: AbortSignal.timeout(12000),
     });
     const data = await response.json();
     if (!response.ok || data.IsErroredOnProcessing) throw new Error(`status ${response.status}`);
