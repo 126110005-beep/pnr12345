@@ -319,3 +319,6 @@ dialog { overscroll-behavior: contain; }
 .guide h2 { font-size: 20px; margin: 0 0 12px; }
 .guide h3 { font-size: 15px; margin: 16px 0 4px; }
 .guide p { font-size: 14px; margin: 0; }
+
+/* The button styles set display, which would otherwise show a button marked hidden. */
+.install-btn[hidden] { display: none !important; }

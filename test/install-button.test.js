@@ -26,3 +26,8 @@ test('the install button stays hidden inside the installed app', () => {
   assert.strictEqual(offerInstall({ standalone: true }), false);
   assert.strictEqual(offerInstall({ referrer: 'android-app://app.vercel.pnr12345.twa/' }), false);
 });
+
+test('a hidden install button is not drawn, whatever the other styles say', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'ui-polish.css'), 'utf8');
+  assert.match(css, /\.install-btn\[hidden\] \{ display: none !important; \}/);
+});
