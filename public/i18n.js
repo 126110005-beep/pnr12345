@@ -109,7 +109,7 @@
   "Signature": "हस्ताक्षर",
   "Review": "समीक्षा",
   "No PNR could be read. Type it from your picture below.": "PNR पढ़ा नहीं जा सका। नीचे अपनी तस्वीर देखकर टाइप करें।",
-  "Reading online. The picture is sent to Microsoft Azure or OCR.space…": "ऑनलाइन पढ़ा जा रहा है। तस्वीर Microsoft Azure या OCR.space को भेजी जा रही है…",
+  "Reading online. The picture is sent to OCR.space or Microsoft Azure…": "ऑनलाइन पढ़ा जा रहा है। तस्वीर OCR.space या Microsoft Azure को भेजी जा रही है…",
   "Checking the number against its booking…": "नंबर का बुकिंग से मिलान किया जा रहा है…",
   "Is this the PNR on your picture? Compare every digit, then tap the number.": "क्या आपकी तस्वीर पर यही PNR है? हर अंक मिलाएँ, फिर नंबर पर टैप करें।",
   "This file could not be opened. Take a screenshot of it and share that instead.": "यह फ़ाइल नहीं खुल सकी। इसका स्क्रीनशॉट लेकर वह शेयर करें।",

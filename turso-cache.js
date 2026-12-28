@@ -115,4 +115,31 @@ async function setCached(key, value, ttlMs) {
   }
 }
 
-module.exports = { getCached, setCached };
+// Counts one use of `name` across all server instances and returns the new total. Without the
+// database each instance counts for itself.
+const localCounts = new Map();
+let counterPromise;
+
+async function countUse(name) {
+  const database = getClient();
+  if (database) {
+    try {
+      if (!counterPromise) {
+        counterPromise = database.execute('CREATE TABLE IF NOT EXISTS usage_count (name TEXT PRIMARY KEY, used INTEGER NOT NULL)')
+          .catch(error => { counterPromise = undefined; throw error; });
+      }
+      await counterPromise;
+      const result = await database.execute({
+        sql: 'INSERT INTO usage_count (name, used) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET used = used + 1 RETURNING used',
+        args: [name],
+      });
+      return Number(result.rows[0].used);
+    } catch (error) {
+      console.error('Turso usage count failed:', errorMessage(error));
+    }
+  }
+  localCounts.set(name, (localCounts.get(name) || 0) + 1);
+  return localCounts.get(name);
+}
+
+module.exports = { getCached, setCached, countUse };

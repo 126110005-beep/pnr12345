@@ -121,24 +121,27 @@
 
   // The free online readers now and then refuse for a second or two, so a failed reading is tried again
   // after a pause. { stop } means that asking again would not help.
-  async function readOnline(source, side, second) {
+  async function readOnline(source, side, turn, file) {
     for (const pause of [0, 900, 2000]) {
       if (pause) await new Promise(resolve => { setTimeout(resolve, pause); });
-      const result = await askOnline(source, side, second);
+      const result = await askOnline(source, side, turn, file);
       if (!result.failed) return result;
     }
     return { text: '', stop: true, busy: true };
   }
 
-  async function askOnline(source, side, second) {
+  async function askOnline(source, side, turn, file) {
     try {
       const response = await fetch('/api/ocr', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ image: asJpeg(source, side), second }),
+        body: JSON.stringify({ image: asJpeg(source, side), second: turn === 1, turn, file }),
         signal: AbortSignal.timeout(20000),
       });
-      if (response.ok) return { text: (await response.json()).text || '' };
+      if (response.ok) {
+        const { text, readings } = await response.json();
+        return { text: text || '', readings: readings || 0 };
+      }
       if (response.status === 503 || response.status === 429) return { text: '', stop: true, busy: response.status === 429 };
       return { failed: true };
     } catch (error) {
@@ -164,8 +167,19 @@
     return bookings.get(pnr);
   }
 
-  // The same picture misread at one size is often right at another, so up to three are tried.
-  const ONLINE_SIDES = [1800, 1000, 1300];
+  // Up to three readings: the reader with the larger allowance, the most accurate one, and the
+  // first again at another size, which often reads what it misread before.
+  const ONLINE_SIDES = [1800, 1800, 1000];
+
+  // The same file always has the same fingerprint, so a picture shared again is recognised.
+  async function fingerprint(file) {
+    try {
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+      return [...hash].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    } catch (error) {
+      return undefined; // only the shortcut for repeated pictures is lost
+    }
+  }
   const MAX_BOOKING_CHECKS = 8;
   // A small first look tells a clear screenshot or e-ticket (confidence over 80 in tests) from a
   // photo (under 70). Photos cost a phone up to 10 seconds at full size and still gave no PNR.
@@ -244,7 +258,7 @@
   // Reads one picture and returns only PNRs proven by their booking. The reader on the device
   // goes first, then an online one. What stays unproven is never used by itself: the picture is
   // kept in `unsure`, with the likeliest number, for the person to confirm.
-  async function readPicture(canvas, original = canvas, online = true) {
+  async function readPicture(canvas, original = canvas, online = true, id = undefined) {
     const file = newCase();
     let busy = false; // the online reader refused, so trying again later can help
     const ask = async () => {
@@ -268,9 +282,12 @@
     }
     if (!online) return PnrExtract.extractPnrs(look.text).length ? ask() : '';
 
+    let known = 0; // readings already made of this very picture
     for (const [turn, side] of ONLINE_SIDES.entries()) {
-      show('Reading online. The picture is sent to Microsoft Azure or OCR.space…');
-      const { text, stop, busy: refused } = await readOnline(original, side, turn === 1);
+      if (turn && turn < known) continue;
+      show('Reading online. The picture is sent to OCR.space or Microsoft Azure…');
+      const { text, stop, busy: refused, readings } = await readOnline(original, side, turn, id);
+      if (!turn) known = readings || 0;
       busy = Boolean(refused);
       sure = await file.add(text);
       if (sure.length) return asText(sure);
@@ -292,7 +309,7 @@
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     // The online reader gets the photo as it was taken: enlarging it first caused misread digits.
-    try { return await readPicture(canvas, bitmap, online); } finally { if (bitmap.close) bitmap.close(); }
+    try { return await readPicture(canvas, bitmap, online, online ? await fingerprint(file) : undefined); } finally { if (bitmap.close) bitmap.close(); }
   }
 
   async function pdfText(file) {
@@ -307,6 +324,7 @@
       out += content.items.map(item => item.str).join(' ') + '\n';
     }
     if (PnrExtract.extractPnrs(out).length) return out;
+    const id = await fingerprint(file);
 
     // Scanned PDF, or a text layer without the PNR: render the pages and read them with OCR.
     for (let n = 1; n <= pages; n += 1) {
@@ -316,7 +334,7 @@
       canvas.width = viewport.width;
       canvas.height = viewport.height;
       await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-      out += '\n' + await readPicture(canvas);
+      out += '\n' + await readPicture(canvas, canvas, true, id && `${id}-${n}`);
     }
     return out;
   }

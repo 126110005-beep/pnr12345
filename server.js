@@ -6,7 +6,8 @@ require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
-const { getCached, setCached } = require('./turso-cache');
+const { getCached, setCached, countUse } = require('./turso-cache');
+const pictureMemory = require('./picture-memory');
 const railEnquiries = require('./rail-enquiries');
 // Compact station index from the Datameet Indian Railways dataset (CC0).
 const { stationNames, getStationMetadata } = railEnquiries;
@@ -116,8 +117,18 @@ app.get('/service-worker.js', (req, res, next) => {
 const ocrRateLimit = createRateLimiter({ max: 20, message: 'Too many pictures. Please wait a minute and try again.' });
 const PICTURE_DATA = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
 
-// Azure read every test document at the first try, most in under a second.
+// Azure's free tier allows 5,000 pictures a month. The share for each day becomes available that
+// day and what is not used carries over, so a busy week cannot use up the whole month.
+function azureShareSoFar(now = new Date()) {
+  const monthly = Number(process.env.AZURE_MONTHLY_PICTURES) || 4900;
+  const days = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
+  return Math.ceil(monthly * now.getUTCDate() / days);
+}
+
+// Azure is the most accurate reader: it read every test document at the first try.
 async function readWithAzure(image) {
+  const used = await countUse(`azure-${new Date().toISOString().slice(0, 7)}`);
+  if (used > azureShareSoFar()) throw new Error('Azure share for today is used up');
   const url = `${process.env.AZURE_VISION_ENDPOINT.trim().replace(/\/+$/, '')}/computervision/imageanalysis:analyze?features=read&api-version=2024-02-01`;
   const response = await fetch(url, {
     method: 'POST',
@@ -130,7 +141,8 @@ async function readWithAzure(image) {
   return ((data.readResult && data.readResult.blocks) || []).flatMap(block => block.lines.map(line => line.text)).join('\n');
 }
 
-// OCR.space takes over when Azure is busy or over its limit. Its free servers refuse at times.
+// OCR.space allows five times as many pictures, but misreads a digit now and then and its free
+// servers refuse at times.
 async function readWithOcrSpace(image) {
   const form = new FormData();
   form.set('base64Image', image);
@@ -149,19 +161,27 @@ async function readWithOcrSpace(image) {
 
 app.post('/api/ocr', ocrRateLimit, async (req, res) => {
   res.set('Cache-Control', 'no-store');
+  // OCR.space goes first because it allows far more. Its mistakes are caught by the booking check
+  // on the phone, which then asks for a second reading: that one is Azure's.
   const readers = [];
-  if (process.env.AZURE_VISION_KEY && process.env.AZURE_VISION_ENDPOINT) readers.push(readWithAzure);
   if (process.env.OCR_SPACE_API_KEY) readers.push(readWithOcrSpace);
+  if (process.env.AZURE_VISION_KEY && process.env.AZURE_VISION_ENDPOINT) readers.push(readWithAzure);
   if (!readers.length) return res.status(503).json({ error: 'Online reading is not set up.' });
-  const { image, second } = req.body || {};
+  const { image, second, file, turn } = req.body || {};
   if (typeof image !== 'string' || !PICTURE_DATA.test(image)) {
     return res.status(400).json({ error: 'A JPEG picture is required.' });
   }
-  // A second reading of the same picture is worth more from the other reader.
+  const known = pictureMemory.isFingerprint(file);
+  const earlier = known ? await pictureMemory.recall(file) : [];
+  // The first request for a picture that was read before is answered from memory.
+  if (earlier.length && turn === 0) return res.json({ text: earlier.join('\n'), readings: earlier.length });
+
   if (second === true) readers.reverse();
   for (const read of readers) {
     try {
-      return res.json({ text: await read(image) });
+      const text = await read(image);
+      if (known) await pictureMemory.keep(file, [...earlier, text].slice(-3));
+      return res.json({ text });
     } catch (error) {
       console.error('Online reading failed:', error.message);
     }

@@ -234,3 +234,17 @@ test('when the online reader stays busy the person is told, and can try again', 
   await buttons.find(button => button.textContent === 'Try again').click();
   assert.deepEqual(used, ['2101234567']);
 });
+
+test('a picture that was already read three times is not read again', async () => {
+  const sentTurns = [];
+  const fetchOnline = async (url, options) => {
+    if (url !== '/api/ocr') return new Response('{}', { status: 404 });
+    const body = JSON.parse(options.body);
+    assert.match(body.file, /^[0-9a-f]{64}$/);
+    sentTurns.push(body.turn);
+    return new Response(JSON.stringify({ text: 'smudge', readings: 3 }));
+  };
+  const { pictures } = await share('faint print', fetchOnline, 40);
+  assert.deepEqual(sentTurns, [0]);
+  assert.equal(pictures.length, 1);
+});

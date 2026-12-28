@@ -76,11 +76,18 @@ test('a failure at the reader is reported without its details', async () => {
   assert.doesNotMatch(body.error, /secret/);
 });
 
-test('Azure reads first, with its key in a header and the picture as bytes', async () => {
+test('OCR.space reads first, so its larger allowance is used before Azure\'s', async () => {
+  withAzure();
+  answer = { ParsedResults: [{ ParsedText: 'from OCR.space' }], IsErroredOnProcessing: false };
+  sent = [];
+  assert.deepEqual((await post({ image, turn: 0 }, '10.1.0.5')).body, { text: 'from OCR.space' });
+  assert.equal(sent.length, 1);
+});
+
+test('Azure gives the second reading, with its key in a header and the picture as bytes', async () => {
   withAzure();
   sent = [];
-  const { status, body } = await post({ image }, '10.1.0.5');
-  assert.equal(status, 200);
+  const { body } = await post({ image, second: true, turn: 1 }, '10.1.0.6');
   assert.deepEqual(body, { text: 'Train 12046\nPNR 2101234567' });
   assert.equal(sent.length, 1);
   assert.match(sent[0].url, /^https:\/\/example\.cognitiveservices\.azure\.com\/computervision\/imageanalysis:analyze\?features=read/);
@@ -88,14 +95,37 @@ test('Azure reads first, with its key in a header and the picture as bytes', asy
   assert.equal(sent[0].options.body.toString(), 'hello');
 });
 
-test('OCR.space takes over when Azure refuses, and gives the second opinion', async () => {
+test('Azure takes over when OCR.space refuses', async () => {
   withAzure();
-  answer = { ParsedResults: [{ ParsedText: 'from the other' }], IsErroredOnProcessing: false };
+  answer = { IsErroredOnProcessing: true };
   sent = [];
-  assert.deepEqual((await post({ image, second: true }, '10.1.0.6')).body, { text: 'from the other' });
-  assert.equal(sent.length, 1);
-  azure = () => new Response('{}', { status: 429 });
-  sent = [];
-  assert.deepEqual((await post({ image }, '10.1.0.6')).body, { text: 'from the other' });
+  assert.match((await post({ image, turn: 0 }, '10.1.0.7')).body.text, /2101234567/);
   assert.equal(sent.length, 2);
+  answer = { ParsedResults: [{ ParsedText: 'from OCR.space' }], IsErroredOnProcessing: false };
+});
+
+const print = letter => letter.repeat(64);
+
+test('the same picture shared again is answered without any reader', async () => {
+  withAzure();
+  await post({ image, turn: 0, file: print('a') }, '10.1.0.8');
+  sent = [];
+  const { body } = await post({ image, turn: 0, file: print('a') }, '10.1.0.8');
+  assert.deepEqual(body, { text: 'from OCR.space', readings: 1 });
+  assert.equal(sent.length, 0);
+  // A further reading is still possible, and is remembered as well.
+  await post({ image, second: true, turn: 1, file: print('a') }, '10.1.0.8');
+  assert.equal(sent.length, 1);
+  assert.match((await post({ image, turn: 0, file: print('a') }, '10.1.0.8')).body.text, /from OCR\.space[^]*2101234567/);
+  // Another picture is not mixed up with it.
+  assert.equal((await post({ image, turn: 0, file: print('b') }, '10.1.0.8')).body.readings, undefined);
+});
+
+test('Azure is left alone once its share for the day is used', async () => {
+  withAzure();
+  process.env.AZURE_MONTHLY_PICTURES = '1';
+  sent = [];
+  assert.deepEqual((await post({ image, second: true, turn: 1 }, '10.1.0.9')).body, { text: 'from OCR.space' });
+  assert.ok(sent.every(call => !call.url.includes('azure')));
+  delete process.env.AZURE_MONTHLY_PICTURES;
 });
