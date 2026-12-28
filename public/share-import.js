@@ -237,6 +237,32 @@
     }
   }
 
+  // When no PNR can be read (handwriting, faint print, a photo of a screen), show the
+  // picture so it can be typed from there. Guessing a digit would fetch a stranger's booking.
+  async function showPictures(files) {
+    const box = show('No PNR could be read. Type it from your picture below.', 'bad');
+    if (!box) return;
+    for (const file of files.slice(0, 6)) {
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement('canvas');
+      canvas.className = 'share-picture';
+      let degrees = 0;
+      const draw = () => {
+        const picture = turned(bitmap, degrees);
+        canvas.width = picture.width;
+        canvas.height = picture.height;
+        canvas.getContext('2d').drawImage(picture, 0, 0);
+      };
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'share-choice';
+      button.textContent = 'Turn picture';
+      button.addEventListener('click', () => { degrees = (degrees + 90) % 360; draw(); });
+      draw();
+      box.append(canvas, button);
+    }
+  }
+
   async function run(useCandidate) {
     show('Reading the shared content for a PNR…');
     try {
@@ -258,6 +284,8 @@
       if (ocrWorkerPromise) ocrWorkerPromise.then(w => w.terminate()).catch(() => {});
 
       await analyze(text, useCandidate);
+      const pictures = inbox.files.filter(file => file.type.startsWith('image/') || IMAGE_EXT.test(file.name));
+      if (pictures.length && !PnrExtract.extractPnrs(text).length) await showPictures(pictures);
     } catch (error) {
       console.error('Share import failed:', error);
       show('The shared content could not be read. Type the PNR manually below.', 'bad');

@@ -357,6 +357,7 @@ dialog::backdrop { background: rgba(8, 14, 28, 0.65); }
 .share-import.ok { border-left: 4px solid var(--ok, #3ecf8e); }
 .share-import.bad { border-left: 4px solid var(--err, #ff6b6b); }
 .share-choice { display: inline-block; margin: 8px 8px 0 0; padding: 8px 12px; border: 1px solid #5b7bb5; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.share-picture { display: block; max-width: 100%; max-height: 60vh; margin: 10px auto 0; border-radius: 6px; }
 @media (hover: hover) { .share-choice:hover { background: #24365a; } }
 .share-choice:focus-visible { background: #24365a; }
 

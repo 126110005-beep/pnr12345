@@ -108,6 +108,8 @@
   "Passenger": "यात्री",
   "Signature": "हस्ताक्षर",
   "Review": "समीक्षा",
+  "No PNR could be read. Type it from your picture below.": "PNR पढ़ा नहीं जा सका। नीचे अपनी तस्वीर देखकर टाइप करें।",
+  "Turn picture": "तस्वीर घुमाएँ",
   "Paste copied WhatsApp message": "कॉपी किया WhatsApp संदेश पेस्ट करें",
   "Copy the message in WhatsApp, then tap here to fill the form from its PNR.": "WhatsApp में संदेश कॉपी करें, फिर यहाँ दबाएँ ताकि PNR से फ़ॉर्म भर जाए।",
   "Fetch details": "विवरण लाएँ",
