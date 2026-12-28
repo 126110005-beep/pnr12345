@@ -101,7 +101,7 @@
           textDetectionModelAsset: { url: '/vendor/paddle/models/PP-OCRv6_small_det.tar' },
           textRecognitionModelName: 'PP-OCRv6_small_rec',
           textRecognitionModelAsset: { url: '/vendor/paddle/models/PP-OCRv6_small_rec.tar' },
-          ortOptions: { backend: 'wasm', wasmPaths: '/vendor/paddle/' },
+          ortOptions: { backend: 'auto', wasmPaths: '/vendor/paddle/' }, // the graphics chip when there is one
         });
       })();
       paddlePromise.catch(() => { paddlePromise = null; });
@@ -109,20 +109,38 @@
     return paddlePromise;
   }
 
-  async function readHarder(source, text) {
-    if (PnrExtract.extractPnrs(text).length) return text;
+  // Phones read a smaller picture much sooner, and it is still enough for a PNR.
+  const SECOND_READER_SIDE = 1400;
+
+  // The second reader's text, or null when it cannot be used (for example offline the first
+  // time). `seen` is true when the first reader saw an unlabelled number.
+  async function readHarder(source, seen) {
     show('Reading more carefully. The first time downloads about 70 MB, so please wait…');
     try {
       const engine = await paddle();
-      const more = await readTurned(async degrees => {
-        const [result] = await engine.predict(turned(source, degrees));
+      const scale = Math.min(1, SECOND_READER_SIDE / Math.max(source.width, source.height));
+      const small = document.createElement('canvas');
+      small.width = Math.round(source.width * scale);
+      small.height = Math.round(source.height * scale);
+      small.getContext('2d').drawImage(source, 0, 0, small.width, small.height);
+      return await readTurned(async degrees => {
+        const [result] = await engine.predict(turned(small, degrees));
         return result.items.map(item => item.text).join('\n');
-      }, undefined, found => PnrExtract.extractPnrs(found).length > 0);
-      return text + '\n' + more;
+      }, undefined, text => PnrExtract.isCertain(text)
+        || ((seen || PnrExtract.isBookingScreen(text)) && PnrExtract.extractPnrs(text).length > 0));
     } catch (error) {
       console.error('Could not use the second reader:', error);
-      return text;
+      return null;
     }
+  }
+
+  // One quick upright reading, then the second reader, which also copes with sideways pictures.
+  async function readPicture(canvas) {
+    const first = await ocr(canvas);
+    if (PnrExtract.isCertain(first)) return first;
+    const better = await readHarder(canvas, PnrExtract.extractPnrs(first).length > 0);
+    if (better === null) return readTurned(async degrees => degrees ? ocr(turned(canvas, degrees)) : first);
+    return PnrExtract.extractPnrs(better).length ? better : first + '\n' + better;
   }
 
   async function imageText(file, turns) {
@@ -138,9 +156,8 @@
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close && bitmap.close();
-    const text = await readTurned(degrees => ocr(turned(canvas, degrees)), turns);
     // Pictures inside a chat export are not worth the slower second reading.
-    return turns ? text : readHarder(canvas, text);
+    return turns ? readTurned(degrees => ocr(turned(canvas, degrees)), turns) : readPicture(canvas);
   }
 
   async function pdfText(file) {
@@ -164,8 +181,7 @@
       canvas.width = viewport.width;
       canvas.height = viewport.height;
       await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-      const text = await readTurned(degrees => ocr(turned(canvas, degrees)));
-      out += '\n' + await readHarder(canvas, text);
+      out += '\n' + await readPicture(canvas);
     }
     return out;
   }

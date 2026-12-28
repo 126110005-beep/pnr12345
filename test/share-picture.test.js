@@ -15,13 +15,14 @@ async function share(words) {
   const cache = { match: async key => ({ json: async () => meta, blob: async () => new Blob(['x'], { type: 'image/jpeg' }), key }) };
   const window = { caches: {} };
   const document = { getElementById: () => box, createElement: element, head: { appendChild: script => script.onload() } };
-  const Tesseract = { createWorker: async () => ({ recognize: async () => ({ data: { text: words } }), terminate() {} }) };
+  let readings = 0;
+  const Tesseract = { createWorker: async () => ({ recognize: async () => { readings += 1; return { data: { text: words } }; }, terminate() {} }) };
   new Function('window', 'document', 'PnrExtract', 'caches', 'createImageBitmap', 'Tesseract', source)(
     window, document, extract,
     { open: async () => cache, delete: async () => {} },
     async () => ({ width: 100, height: 60 }), Tesseract);
   await window.ShareImport.run(async () => true);
-  return { box, pictures: added.filter(item => item.tag === 'canvas') };
+  return { box, pictures: added.filter(item => item.tag === 'canvas'), readings };
 }
 
 test('a picture with no readable PNR is shown so it can be typed from', async () => {
@@ -41,4 +42,19 @@ test('every file the second reader loads is on the site', () => {
   for (const file of [...named, '/vendor/paddle/js-yaml.mjs', '/vendor/paddle/ort-wasm-simd-threaded.jsep.wasm']) {
     assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', file)), file);
   }
+});
+
+test('a clearly labelled PNR needs only one reading', async () => {
+  const { readings } = await share('PNR 2101234567');
+  assert.equal(readings, 1);
+});
+
+test('without the second reader, the first one still tries every turn', async () => {
+  const { readings } = await share('only handwriting');
+  assert.equal(readings, 4);
+});
+
+test('the second reader gets a smaller picture and may use the graphics chip', () => {
+  assert.match(source, /backend: 'auto'/);
+  assert.match(source, /const SECOND_READER_SIDE = 1400;/);
 });

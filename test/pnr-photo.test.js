@@ -63,3 +63,9 @@ test('the second reader can stop on any number it finds', async () => {
   await load().readTurned(async degrees => { tried.push(degrees); return '2101234567'; }, undefined, text => extractPnrs(text).length > 0);
   assert.deepEqual(tried, [0]);
 });
+
+test('a photo of the booking screen is recognised, so it is not turned around needlessly', () => {
+  const { isBookingScreen } = require('../public/pnr-extract.js');
+  assert.equal(isBookingScreen('Check PNR status\nJOURNEY DETAILS\n2101234567'), true);
+  assert.equal(isBookingScreen('ALL INDIA PASSENGER HELPLINE NUMBER\n2101234567'), false);
+});

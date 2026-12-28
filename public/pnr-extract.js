@@ -58,5 +58,10 @@
     return extractPnrs(text).some(c => c.keyword) || /(?<![\d-])[1-9]\d{2}\s?-\s?\d{7}(?![\d-])/.test(text);
   }
 
-  return { extractPnrs, pickPnr, isCertain };
+  // Headings of the reservation system's PNR screen, which only read when the photo is upright.
+  function isBookingScreen(text) {
+    return /CHECK\s*PNR|PASSENGER\s*DETAILS|JOURNEY\s*DETAILS/i.test(text);
+  }
+
+  return { extractPnrs, pickPnr, isCertain, isBookingScreen };
 });
