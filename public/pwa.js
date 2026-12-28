@@ -2,6 +2,9 @@
   const connectionStatus = document.getElementById('connectionStatus');
   const installButton = document.getElementById('installApp');
   let installPrompt = null;
+  // Chrome can still offer to install inside the Android app, where there is nothing to install.
+  const runningAsApp = window.matchMedia('(display-mode: standalone)').matches
+    || document.referrer.startsWith('android-app://');
 
   function updateConnectionStatus() {
     if (!connectionStatus) return;
@@ -18,7 +21,7 @@
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     installPrompt = event;
-    if (installButton) installButton.hidden = false;
+    if (installButton && !runningAsApp) installButton.hidden = false;
   });
 
   if (installButton) {
