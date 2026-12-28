@@ -2,6 +2,8 @@
 process.env.USE_MOCK = 'false';
 process.env.TURSO_DATABASE_URL = '';
 process.env.TURSO_AUTH_TOKEN = '';
+process.env.AZURE_VISION_KEY = '';
+process.env.AZURE_VISION_ENDPOINT = '';
 process.env.OCR_SPACE_API_KEY = ''; // set, so the local .env cannot fill it in
 
 const test = require('node:test');
@@ -13,11 +15,16 @@ const realFetch = global.fetch;
 let sent = [];
 let answer = { ParsedResults: [{ ParsedText: 'PNR 2101234567' }], IsErroredOnProcessing: false };
 
+const azureText = text => () => new Response(JSON.stringify({ readResult: { blocks: [{ lines: text.split('\n').map(line => ({ text: line })) }] } }));
+let azure = azureText('Train 12046\nPNR 2101234567');
+const withAzure = () => { process.env.AZURE_VISION_KEY = 'azure-key'; process.env.AZURE_VISION_ENDPOINT = 'https://example.cognitiveservices.azure.com/'; };
+
 async function post(body, ip) {
   const server = app.listen(0);
   await new Promise(resolve => server.once('listening', resolve));
   global.fetch = async (url, options) => {
     sent.push({ url: String(url), options });
+    if (String(url).includes('azure')) return azure();
     return new Response(JSON.stringify(answer), { headers: { 'content-type': 'application/json' } });
   };
   try {
@@ -67,4 +74,28 @@ test('a failure at the reader is reported without its details', async () => {
   const { status, body } = await post({ image }, '10.1.0.4');
   assert.equal(status, 502);
   assert.doesNotMatch(body.error, /secret/);
+});
+
+test('Azure reads first, with its key in a header and the picture as bytes', async () => {
+  withAzure();
+  sent = [];
+  const { status, body } = await post({ image }, '10.1.0.5');
+  assert.equal(status, 200);
+  assert.deepEqual(body, { text: 'Train 12046\nPNR 2101234567' });
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].url, /^https:\/\/example\.cognitiveservices\.azure\.com\/computervision\/imageanalysis:analyze\?features=read/);
+  assert.equal(sent[0].options.headers['Ocp-Apim-Subscription-Key'], 'azure-key');
+  assert.equal(sent[0].options.body.toString(), 'hello');
+});
+
+test('OCR.space takes over when Azure refuses, and gives the second opinion', async () => {
+  withAzure();
+  answer = { ParsedResults: [{ ParsedText: 'from the other' }], IsErroredOnProcessing: false };
+  sent = [];
+  assert.deepEqual((await post({ image, second: true }, '10.1.0.6')).body, { text: 'from the other' });
+  assert.equal(sent.length, 1);
+  azure = () => new Response('{}', { status: 429 });
+  sent = [];
+  assert.deepEqual((await post({ image }, '10.1.0.6')).body, { text: 'from the other' });
+  assert.equal(sent.length, 2);
 });

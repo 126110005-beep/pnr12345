@@ -163,7 +163,7 @@
     }
   }
 
-  // OCR.space takes about a second. A JPEG small enough for the server goes through /api/ocr.
+  // The online readers take about a second. A JPEG small enough for the server goes through /api/ocr.
   function asJpeg(source, side) {
     const canvas = shrunk(source, side);
     let data = '';
@@ -174,24 +174,24 @@
     return data;
   }
 
-  // OCR.space now and then refuses for a second or two, so a failed reading is tried again
+  // The free online readers now and then refuse for a second or two, so a failed reading is tried again
   // after a pause. { stop } means that asking again would not help.
-  async function readOnline(source, side) {
+  async function readOnline(source, side, second) {
     for (const pause of [0, 900, 2000]) {
       if (pause) await new Promise(resolve => { setTimeout(resolve, pause); });
-      const result = await askOnline(source, side);
+      const result = await askOnline(source, side, second);
       if (!result.failed) return result;
     }
     return { text: '', stop: true, busy: true };
   }
 
-  async function askOnline(source, side) {
+  async function askOnline(source, side, second) {
     try {
       const response = await fetch('/api/ocr', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ image: asJpeg(source, side) }),
-        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ image: asJpeg(source, side), second }),
+        signal: AbortSignal.timeout(20000),
       });
       if (response.ok) return { text: (await response.json()).text || '' };
       if (response.status === 503 || response.status === 429) return { text: '', stop: true, busy: response.status === 429 };
@@ -297,7 +297,7 @@
   const asText = pnrs => pnrs.map(pnr => 'PNR ' + pnr).join('\n');
 
   // Reads one picture and returns only PNRs proven by their booking. The reader on the device
-  // goes first, then OCR.space. What stays unproven is never used by itself: the picture is
+  // goes first, then an online one. What stays unproven is never used by itself: the picture is
   // kept in `unsure`, with the likeliest number, for the person to confirm.
   async function readPicture(canvas, original = canvas, online = true) {
     const file = newCase();
@@ -323,9 +323,9 @@
     }
     if (!online) return PnrExtract.extractPnrs(look.text).length ? ask() : '';
 
-    for (const side of ONLINE_SIDES) {
-      show('Reading online. The picture is sent to OCR.space…');
-      const { text, stop, busy: refused } = await readOnline(original, side);
+    for (const [turn, side] of ONLINE_SIDES.entries()) {
+      show('Reading online. The picture is sent to Microsoft Azure or OCR.space…');
+      const { text, stop, busy: refused } = await readOnline(original, side, turn === 1);
       busy = Boolean(refused);
       sure = await file.add(text);
       if (sure.length) return asText(sure);

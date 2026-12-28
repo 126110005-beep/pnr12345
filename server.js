@@ -122,37 +122,62 @@ app.get('/service-worker.js', (req, res, next) => {
   });
 });
 
-// Pictures the first reader in the browser cannot read are passed on to OCR.space. The key
-// stays on this server, and neither the picture nor its text is logged or stored.
+// Pictures the first reader in the browser cannot read are passed on to an online reader. The
+// keys stay on this server, and neither the picture nor its text is logged or stored.
 const ocrRateLimit = createRateLimiter({ max: 20, message: 'Too many pictures. Please wait a minute and try again.' });
 const PICTURE_DATA = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
 
+// Azure read every test document at the first try, most in under a second.
+async function readWithAzure(image) {
+  const url = `${process.env.AZURE_VISION_ENDPOINT.trim().replace(/\/+$/, '')}/computervision/imageanalysis:analyze?features=read&api-version=2024-02-01`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Ocp-Apim-Subscription-Key': process.env.AZURE_VISION_KEY.trim(), 'Content-Type': 'application/octet-stream' },
+    body: Buffer.from(image.slice(image.indexOf(',') + 1), 'base64'),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error(`Azure status ${response.status}`);
+  const data = await response.json();
+  return ((data.readResult && data.readResult.blocks) || []).flatMap(block => block.lines.map(line => line.text)).join('\n');
+}
+
+// OCR.space takes over when Azure is busy or over its limit. Its free servers refuse at times.
+async function readWithOcrSpace(image) {
+  const form = new FormData();
+  form.set('base64Image', image);
+  // Engine 2 answers in about a second and stays on OCR.space's own servers. Engine 3 took up to
+  // 20 seconds, failed often and uses outside cloud partners.
+  form.set('OCREngine', '2');
+  form.set('detectOrientation', 'true');
+  form.set('scale', 'true');
+  const response = await fetch('https://api.ocr.space/parse/image', {
+    method: 'POST', headers: { apikey: process.env.OCR_SPACE_API_KEY.trim() }, body: form, signal: AbortSignal.timeout(8000),
+  });
+  const data = await response.json();
+  if (!response.ok || data.IsErroredOnProcessing) throw new Error(`OCR.space status ${response.status}`);
+  return (data.ParsedResults || []).map(page => page.ParsedText || '').join('\n');
+}
+
 app.post('/api/ocr', ocrRateLimit, async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  const apiKey = process.env.OCR_SPACE_API_KEY;
-  if (!apiKey) return res.status(503).json({ error: 'Online reading is not set up.' });
-  const { image } = req.body || {};
+  const readers = [];
+  if (process.env.AZURE_VISION_KEY && process.env.AZURE_VISION_ENDPOINT) readers.push(readWithAzure);
+  if (process.env.OCR_SPACE_API_KEY) readers.push(readWithOcrSpace);
+  if (!readers.length) return res.status(503).json({ error: 'Online reading is not set up.' });
+  const { image, second } = req.body || {};
   if (typeof image !== 'string' || !PICTURE_DATA.test(image)) {
     return res.status(400).json({ error: 'A JPEG picture is required.' });
   }
-  try {
-    const form = new FormData();
-    form.set('base64Image', image);
-    // Engine 2 answers in about a second and stays on OCR.space's own servers. Engine 3 took up to
-    // 20 seconds, failed often and uses outside cloud partners.
-    form.set('OCREngine', '2');
-    form.set('detectOrientation', 'true');
-    form.set('scale', 'true');
-    const response = await fetch('https://api.ocr.space/parse/image', {
-      method: 'POST', headers: { apikey: apiKey }, body: form, signal: AbortSignal.timeout(12000),
-    });
-    const data = await response.json();
-    if (!response.ok || data.IsErroredOnProcessing) throw new Error(`status ${response.status}`);
-    return res.json({ text: (data.ParsedResults || []).map(page => page.ParsedText || '').join('\n') });
-  } catch (error) {
-    console.error('Online reading failed:', error.message);
-    return res.status(502).json({ error: 'The online reader could not read the picture.' });
+  // A second reading of the same picture is worth more from the other reader.
+  if (second === true) readers.reverse();
+  for (const read of readers) {
+    try {
+      return res.json({ text: await read(image) });
+    } catch (error) {
+      console.error('Online reading failed:', error.message);
+    }
   }
+  return res.status(502).json({ error: 'The online reader could not read the picture.' });
 });
 
 // Shares only reach the service worker when the app is installed and active. If a share
