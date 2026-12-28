@@ -322,3 +322,6 @@ dialog { overscroll-behavior: contain; }
 
 /* The button styles set display, which would otherwise show a button marked hidden. */
 .install-btn[hidden] { display: none !important; }
+
+.topnav .install-hint.ios { display: block; flex-basis: 100%; font-size: 12px; }
+html[data-theme="light"] .topnav .install-hint.ios { color: #14284b; }

@@ -12,7 +12,7 @@ function offerInstall({ standalone = false, referrer = '' }) {
     addEventListener: (type, handler) => { handlers[type] = handler; },
     matchMedia: () => ({ matches: standalone }),
   };
-  const document = { referrer, getElementById: id => (id === 'installApp' ? button : null) };
+  const document = { referrer, querySelector: () => null, getElementById: id => (id === 'installApp' ? button : null) };
   new Function('window', 'document', 'navigator', source)(window, document, { onLine: true });
   handlers.beforeinstallprompt({ preventDefault() {} });
   return !button.hidden;
@@ -30,4 +30,19 @@ test('the install button stays hidden inside the installed app', () => {
 test('a hidden install button is not drawn, whatever the other styles say', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'ui-polish.css'), 'utf8');
   assert.match(css, /\.install-btn\[hidden\] \{ display: none !important; \}/);
+});
+
+function iphoneHint(navigator, standalone = false) {
+  const hint = { textContent: '', classList: { add() {} } };
+  const window = { addEventListener() {}, matchMedia: () => ({ matches: standalone }) };
+  const document = { referrer: '', querySelector: () => hint, getElementById: () => null };
+  new Function('window', 'document', 'navigator', source)(window, document, { onLine: true, ...navigator });
+  return hint.textContent;
+}
+
+test('iPhone users are told how to install, others and installed apps are not', () => {
+  const iphone = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)' };
+  assert.match(iphoneHint(iphone), /Add to Home Screen/);
+  assert.strictEqual(iphoneHint(iphone, true), '');
+  assert.strictEqual(iphoneHint({ userAgent: 'Mozilla/5.0 (Linux; Android 14)' }), '');
 });

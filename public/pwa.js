@@ -18,6 +18,15 @@
   window.addEventListener('offline', updateConnectionStatus);
   updateConnectionStatus();
 
+  // iPhones never offer an install button, so say how to do it there.
+  const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent || '')
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installHint = document.querySelector('.install-hint');
+  if (installHint && isApple && !runningAsApp && !navigator.standalone) {
+    installHint.textContent = 'On iPhone: open in Safari, tap Share, then Add to Home Screen.';
+    installHint.classList.add('ios');
+  }
+
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     installPrompt = event;
