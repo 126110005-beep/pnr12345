@@ -85,6 +85,12 @@
     return [...found];
   }
 
+  // Whether a clearly read document has to do with a train journey at all. An ID card or a
+  // payment slip does not, so it need not be sent anywhere to look for a PNR.
+  function isAboutTrain(text) {
+    return /P\.?\s?N\.?\s?R\b|TRAIN|COACH|BERTH|JOURNEY|RESERVATION|RAILWAY|पीएनआर|गाड़ी|यात्रा|रेल/i.test(text);
+  }
+
   // Whether the document's own text fits the booking found for a PNR. One misread digit leads
   // to someone else's booking, which is on another train. Two of these must be on the document:
   // the train number, the journey date, and a station or the train's name.
@@ -104,5 +110,5 @@
     return [train, sameDate, place].filter(Boolean).length >= 2;
   }
 
-  return { extractPnrs, pickPnr, isCertain, isBookingScreen, isCounterTicket, matchesBooking, boxedNumbers };
+  return { extractPnrs, pickPnr, isCertain, isBookingScreen, isCounterTicket, matchesBooking, boxedNumbers, isAboutTrain };
 });

@@ -174,8 +174,18 @@
     return data;
   }
 
-  // { text } from the online reader, or { stop } when asking again would not help.
+  // OCR.space now and then refuses for a second or two, so a failed reading is tried again
+  // after a pause. { stop } means that asking again would not help.
   async function readOnline(source, side) {
+    for (const pause of [0, 900, 2000]) {
+      if (pause) await new Promise(resolve => { setTimeout(resolve, pause); });
+      const result = await askOnline(source, side);
+      if (!result.failed) return result;
+    }
+    return { text: '', stop: true, busy: true };
+  }
+
+  async function askOnline(source, side) {
     try {
       const response = await fetch('/api/ocr', {
         method: 'POST',
@@ -184,10 +194,11 @@
         signal: AbortSignal.timeout(15000),
       });
       if (response.ok) return { text: (await response.json()).text || '' };
-      return { text: '', stop: response.status === 503 || response.status === 429 };
+      if (response.status === 503 || response.status === 429) return { text: '', stop: true, busy: response.status === 429 };
+      return { failed: true };
     } catch (error) {
       console.error('Online reading failed:', error);
-      return { text: '', stop: error.name !== 'TimeoutError' };
+      return { text: '', stop: true };
     }
   }
 
@@ -258,7 +269,9 @@
         if (!matches().length && readable) later.push(lookUp(found.filter(mobile)));
         return matches();
       },
+      // Hears every lookup still open, including those of bare numbers skipped so far.
       async settle() {
+        later.push(lookUp([...votes.keys()].map(pnr => ({ pnr }))));
         await Promise.all(later);
         return matches();
       },
@@ -269,9 +282,11 @@
         if (!best) return false;
         return checked.get(best) === undefined && checked.has(best) || (votes.get(best) >= 2 && !showsTrain(all()));
       },
-      // The likeliest unproven PNRs. One whose booking is on another train is left out.
+      // The likeliest unproven PNRs. One whose booking is on another train is left out, and so is
+      // a bare number without any booking: on a payment slip that is a phone or reference number.
       suggestions() {
         return [...votes.keys()]
+          .filter(pnr => likely.has(pnr) || (checked.has(pnr) && checked.get(pnr) !== null))
           .filter(pnr => !mobile({ pnr }) && !(checked.get(pnr) && showsTrain(all())))
           .sort((a, b) => likely.has(b) - likely.has(a) || votes.get(b) - votes.get(a))
           .slice(0, 2);
@@ -286,8 +301,11 @@
   // kept in `unsure`, with the likeliest number, for the person to confirm.
   async function readPicture(canvas, original = canvas, online = true) {
     const file = newCase();
-    const ask = () => {
-      unsure.push({ picture: shrunk(original, 1600), suggestions: file.suggestions() });
+    let busy = false; // the online reader refused, so trying again later can help
+    const ask = async () => {
+      const proven = await file.settle();
+      if (proven.length) return asText(proven);
+      unsure.push({ picture: shrunk(original, 1800), suggestions: file.suggestions(), busy });
       return '';
     };
 
@@ -301,18 +319,19 @@
       if (sure.length) return asText(sure);
       // Clear and labelled, but nothing on it to prove the number with: no need to send it.
       if (PnrExtract.extractPnrs(full).some(found => found.keyword)) return ask();
+      if (!PnrExtract.isAboutTrain(full)) return ask();
     }
-    if (!online) return file.suggestions().length ? ask() : '';
+    if (!online) return PnrExtract.extractPnrs(look.text).length ? ask() : '';
 
     for (const side of ONLINE_SIDES) {
       show('Reading online. The picture is sent to OCR.space…');
-      const { text, stop } = await readOnline(original, side);
+      const { text, stop, busy: refused } = await readOnline(original, side);
+      busy = Boolean(refused);
       sure = await file.add(text);
       if (sure.length) return asText(sure);
       if (stop || file.hopeless()) break;
     }
-    sure = await file.settle();
-    return sure.length ? asText(sure) : ask();
+    return ask();
   }
 
   // The slow reader, only when the person asks for it. Returns { sure, suggestions }.
@@ -485,7 +504,9 @@
     const suggested = items.some(item => item.suggestions.length);
     const box = show(suggested
       ? 'Is this the PNR on your picture? Compare every digit, then tap the number.'
-      : 'No PNR could be read. Type it from your picture below.', suggested ? '' : 'bad');
+      : items.some(item => item.busy)
+        ? 'Online reading is busy right now. Try again, or type the PNR from your picture.'
+        : 'No PNR could be read. Type it from your picture below.', suggested ? '' : 'bad');
     if (!box) return;
     const button = (text, onClick) => {
       const el = document.createElement('button');
@@ -516,6 +537,14 @@
       };
       draw();
       box.append(canvas, button('Turn picture', () => { degrees = (degrees + 90) % 360; draw(); }));
+      if (item.busy) {
+        box.append(button('Try again', async () => {
+          unsure = [];
+          const text = await readPicture(item.picture);
+          if (text) await analyze(text, useCandidate);
+          else showUnsure(unsure, useCandidate);
+        }));
+      }
       if (!item.slow) {
         box.append(button('Try the slower reader', async () => {
           const { sure, suggestions } = await readSlowly(item.picture);
@@ -529,6 +558,7 @@
   async function run(useCandidate) {
     show('Reading the shared content for a PNR…');
     unsure = [];
+    let unopened = 0;
     try {
       const inbox = await readInbox();
       if (!inbox) {
@@ -543,6 +573,7 @@
           text += '\n' + await fileText(file);
         } catch (error) {
           console.error('Could not read shared file:', error);
+          unopened += 1;
         }
       }
       if (ocrWorkerPromise) {
@@ -550,7 +581,9 @@
         ocrWorkerPromise = null; // the slower reader may need a new one
       }
 
-      if (unsure.length && !PnrExtract.extractPnrs(text).length) showUnsure(unsure, useCandidate);
+      if (PnrExtract.extractPnrs(text).length) await analyze(text, useCandidate);
+      else if (unsure.length) showUnsure(unsure, useCandidate);
+      else if (unopened) show('This file could not be opened. Take a screenshot of it and share that instead.', 'bad');
       else await analyze(text, useCandidate);
     } catch (error) {
       console.error('Share import failed:', error);

@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'share-impor
 // Shares one "picture" whose reading gives `words`, and returns what ends up in the panel.
 const offline = async () => { throw new Error('offline'); };
 
-async function share(words, fetchOnline = offline, confidence = 90) {
+async function share(words, fetchOnline = offline, confidence = 90, opens = true) {
   const added = [];
   const box = { hidden: true, className: '', textContent: '', append: (...items) => added.push(...items), appendChild: item => added.push(item) };
   const element = tag => ({ tag, toDataURL: () => 'data:image/jpeg;base64,eA==', getContext: () => ({ fillRect() {}, drawImage() {}, translate() {}, rotate() {} }), addEventListener(type, run) { this.click = run; } });
@@ -22,7 +22,7 @@ async function share(words, fetchOnline = offline, confidence = 90) {
   new Function('window', 'document', 'PnrExtract', 'caches', 'createImageBitmap', 'Tesseract', 'fetch', source)(
     window, document, extract,
     { open: async () => cache, delete: async () => {} },
-    async () => ({ width: 100, height: 60 }), Tesseract, fetchOnline);
+    async () => { if (!opens) throw new Error('unsupported'); return { width: 100, height: 60 }; }, Tesseract, fetchOnline);
   const used = [];
   await window.ShareImport.run(async pnr => { used.push(pnr); return true; });
   return { box, pictures: added.filter(item => item.tag === 'canvas'), buttons: added.filter(item => item.tag === 'button'), readings, used };
@@ -114,21 +114,21 @@ test('a clearly labelled PNR is never sent online', async () => {
 
 test('one online reading is enough when the booking is for the train on the ticket', async () => {
   const web = site([ticket('210-1234567')], { 2101234567: mine });
-  const { box } = await share('faint print', web.fetch);
+  const { box } = await share('faint print', web.fetch, 40);
   assert.equal(web.calls.ocr, 1);
   assert.match(box.textContent, /2101234567/);
 });
 
 test('a misread digit that leads to a booking on another train is rejected and read again', async () => {
   const web = site([ticket('210-1234587'), ticket('210-1234567')], { 2101234587: other, 2101234567: mine });
-  const { box } = await share('faint print', web.fetch);
+  const { box } = await share('faint print', web.fetch, 40);
   assert.equal(web.calls.ocr, 2);
   assert.match(box.textContent, /2101234567/);
 });
 
 test('the same unproven number twice from one reader is not believed on a ticket', async () => {
   const web = site([ticket('210-1234587'), ticket('210-1234587'), ticket('210-1234587')], { 2101234587: other });
-  const { box, pictures } = await share('faint print', web.fetch);
+  const { box, pictures } = await share('faint print', web.fetch, 40);
   assert.doesNotMatch(box.textContent, /2101234587/);
   assert.equal(pictures.length, 1);
 });
@@ -141,13 +141,13 @@ test('a ticket number misread by the first reader is not trusted without its boo
 
 test('the booking tells the PNR from a mobile number on the same letter', async () => {
   const web = site(['Train No 12046\n29.12.26\n9876543210\n2101234567'], { 2101234567: mine });
-  const { box } = await share('handwriting', web.fetch);
+  const { box } = await share('handwriting', web.fetch, 40);
   assert.match(box.textContent, /2101234567/);
 });
 
 test('a labelled PNR that fits needs no lookup of the mobile number beside it', async () => {
   const web = site(['Train No 12046\n29.12.26\nPNR No 2101234567\n9876543210'], { 2101234567: mine });
-  await share('handwriting', web.fetch);
+  await share('handwriting', web.fetch, 40);
   assert.ok(!web.calls.pnr.includes('9876543210'));
 });
 
@@ -211,4 +211,39 @@ test('boxed digits that fit no booking are not guessed', async () => {
   const { box, pictures } = await share('handwriting', web.fetch, 40);
   assert.doesNotMatch(box.textContent, /2101234587/);
   assert.equal(pictures.length, 1);
+});
+
+test('a clear picture that has nothing to do with trains is not sent online', async () => {
+  const web = site([]);
+  const { used, buttons } = await share('Payment successful\nFrom 9876543210\nRef 4512367890', web.fetch);
+  assert.equal(web.calls.ocr, 0);
+  assert.deepEqual(used, []);
+  assert.ok(buttons.every(button => !/\d/.test(button.textContent)), 'phone and reference numbers are not offered');
+});
+
+test('a clear form with a handwritten PNR is still read online', async () => {
+  const web = site(['Train No 12046\n29.12.26\nPNR No 2101234567'], { 2101234567: mine });
+  const { used } = await share('PNR No.\nTrain No.\nMobile No.', web.fetch);
+  assert.deepEqual(used, ['2101234567']);
+});
+
+test('a file that cannot be opened says so', async () => {
+  const { box } = await share('', offline, 90, false);
+  assert.match(box.textContent, /Take a screenshot/);
+});
+
+test('a brief refusal by the online reader is waited out', async () => {
+  const web = site([undefined, ticket('210-1234567')], { 2101234567: mine });
+  const { used } = await share('faint print', web.fetch, 40);
+  assert.equal(web.calls.ocr, 2);
+  assert.deepEqual(used, ['2101234567']);
+});
+
+test('when the online reader stays busy the person is told, and can try again', async () => {
+  const web = site([undefined, undefined, undefined, ticket('210-1234567')], { 2101234567: mine });
+  const { used, buttons, box } = await share('faint print', web.fetch, 40);
+  assert.deepEqual(used, []);
+  assert.match(box.textContent, /busy right now/);
+  await buttons.find(button => button.textContent === 'Try again').click();
+  assert.deepEqual(used, ['2101234567']);
 });
