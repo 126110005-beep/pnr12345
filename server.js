@@ -123,6 +123,8 @@ app.get('/train-enquiries.html', (req, res) => {
   res.redirect(301, `/track-train.html${query}`);
 });
 
+// Express skips dot folders, and Android reads this one to trust the app.
+app.use('/.well-known', express.static(path.join(__dirname, 'public', '.well-known')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Vercel's network may keep a public answer for a while; browsers always ask again.
