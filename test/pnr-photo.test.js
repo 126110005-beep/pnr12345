@@ -52,3 +52,14 @@ test('a bare number in one turn does not stop the photo being turned', async () 
   }[degrees] || ''));
   assert.deepEqual(extractPnrs(text), []);
 });
+
+test('a PNR label read as "P.R. NO." still marks the number', () => {
+  assert.equal(pickPnr(extractPnrs('Mobile 9876543210\nP.R. NO.2101234567')), '2101234567');
+  assert.equal(pickPnr(extractPnrs('Mobile 9876543210\nP.N.R. No. 2101234567')), '2101234567');
+});
+
+test('the second reader can stop on any number it finds', async () => {
+  const tried = [];
+  await load().readTurned(async degrees => { tried.push(degrees); return '2101234567'; }, undefined, text => extractPnrs(text).length > 0);
+  assert.deepEqual(tried, [0]);
+});

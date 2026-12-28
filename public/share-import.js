@@ -65,11 +65,11 @@
   }
 
   // Ticket photos are often sideways, so turn the picture until a PNR can be read.
-  async function readTurned(readAt, turns = [0, 270, 90, 180]) {
+  async function readTurned(readAt, turns = [0, 270, 90, 180], done = text => PnrExtract.isCertain(text)) {
     const texts = [];
     for (const degrees of turns) {
       const text = await readAt(degrees);
-      if (PnrExtract.isCertain(text)) return text;
+      if (done(text)) return text;
       texts.push(text);
     }
     return texts.join('\n');
@@ -88,6 +88,43 @@
     return canvas;
   }
 
+  // PaddleOCR reads faint print, screen photos and much handwriting that the first reader
+  // cannot. It is large, so it is only fetched when the first reader finds no PNR.
+  let paddlePromise;
+  function paddle() {
+    if (!paddlePromise) {
+      paddlePromise = (async () => {
+        const { PaddleOCR } = await import('/vendor/paddle/index.mjs');
+        return PaddleOCR.create({
+          worker: true,
+          textDetectionModelName: 'PP-OCRv6_small_det',
+          textDetectionModelAsset: { url: '/vendor/paddle/models/PP-OCRv6_small_det.tar' },
+          textRecognitionModelName: 'PP-OCRv6_small_rec',
+          textRecognitionModelAsset: { url: '/vendor/paddle/models/PP-OCRv6_small_rec.tar' },
+          ortOptions: { backend: 'wasm', wasmPaths: '/vendor/paddle/' },
+        });
+      })();
+      paddlePromise.catch(() => { paddlePromise = null; });
+    }
+    return paddlePromise;
+  }
+
+  async function readHarder(source, text) {
+    if (PnrExtract.extractPnrs(text).length) return text;
+    show('Reading more carefully. The first time downloads about 70 MB, so please wait…');
+    try {
+      const engine = await paddle();
+      const more = await readTurned(async degrees => {
+        const [result] = await engine.predict(turned(source, degrees));
+        return result.items.map(item => item.text).join('\n');
+      }, undefined, found => PnrExtract.extractPnrs(found).length > 0);
+      return text + '\n' + more;
+    } catch (error) {
+      console.error('Could not use the second reader:', error);
+      return text;
+    }
+  }
+
   async function imageText(file, turns) {
     // Phone screenshots are large; shrinking keeps OCR fast without hurting ticket text.
     const bitmap = await createImageBitmap(file);
@@ -101,7 +138,9 @@
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close && bitmap.close();
-    return readTurned(degrees => ocr(turned(canvas, degrees)), turns);
+    const text = await readTurned(degrees => ocr(turned(canvas, degrees)), turns);
+    // Pictures inside a chat export are not worth the slower second reading.
+    return turns ? text : readHarder(canvas, text);
   }
 
   async function pdfText(file) {
@@ -125,7 +164,8 @@
       canvas.width = viewport.width;
       canvas.height = viewport.height;
       await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-      out += '\n' + await readTurned(degrees => ocr(turned(canvas, degrees)));
+      const text = await readTurned(degrees => ocr(turned(canvas, degrees)));
+      out += '\n' + await readHarder(canvas, text);
     }
     return out;
   }

@@ -34,3 +34,11 @@ test('a picture whose PNR was read is not shown again', async () => {
   const { pictures } = await share('PNR 2101234567');
   assert.equal(pictures.length, 0);
 });
+
+test('every file the second reader loads is on the site', () => {
+  const named = [...source.matchAll(/'(\/vendor\/paddle\/[^']*)'/g)].map(match => match[1]).filter(file => !file.endsWith('/'));
+  assert.equal(named.length, 3);
+  for (const file of [...named, '/vendor/paddle/js-yaml.mjs', '/vendor/paddle/ort-wasm-simd-threaded.jsep.wasm']) {
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', file)), file);
+  }
+});

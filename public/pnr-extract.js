@@ -4,7 +4,9 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.PnrExtract = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
-  const KEYWORD = /PNR(?:\s*(?:NO|NUMBER|NUM)\b)?\.?\s*[:#\-–]?\s*$/i;
+  // "PNR", "PNR No" or "P.N.R. No", also when a photo reading drops the N.
+  const LABEL = '(?:PNR|P\\.\\s?(?:N\\.\\s?)?R\\.)(?:\\s*(?:NO|NUMBER|NUM)\\b)?\\.?\\s*[:#\\-–]?\\s*';
+  const KEYWORD = new RegExp(LABEL + '$', 'i');
 
   // Returns unique PNR candidates, best first: [{ pnr, keyword }].
   // `keyword` is true when the number follows the words "PNR" / "PNR No".
@@ -16,7 +18,7 @@
     const found = new Map();
 
     // Digits may be grouped like "451-2345678" or "45 12345678" right after the PNR label.
-    const labelled = /PNR(?:\s*(?:NO|NUMBER|NUM)\b)?\.?\s*[:#\-–]?\s*((?:\d[\s-]?){10})(?!\d)/gi;
+    const labelled = new RegExp(LABEL + '((?:\\d[\\s-]?){10})(?!\\d)', 'gi');
     let match;
     while ((match = labelled.exec(text))) {
       const digits = match[1].replace(/\D/g, '');
