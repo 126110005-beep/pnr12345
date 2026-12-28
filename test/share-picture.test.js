@@ -12,7 +12,7 @@ const offline = async () => { throw new Error('offline'); };
 async function share(words, fetchOnline = offline, confidence = 90) {
   const added = [];
   const box = { hidden: true, className: '', textContent: '', append: (...items) => added.push(...items), appendChild: item => added.push(item) };
-  const element = tag => ({ tag, toDataURL: () => 'data:image/jpeg;base64,eA==', getContext: () => ({ fillRect() {}, drawImage() {}, translate() {}, rotate() {} }), addEventListener() {} });
+  const element = tag => ({ tag, toDataURL: () => 'data:image/jpeg;base64,eA==', getContext: () => ({ fillRect() {}, drawImage() {}, translate() {}, rotate() {} }), addEventListener(type, run) { this.click = run; } });
   const meta = { files: [{ name: 'ticket.jpg', type: 'image/jpeg' }] };
   const cache = { match: async key => ({ json: async () => meta, blob: async () => new Blob(['x'], { type: 'image/jpeg' }), key }) };
   const window = { caches: {} };
@@ -23,8 +23,9 @@ async function share(words, fetchOnline = offline, confidence = 90) {
     window, document, extract,
     { open: async () => cache, delete: async () => {} },
     async () => ({ width: 100, height: 60 }), Tesseract, fetchOnline);
-  await window.ShareImport.run(async () => true);
-  return { box, pictures: added.filter(item => item.tag === 'canvas'), readings };
+  const used = [];
+  await window.ShareImport.run(async pnr => { used.push(pnr); return true; });
+  return { box, pictures: added.filter(item => item.tag === 'canvas'), buttons: added.filter(item => item.tag === 'button'), readings, used };
 }
 
 test('a picture with no readable PNR is shown so it can be typed from', async () => {
@@ -33,9 +34,11 @@ test('a picture with no readable PNR is shown so it can be typed from', async ()
   assert.equal(pictures.length, 1);
 });
 
-test('a picture whose PNR was read is not shown again', async () => {
-  const { pictures } = await share('PNR 2101234567');
+test('a picture whose PNR was proven is not shown again', async () => {
+  const web = site([], { 2101234567: mine });
+  const { pictures, used } = await share('PNR 2101234567 Train 12046 29-12-2026', web.fetch);
   assert.equal(pictures.length, 0);
+  assert.deepEqual(used, ['2101234567']);
 });
 
 test('every file the second reader loads is on the site', () => {
@@ -46,10 +49,16 @@ test('every file the second reader loads is on the site', () => {
   }
 });
 
-test('a clear document is read again at full size before its PNR is trusted', async () => {
-  const { readings, box } = await share('PNR 2101234567');
+test('a clear document that proves nothing is read twice, then asked about, not sent', async () => {
+  const web = site([], { 2101234567: mine });
+  const { readings, used, buttons, box } = await share('PNR 2101234567', web.fetch);
   assert.equal(readings, 2);
-  assert.match(box.textContent, /2101234567/);
+  assert.equal(web.calls.ocr, 0);
+  assert.deepEqual(used, [], 'never filled in without a tap');
+  assert.match(box.textContent, /Compare every digit/);
+  assert.equal(buttons[0].textContent, '210 123 4567');
+  await buttons[0].click();
+  assert.deepEqual(used, ['2101234567']);
 });
 
 test('a photo gets one quick look on the device, then the online reader', async () => {
@@ -60,14 +69,16 @@ test('a photo gets one quick look on the device, then the online reader', async 
 });
 
 test('a number from a blurred photo is not trusted on the first look', async () => {
-  const web = site(['PNR No 2101234567 Train No 12046'], { 2101234567: mine, 2101234587: other });
+  const web = site(['PNR No 2101234567 Train No 12046 29.12.26'], { 2101234567: mine, 2101234587: other });
   const { box } = await share('PNR 2101234587', web.fetch, 40);
   assert.match(box.textContent, /2101234567/);
 });
 
-test('without the better readers, the first one tries every turn', async () => {
-  const { readings } = await share('only handwriting', offline, 40);
-  assert.equal(readings, 5);
+test('without a connection the picture is shown at once, without the slow reader', async () => {
+  const { readings, pictures, buttons } = await share('only handwriting', offline, 40);
+  assert.equal(readings, 1);
+  assert.equal(pictures.length, 1);
+  assert.ok(buttons.some(button => button.textContent === 'Try the slower reader'));
 });
 
 test('the second reader gets a smaller picture and may use the graphics chip', () => {
@@ -129,22 +140,37 @@ test('a ticket number misread by the first reader is not trusted without its boo
 });
 
 test('the booking tells the PNR from a mobile number on the same letter', async () => {
-  const web = site(['Train No 12046\n9876543210\n2101234567'], { 2101234567: mine });
+  const web = site(['Train No 12046\n29.12.26\n9876543210\n2101234567'], { 2101234567: mine });
   const { box } = await share('handwriting', web.fetch);
   assert.match(box.textContent, /2101234567/);
 });
 
 test('a labelled PNR that fits needs no lookup of the mobile number beside it', async () => {
-  const web = site(['Train No 12046\nPNR No 2101234567\n9876543210'], { 2101234567: mine });
+  const web = site(['Train No 12046\n29.12.26\nPNR No 2101234567\n9876543210'], { 2101234567: mine });
   await share('handwriting', web.fetch);
   assert.ok(!web.calls.pnr.includes('9876543210'));
 });
 
-test('when bookings cannot be looked up, a letter is not read over and over', async () => {
+test('when bookings cannot be looked up, the number is asked about after one reading', async () => {
   const web = site(['P.N.R. No. 2101234567'], 'down');
-  const { box } = await share('handwriting', web.fetch);
+  const { used, buttons } = await share('handwriting', web.fetch, 40);
   assert.equal(web.calls.ocr, 1);
-  assert.match(box.textContent, /2101234567/);
+  assert.deepEqual(used, []);
+  assert.equal(buttons[0].textContent, '210 123 4567');
+});
+
+test('two readings that agree are still only a suggestion', async () => {
+  const web = site([ticket('210-1234567'), ticket('210-1234567'), ticket('210-1234567')]);
+  const { used, buttons } = await share('faint print', web.fetch, 40);
+  assert.deepEqual(used, []);
+  assert.equal(buttons[0].textContent, '210 123 4567');
+});
+
+test('a number whose booking is on another train is not even suggested', async () => {
+  const web = site([1, 2, 3].map(() => ticket('210-1234587')), { 2101234587: other });
+  const { used, buttons } = await share('faint print', web.fetch, 40);
+  assert.deepEqual(used, []);
+  assert.ok(buttons.every(button => !/210/.test(button.textContent)));
 });
 
 test('a first look that takes too long is stopped and its worker replaced', async () => {

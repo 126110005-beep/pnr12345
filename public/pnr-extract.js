@@ -86,22 +86,22 @@
   }
 
   // Whether the document's own text fits the booking found for a PNR. One misread digit leads
-  // to someone else's booking, which is on another train. The train number settles it;
-  // otherwise the journey date plus a station or the train's name must be there.
+  // to someone else's booking, which is on another train. Two of these must be on the document:
+  // the train number, the journey date, and a station or the train's name.
   function matchesBooking(input, booking) {
     const text = String(input || '').toUpperCase();
     const has = word => word && new RegExp('(?<![A-Z0-9])' + word.replace(/[^A-Z0-9 ]/g, '.') + '(?![A-Z0-9])').test(text);
-    if (/^\d{5}$/.test(booking.trainNumber || '') && has(booking.trainNumber)) return true;
-
-    const date = /^(\d{2})-(\d{2})-\d{2}(\d{2})$/.exec(booking.journeyDate || '');
-    if (!date) return false;
-    const [, day, month, year] = date;
+    const train = /^\d{5}$/.test(booking.trainNumber || '') && has(booking.trainNumber);
+    const [, day, month, year] = /^(\d{2})-(\d{2})-\d{2}(\d{2})$/.exec(booking.journeyDate || '') || [];
+    const monthName = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][month - 1];
     // Counter tickets also print the departure without a year: "DEP 29-12 18:43".
-    const sameDate = new RegExp(`(?<!\\d)${day}\\s?[-/.]\\s?${month}(?:\\s?[-/.]\\s?(?:20)?${year}(?!\\d)|\\s+\\d{2}:\\d{2})`).test(text);
+    const sameDate = Boolean(day) && new RegExp(`(?<!\\d)${Number(day) < 10 ? '0?' : ''}${Number(day)}\\s?[-/. ]?\\s?${monthName}|`
+      + `(?<!\\d)${day}\\s?[-/.]\\s?${month}(?:\\s?[-/.]\\s?(?:20)?${year}(?!\\d)|\\s+\\d{2}:\\d{2})`).test(text);
     const places = [booking.from, booking.to, booking.boarding].map(code => String(code || '').toUpperCase()).filter(code => code.length >= 3);
     const names = [booking.fromName, booking.toName, booking.trainName].join(' ').toUpperCase().split(/[^A-Z]+/)
       .filter(word => word.length >= 4 && !/^(EXPRESS|MAIL|SUPERFAST|SPECIAL|JUNCTION|CENTRAL|CITY|ROAD|WEST|EAST|NORTH|SOUTH|TERMINUS)$/.test(word));
-    return sameDate && [...places, ...names].some(has);
+    const place = [...places, ...names].some(has);
+    return [train, sameDate, place].filter(Boolean).length >= 2;
   }
 
   return { extractPnrs, pickPnr, isCertain, isBookingScreen, isCounterTicket, matchesBooking, boxedNumbers };

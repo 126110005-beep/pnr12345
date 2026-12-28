@@ -217,92 +217,118 @@
   const CLEAR_DOCUMENT = 75;
   const FIRST_LOOK_MS = 5000;
 
-  // Reads one picture. Every number read is checked against its booking: the train printed on
-  // the document must be the booking's train. The order is the reader on the device, then
-  // OCR.space, then PaddleOCR on the device. Without proof, only two different readers giving
-  // the same number are believed; otherwise '' is returned and the picture is shown instead.
-  async function readPicture(canvas, original = canvas) {
+  // Pictures whose number is not proven: { picture, suggestions }. The person decides on these.
+  let unsure = [];
+
+  // Collects what the readers say about one picture and proves numbers by their bookings.
+  function newCase() {
     const texts = [];
-    const readers = new Map(); // PNR -> which readers gave it
+    const votes = new Map(); // PNR -> how many readings gave it
+    const likely = new Set(); // PNRs that are labelled, boxed or printed like a ticket's
     const checked = new Map(); // PNR -> its booking
     const asked = new Set(); // PNRs looked up, or being looked up
     const later = []; // lookups nothing has waited for yet
-    const isTicket = () => PnrExtract.isCounterTicket(texts.join('\n'));
-    const asText = pnrs => pnrs.map(pnr => 'PNR ' + pnr).join('\n');
+    const all = () => texts.join('\n');
+    const showsTrain = text => /(?<![\d.-])\d{5}(?![\d.-])/.test(text);
+    const matches = () => [...checked].filter(([, booking]) => booking && PnrExtract.matchesBooking(all(), booking)).map(([pnr]) => pnr);
+    const lookUp = items => Promise.all(items
+      .filter(({ pnr }) => !asked.has(pnr) && asked.size < MAX_BOOKING_CHECKS && asked.add(pnr))
+      .map(async ({ pnr }) => checked.set(pnr, await bookingOf(pnr))));
+    // On a form that also asks for a mobile number, an unlabelled number starting with 6 to 9
+    // is most likely that one. It is looked up too, but nothing waits for the answer.
+    const mobile = item => /MOB|PHONE|\bPH\b|\bMO\b/i.test(all()) && !likely.has(item.pnr) && /^[6-9]/.test(item.pnr);
 
-    async function proven(reader, text) {
-      texts.push(text);
-      const found = PnrExtract.extractPnrs(text).slice(0, 5);
-      for (const pnr of PnrExtract.boxedNumbers(text).slice(0, 2)) {
-        if (!found.some(item => item.pnr === pnr)) found.push({ pnr, keyword: false, boxed: true });
-      }
-      for (const { pnr } of found) readers.set(pnr, (readers.get(pnr) || new Set()).add(reader));
-      const all = texts.join('\n');
-      const matches = () => [...checked].filter(([, booking]) => booking && PnrExtract.matchesBooking(all, booking)).map(([pnr]) => pnr);
-      const lookUp = items => Promise.all(items
-        .filter(({ pnr }) => !asked.has(pnr) && asked.size < MAX_BOOKING_CHECKS && asked.add(pnr))
-        .map(async ({ pnr }) => checked.set(pnr, await bookingOf(pnr))));
-      // On a form that also asks for a mobile number, an unlabelled number starting with 6 to 9
-      // is most likely that one. It is looked up too, but nothing waits for the answer.
-      const asksMobile = /MOB|PHONE|\bPH\b|\bMO\b/i.test(all);
-      const mobile = item => asksMobile && !item.keyword && !item.boxed && /^[6-9]/.test(item.pnr) && !PnrExtract.isCounterTicket(all);
-      // A stray number in a first reading that shows no train number is not worth a lookup.
-      const readable = reader !== 'first' || /(?<![\d.-])\d{5}(?![\d.-])/.test(text);
-      if (found.length && reader !== 'first') show('Checking the number against its booking…');
-      await lookUp(found.filter(item => item.keyword));
-      if (!matches().length && readable) await lookUp(found.filter(item => !item.keyword && !mobile(item)));
-      if (!matches().length && readable) later.push(lookUp(found.filter(mobile)));
-      return matches();
-    }
-    const agreed = () => [...readers].filter(([, by]) => by.size > 1 && (!isTicket() || by.has('device'))).map(([pnr]) => pnr);
+    return {
+      // Adds a reading and returns the PNRs proven so far.
+      async add(text, quick) {
+        texts.push(text);
+        const found = PnrExtract.extractPnrs(text).slice(0, 5);
+        const ticket = PnrExtract.isCounterTicket(all());
+        for (const { pnr, keyword } of found) if (keyword || ticket) likely.add(pnr);
+        for (const pnr of PnrExtract.boxedNumbers(text).slice(0, 2)) {
+          if (!found.some(item => item.pnr === pnr)) found.push({ pnr, keyword: false });
+          likely.add(pnr);
+        }
+        for (const { pnr } of found) votes.set(pnr, (votes.get(pnr) || 0) + 1);
+        // A stray number in a quick first look without a train number is not worth a lookup.
+        const readable = !quick || showsTrain(text);
+        if (found.length && !quick) show('Checking the number against its booking…');
+        await lookUp(found.filter(item => item.keyword));
+        if (!matches().length && readable) await lookUp(found.filter(item => !item.keyword && !mobile(item)));
+        if (!matches().length && readable) later.push(lookUp(found.filter(mobile)));
+        return matches();
+      },
+      async settle() {
+        await Promise.all(later);
+        return matches();
+      },
+      // More readings cannot prove anything: bookings are out of reach, or the picture names no
+      // train and two readings already agree.
+      hopeless() {
+        const [best] = this.suggestions();
+        if (!best) return false;
+        return checked.get(best) === undefined && checked.has(best) || (votes.get(best) >= 2 && !showsTrain(all()));
+      },
+      // The likeliest unproven PNRs. One whose booking is on another train is left out.
+      suggestions() {
+        return [...votes.keys()]
+          .filter(pnr => !mobile({ pnr }) && !(checked.get(pnr) && showsTrain(all())))
+          .sort((a, b) => likely.has(b) - likely.has(a) || votes.get(b) - votes.get(a))
+          .slice(0, 2);
+      },
+    };
+  }
+
+  const asText = pnrs => pnrs.map(pnr => 'PNR ' + pnr).join('\n');
+
+  // Reads one picture and returns only PNRs proven by their booking. The reader on the device
+  // goes first, then OCR.space. What stays unproven is never used by itself: the picture is
+  // kept in `unsure`, with the likeliest number, for the person to confirm.
+  async function readPicture(canvas, original = canvas, online = true) {
+    const file = newCase();
+    const ask = () => {
+      unsure.push({ picture: shrunk(original, 1600), suggestions: file.suggestions() });
+      return '';
+    };
 
     const look = await glance(shrunk(canvas, FIRST_LOOK_SIDE), FIRST_LOOK_MS);
-    let sure = await proven('first', look.text);
+    let sure = await file.add(look.text, true);
     if (sure.length) return asText(sure);
     if (look.confidence >= CLEAR_DOCUMENT) {
-      // Small print can be misread in the first look, so only the full-size reading is trusted:
-      // there a labelled PNR (a message or an e-ticket) is enough by itself, except on a ticket.
+      // Small print can be misread in the first look, so a clear document is read again.
       const full = await ocr(canvas);
-      sure = await proven('first', full);
+      sure = await file.add(full, true);
       if (sure.length) return asText(sure);
-      if (PnrExtract.extractPnrs(full).some(found => found.keyword) && !isTicket()) return full;
+      // Clear and labelled, but nothing on it to prove the number with: no need to send it.
+      if (PnrExtract.extractPnrs(full).some(found => found.keyword)) return ask();
     }
+    if (!online) return file.suggestions().length ? ask() : '';
 
     for (const side of ONLINE_SIDES) {
       show('Reading online. The picture is sent to OCR.space…');
       const { text, stop } = await readOnline(original, side);
-      sure = await proven('online', text);
-      if (!sure.length) sure = agreed();
+      sure = await file.add(text);
       if (sure.length) return asText(sure);
-      // Bookings cannot be looked up at the moment, so more readings would prove nothing.
-      const pick = PnrExtract.pickPnr(PnrExtract.extractPnrs(text));
-      if (pick && !isTicket() && checked.has(pick) && checked.get(pick) === undefined) return asText([pick]);
-      if (stop) break;
+      if (stop || file.hopeless()) break;
     }
-
-    // Before the slow reader starts, hear the lookups that were left running.
-    await Promise.all(later);
-    sure = await proven('online', '');
-    if (sure.length) return asText(sure);
-
-    const device = await readHarder(original, async text => {
-      sure = await proven('device', text);
-      if (!sure.length) sure = agreed();
-      return sure.length > 0 || PnrExtract.isCertain(text);
-    });
-    if (sure.length) return asText(sure);
-    if (device === null) {
-      // Neither better reader can run (offline the first time): turn for the first one.
-      const text = await readTurned(degrees => ocr(turned(canvas, degrees)));
-      sure = await proven('first', text);
-      return sure.length ? asText(sure) : (isTicket() ? '' : text);
-    }
-    // On its own it is believed only while no booking contradicts it.
-    const pick = PnrExtract.pickPnr(PnrExtract.extractPnrs(device));
-    return pick && !checked.get(pick) ? asText([pick]) : '';
+    sure = await file.settle();
+    return sure.length ? asText(sure) : ask();
   }
 
-  async function imageText(file, turns) {
+  // The slow reader, only when the person asks for it. Returns { sure, suggestions }.
+  async function readSlowly(picture) {
+    const file = newCase();
+    let sure = [];
+    const device = await readHarder(picture, async text => {
+      sure = await file.add(text);
+      return sure.length > 0 || PnrExtract.isCertain(text);
+    });
+    if (device === null) sure = await file.add(await readTurned(degrees => ocr(turned(picture, degrees))));
+    if (!sure.length) sure = await file.settle();
+    return { sure, suggestions: file.suggestions() };
+  }
+
+  async function imageText(file, online) {
     // Phone screenshots are large; shrinking keeps OCR fast without hurting ticket text.
     const bitmap = await createImageBitmap(file);
     // Small photos (WhatsApp compresses them) are enlarged, which reads printed text better.
@@ -314,10 +340,8 @@
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    // Pictures inside a chat export are only read on the device, to keep a large export quick.
-    if (turns) return readTurned(degrees => ocr(turned(canvas, degrees)), turns);
-    // The better readers get the photo as it was taken: enlarging it first caused misread digits.
-    try { return await readPicture(canvas, bitmap); } finally { if (bitmap.close) bitmap.close(); }
+    // The online reader gets the photo as it was taken: enlarging it first caused misread digits.
+    try { return await readPicture(canvas, bitmap, online); } finally { if (bitmap.close) bitmap.close(); }
   }
 
   async function pdfText(file) {
@@ -392,8 +416,8 @@
     const type = file.type || '';
     if (type.startsWith('text/') || /\.txt$/i.test(name)) return file.text();
     if (type === 'application/pdf' || /\.pdf$/i.test(name)) return pdfText(file);
-    if (type.startsWith('image/') || IMAGE_EXT.test(name)) // Pictures inside a chat export are only read upright, to keep a large export quick.
-      return imageText(file, depth ? [0] : undefined);
+    // Pictures inside a chat export are only read on the device, to keep a large export quick.
+    if (type.startsWith('image/') || IMAGE_EXT.test(name)) return imageText(file, depth === 0);
     if (depth === 0 && (/zip/.test(type) || /\.zip$/i.test(name))) {
       let out = '';
       for (const entry of await zipEntries(file)) out += '\n' + await fileText(entry, 1);
@@ -453,34 +477,58 @@
     }
   }
 
-  // When no PNR can be read (handwriting, faint print, a photo of a screen), show the
-  // picture so it can be typed from there. Guessing a digit would fetch a stranger's booking.
-  async function showPictures(files) {
-    const box = show('No PNR could be read. Type it from your picture below.', 'bad');
+  const spaced = pnr => `${pnr.slice(0, 3)} ${pnr.slice(3, 6)} ${pnr.slice(6)}`;
+
+  // Shows each unproven picture with the likeliest number to confirm, or to type it from.
+  // A number is never used without that tap: one wrong digit is a stranger's booking.
+  function showUnsure(items, useCandidate) {
+    const suggested = items.some(item => item.suggestions.length);
+    const box = show(suggested
+      ? 'Is this the PNR on your picture? Compare every digit, then tap the number.'
+      : 'No PNR could be read. Type it from your picture below.', suggested ? '' : 'bad');
     if (!box) return;
-    for (const file of files.slice(0, 6)) {
-      const bitmap = await createImageBitmap(file);
+    const button = (text, onClick) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'share-choice';
+      el.textContent = text;
+      el.addEventListener('click', onClick);
+      return el;
+    };
+    const use = (pnr, how) => {
+      show(`Using PNR ${pnr}. Fetching details…`, 'ok');
+      return Promise.resolve(useCandidate(pnr)).then(filled => report(pnr, filled, how));
+    };
+    for (const item of items.slice(0, 6)) {
+      for (const pnr of item.suggestions) {
+        const el = button(spaced(pnr), () => use(pnr, 'selected'));
+        el.className = 'share-choice share-suggest';
+        box.append(el);
+      }
       const canvas = document.createElement('canvas');
       canvas.className = 'share-picture';
       let degrees = 0;
       const draw = () => {
-        const picture = turned(bitmap, degrees);
+        const picture = turned(item.picture, degrees);
         canvas.width = picture.width;
         canvas.height = picture.height;
         canvas.getContext('2d').drawImage(picture, 0, 0);
       };
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'share-choice';
-      button.textContent = 'Turn picture';
-      button.addEventListener('click', () => { degrees = (degrees + 90) % 360; draw(); });
       draw();
-      box.append(canvas, button);
+      box.append(canvas, button('Turn picture', () => { degrees = (degrees + 90) % 360; draw(); }));
+      if (!item.slow) {
+        box.append(button('Try the slower reader', async () => {
+          const { sure, suggestions } = await readSlowly(item.picture);
+          if (sure.length === 1) use(sure[0], 'was found');
+          else showUnsure([{ picture: item.picture, suggestions: sure.length ? sure : suggestions, slow: true }], useCandidate);
+        }));
+      }
     }
   }
 
   async function run(useCandidate) {
     show('Reading the shared content for a PNR…');
+    unsure = [];
     try {
       const inbox = await readInbox();
       if (!inbox) {
@@ -497,11 +545,13 @@
           console.error('Could not read shared file:', error);
         }
       }
-      if (ocrWorkerPromise) ocrWorkerPromise.then(w => w.terminate()).catch(() => {});
+      if (ocrWorkerPromise) {
+        ocrWorkerPromise.then(w => w.terminate()).catch(() => {});
+        ocrWorkerPromise = null; // the slower reader may need a new one
+      }
 
-      await analyze(text, useCandidate);
-      const pictures = inbox.files.filter(file => file.type.startsWith('image/') || IMAGE_EXT.test(file.name));
-      if (pictures.length && !PnrExtract.extractPnrs(text).length) await showPictures(pictures);
+      if (unsure.length && !PnrExtract.extractPnrs(text).length) showUnsure(unsure, useCandidate);
+      else await analyze(text, useCandidate);
     } catch (error) {
       console.error('Share import failed:', error);
       show('The shared content could not be read. Type the PNR manually below.', 'bad');
