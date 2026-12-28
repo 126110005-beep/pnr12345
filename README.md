@@ -38,8 +38,8 @@ are read with Tesseract OCR and PDFs with pdf.js, both bundled in
 `public/vendor` (Apache-2.0) and run in the browser. A picture with no
 readable PNR is sent through `/api/ocr` to Azure Vision, with OCR.space as
 backup (set `AZURE_VISION_KEY`, `AZURE_VISION_ENDPOINT` and `OCR_SPACE_API_KEY`
-on the server); PaddleOCR in the browser is a slower option the
-person can tap. A number read from a picture fills the form by itself only when
+on the server).
+A number read from a picture fills the form by itself only when
 its booking matches the document; otherwise the person confirms it. If more than one number is found, you choose the PNR. Installed
 apps pick up the share option after Chrome refreshes the app manifest, which
 can take a day; reinstalling applies it immediately. iOS does not support

@@ -83,17 +83,6 @@
     return { text: '', confidence: 0 };
   }
 
-  // Ticket photos are often sideways, so turn the picture until a PNR can be read.
-  async function readTurned(readAt, turns = [0, 270, 90, 180], done = text => PnrExtract.isCertain(text)) {
-    const texts = [];
-    for (const degrees of turns) {
-      const text = await readAt(degrees);
-      if (done(text)) return text;
-      texts.push(text);
-    }
-    return texts.join('\n');
-  }
-
   // A copy at most `side` pixels long. Phones shrink crudely by default, which breaks up digits.
   function shrunk(source, side) {
     const scale = Math.min(1, side / Math.max(source.width, source.height));
@@ -117,50 +106,6 @@
     ctx.rotate(degrees * Math.PI / 180);
     ctx.drawImage(source, -source.width / 2, -source.height / 2);
     return canvas;
-  }
-
-  // PaddleOCR reads faint print, screen photos and much handwriting that the first reader
-  // cannot. It is large, so it is only fetched when the first reader finds no PNR.
-  let paddlePromise;
-  function paddle() {
-    if (!paddlePromise) {
-      paddlePromise = (async () => {
-        const { PaddleOCR } = await import('/vendor/paddle/index.mjs');
-        return PaddleOCR.create({
-          worker: true,
-          textDetectionModelName: 'PP-OCRv6_small_det',
-          textDetectionModelAsset: { url: '/vendor/paddle/models/PP-OCRv6_small_det.tar' },
-          textRecognitionModelName: 'PP-OCRv6_small_rec',
-          textRecognitionModelAsset: { url: '/vendor/paddle/models/PP-OCRv6_small_rec.tar' },
-          ortOptions: { backend: 'auto', wasmPaths: '/vendor/paddle/' }, // the graphics chip when there is one
-        });
-      })();
-      paddlePromise.catch(() => { paddlePromise = null; });
-    }
-    return paddlePromise;
-  }
-
-  // Phones read a smaller picture much sooner, and it is still enough for a PNR.
-  const SECOND_READER_SIDE = 1400;
-
-  // The second reader's text, or null when it cannot be used (for example offline the first
-  // time). `enough` is asked after each turn of the picture whether to stop.
-  async function readHarder(source, enough) {
-    show('Reading more carefully. The first time downloads about 70 MB, so please wait…');
-    try {
-      const engine = await paddle();
-      const small = shrunk(source, SECOND_READER_SIDE);
-      const texts = [];
-      for (const degrees of [0, 270, 90, 180]) {
-        const [result] = await engine.predict(turned(small, degrees));
-        texts.push(result.items.map(item => item.text).join('\n'));
-        if (await enough(texts[texts.length - 1])) return texts[texts.length - 1];
-      }
-      return texts.join('\n');
-    } catch (error) {
-      console.error('Could not use the second reader:', error);
-      return null;
-    }
   }
 
   // The online readers take about a second. A JPEG small enough for the server goes through /api/ocr.
@@ -332,19 +277,6 @@
       if (stop || file.hopeless()) break;
     }
     return ask();
-  }
-
-  // The slow reader, only when the person asks for it. Returns { sure, suggestions }.
-  async function readSlowly(picture) {
-    const file = newCase();
-    let sure = [];
-    const device = await readHarder(picture, async text => {
-      sure = await file.add(text);
-      return sure.length > 0 || PnrExtract.isCertain(text);
-    });
-    if (device === null) sure = await file.add(await readTurned(degrees => ocr(turned(picture, degrees))));
-    if (!sure.length) sure = await file.settle();
-    return { sure, suggestions: file.suggestions() };
   }
 
   async function imageText(file, online) {
@@ -545,13 +477,6 @@
           else showUnsure(unsure, useCandidate);
         }));
       }
-      if (!item.slow) {
-        box.append(button('Try the slower reader', async () => {
-          const { sure, suggestions } = await readSlowly(item.picture);
-          if (sure.length === 1) use(sure[0], 'was found');
-          else showUnsure([{ picture: item.picture, suggestions: sure.length ? sure : suggestions, slow: true }], useCandidate);
-        }));
-      }
     }
   }
 
@@ -578,7 +503,7 @@
       }
       if (ocrWorkerPromise) {
         ocrWorkerPromise.then(w => w.terminate()).catch(() => {});
-        ocrWorkerPromise = null; // the slower reader may need a new one
+        ocrWorkerPromise = null; // trying again may need a new one
       }
 
       if (PnrExtract.extractPnrs(text).length) await analyze(text, useCandidate);
@@ -591,5 +516,5 @@
     }
   }
 
-  window.ShareImport = { run, analyze, show, fileText, readTurned, glance };
+  window.ShareImport = { run, analyze, show, fileText, glance };
 })();

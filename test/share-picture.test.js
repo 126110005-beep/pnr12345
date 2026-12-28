@@ -41,14 +41,6 @@ test('a picture whose PNR was proven is not shown again', async () => {
   assert.deepEqual(used, ['2101234567']);
 });
 
-test('every file the second reader loads is on the site', () => {
-  const named = [...source.matchAll(/'(\/vendor\/paddle\/[^']*)'/g)].map(match => match[1]).filter(file => !file.endsWith('/'));
-  assert.equal(named.length, 3);
-  for (const file of [...named, '/vendor/paddle/js-yaml.mjs', '/vendor/paddle/ort-wasm-simd-threaded.jsep.wasm']) {
-    assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', file)), file);
-  }
-});
-
 test('a clear document that proves nothing is read twice, then asked about, not sent', async () => {
   const web = site([], { 2101234567: mine });
   const { readings, used, buttons, box } = await share('PNR 2101234567', web.fetch);
@@ -74,16 +66,11 @@ test('a number from a blurred photo is not trusted on the first look', async () 
   assert.match(box.textContent, /2101234567/);
 });
 
-test('without a connection the picture is shown at once, without the slow reader', async () => {
+test('without a connection the picture is shown at once, to type from', async () => {
   const { readings, pictures, buttons } = await share('only handwriting', offline, 40);
   assert.equal(readings, 1);
   assert.equal(pictures.length, 1);
-  assert.ok(buttons.some(button => button.textContent === 'Try the slower reader'));
-});
-
-test('the second reader gets a smaller picture and may use the graphics chip', () => {
-  assert.match(source, /backend: 'auto'/);
-  assert.match(source, /const SECOND_READER_SIDE = 1400;/);
+  assert.deepEqual(buttons.map(button => button.textContent), ['Turn picture']);
 });
 
 // A stand-in for this site: `texts` are the online readings in order, `bookings` the known PNRs.

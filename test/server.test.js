@@ -171,33 +171,13 @@ test('requisition submission API is removed', async () => {
   });
 });
 
-const SITE_HEADERS = '/((?!vendor/paddle/assets/).*)';
-
-test('only the PaddleOCR worker file may build code from text', async () => {
-  const fs = require('node:fs');
-  const path = require('node:path');
-  const rules = require('../vercel.json').headers;
-  const worker = fs.readdirSync(path.join(__dirname, '..', 'public', 'vendor', 'paddle', 'assets'))[0];
-  const rule = rules.find(entry => entry.source === '/vendor/paddle/assets/(.*)').headers;
-  await withServer(async baseUrl => {
-    const response = await fetch(`${baseUrl}/vendor/paddle/assets/${worker}`);
-    rule.forEach(({ key, value }) => assert.equal(response.headers.get(key), value, key));
-    assert.match(response.headers.get('content-security-policy'), /^default-src 'none'; script-src 'self' 'unsafe-eval'/);
-    for (const page of ['/index.html', '/requisition.html', '/vendor/paddle/index.mjs', '/service-worker.js']) {
-      const other = await fetch(baseUrl + page);
-      assert.doesNotMatch(other.headers.get('content-security-policy'), /'unsafe-eval'/, page);
-    }
-  });
-  // Vercel serves the file itself, so the site rule must leave it out and no other rule may loosen it.
-  const pattern = new RegExp('^' + SITE_HEADERS + '$');
-  assert.equal(pattern.test(`/vendor/paddle/assets/${worker}`), false);
-  assert.equal(pattern.test('/requisition.html'), true);
-  const loose = rules.filter(entry => JSON.stringify(entry.headers).includes("'unsafe-eval'"));
-  assert.deepEqual(loose.map(entry => entry.source), ['/vendor/paddle/assets/(.*)']);
+test('nothing on the site may build code from text', () => {
+  assert.doesNotMatch(JSON.stringify(require('../vercel.json')), /'unsafe-eval'/);
+  assert.doesNotMatch(require('node:fs').readFileSync(require.resolve('../server.js'), 'utf8'), /'unsafe-eval'/);
 });
 
 test('the server and Vercel send the same security headers', async () => {
-  const { headers } = require('../vercel.json').headers.find(entry => entry.source === SITE_HEADERS);
+  const { headers } = require('../vercel.json').headers.find(entry => entry.source === '/(.*)');
   await withServer(async baseUrl => {
     const response = await fetch(`${baseUrl}/health`);
     headers.forEach(({ key, value }) => assert.equal(response.headers.get(key), value, key));

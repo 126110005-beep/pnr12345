@@ -53,16 +53,6 @@
     return null;
   }
 
-  // True when the text shows a labelled or ticket-style PNR, not just some 10-digit number.
-  function isCertain(text) {
-    return extractPnrs(text).some(c => c.keyword) || /(?<![\d-])[1-9]\d{2}\s?-\s?\d{7}(?![\d-])/.test(text);
-  }
-
-  // Headings of the reservation system's PNR screen, which only read when the photo is upright.
-  function isBookingScreen(text) {
-    return /CHECK\s*PNR|PASSENGER\s*DETAILS|JOURNEY\s*DETAILS/i.test(text);
-  }
-
   // A printed counter ticket: faint dot-matrix print, where one reading is not enough.
   function isCounterTicket(text) {
     return /CUM\s+RESERV|RESERVATION\s+TICKET|HAPPY\s+JOURNEY/i.test(text);
@@ -110,5 +100,5 @@
     return [train, sameDate, place].filter(Boolean).length >= 2;
   }
 
-  return { extractPnrs, pickPnr, isCertain, isBookingScreen, isCounterTicket, matchesBooking, boxedNumbers, isAboutTrain };
+  return { extractPnrs, pickPnr, isCounterTicket, matchesBooking, boxedNumbers, isAboutTrain };
 });

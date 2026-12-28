@@ -66,7 +66,7 @@ test('the service worker template is not in public, where Vercel would serve it 
 
 test('Vercel adds the security headers to static pages as well as API routes', () => {
   const config = JSON.parse(fs.readFileSync(path.join(publicDir, '..', 'vercel.json'), 'utf8'));
-  const rule = config.headers.find(entry => entry.source === '/((?!vendor/paddle/assets/).*)');
+  const rule = config.headers.find(entry => entry.source === '/(.*)');
   assert.deepEqual(rule.headers.map(header => header.key).sort(),
     ['Content-Security-Policy', 'Permissions-Policy', 'Referrer-Policy', 'X-Content-Type-Options', 'X-Frame-Options']);
 });
