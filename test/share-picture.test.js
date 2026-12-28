@@ -162,3 +162,27 @@ test('a first look that takes too long is stopped and its worker replaced', asyn
   assert.equal(started, 2);
   assert.equal(stopped, 2);
 });
+
+const boxedForm = pnr => `Requisition for Emergency quota\n12046\n29.12.26\nPNR no.\n${pnr}\nMobile No.\n9876543210\n9876543211`;
+
+test('a form with boxed digits is filled once its booking fits', async () => {
+  const web = site([boxedForm('210 1234567')], { 2101234567: mine });
+  const { box } = await share('handwriting', web.fetch, 40);
+  assert.equal(web.calls.ocr, 1);
+  assert.match(box.textContent, /2101234567/);
+});
+
+test('slow lookups of the mobile numbers on a form hold nothing up', async () => {
+  const web = site([boxedForm('0 0 40'), boxedForm('210 1234567')], { 2101234567: mine });
+  const slow = (url, options) => /98765432/.test(url) ? new Promise(() => {}) : web.fetch(url, options);
+  const { box } = await share('handwriting', slow, 40);
+  assert.equal(web.calls.ocr, 2);
+  assert.match(box.textContent, /2101234567/);
+});
+
+test('boxed digits that fit no booking are not guessed', async () => {
+  const web = site([1, 2, 3].map(() => boxedForm('210 1234587')), { 2101234587: other });
+  const { box, pictures } = await share('handwriting', web.fetch, 40);
+  assert.doesNotMatch(box.textContent, /2101234587/);
+  assert.equal(pictures.length, 1);
+});

@@ -68,6 +68,23 @@
     return /CUM\s+RESERV|RESERVATION\s+TICKET|HAPPY\s+JOURNEY/i.test(text);
   }
 
+  // Forms with one box per digit read as "210 1234567", "2 1 0 | 1 2 3 4 5 6 7" or one digit per
+  // line. Only for pictures, where each number is then checked against its booking.
+  // "98765 43210" is how mobile numbers are written, so it is left out.
+  function boxedNumbers(input) {
+    const text = String(input || '');
+    const found = new Set();
+    const collect = pattern => {
+      for (const [run] of text.matchAll(pattern)) {
+        const digits = run.replace(/\D/g, '');
+        if (digits.length === 10 && digits[0] !== '0' && !/^\d{5}\D+\d{5}$/.test(run)) found.add(digits);
+      }
+    };
+    collect(/(?<![\d.\/-])\d+(?:[ \t|_]+\d+)+(?![\d.\/-])/g); // on one line
+    collect(/(?<![\d.\/-])\d{1,3}(?:[\s|_]+\d{1,3}(?!\d))+(?![\d.\/-])/g); // over several lines
+    return [...found];
+  }
+
   // Whether the document's own text fits the booking found for a PNR. One misread digit leads
   // to someone else's booking, which is on another train. The train number settles it;
   // otherwise the journey date plus a station or the train's name must be there.
@@ -87,5 +104,5 @@
     return sameDate && [...places, ...names].some(has);
   }
 
-  return { extractPnrs, pickPnr, isCertain, isBookingScreen, isCounterTicket, matchesBooking };
+  return { extractPnrs, pickPnr, isCertain, isBookingScreen, isCounterTicket, matchesBooking, boxedNumbers };
 });

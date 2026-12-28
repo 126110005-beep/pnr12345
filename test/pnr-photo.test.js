@@ -82,3 +82,13 @@ test('a booking fits a document by its train, or by date and place', () => {
   assert.equal(matchesBooking('From CDG to NDLS', booking), false);
   assert.equal(matchesBooking('ticket 912046 of 28-12-2026 CDG', booking), false);
 });
+
+test('a PNR written one digit per box is put together', () => {
+  const { boxedNumbers } = require('../public/pnr-extract.js');
+  assert.deepEqual(boxedNumbers('PNR no.\n210 1234567\n9876543210'), ['2101234567']);
+  assert.deepEqual(boxedNumbers('PNR no. - 2 1 0 | 1 2 3 | 4 5 6 7'), ['2101234567']);
+  assert.deepEqual(boxedNumbers('PNR no.\n2\n1\n0\n1\n2\n3\n4\n5\n6\n7\nName'), ['2101234567']);
+  assert.deepEqual(boxedNumbers('Mo 98765 43210'), []);
+  assert.deepEqual(boxedNumbers('12046\n29.12.26\n3 AC\n0 0 40'), []);
+  assert.deepEqual(extractPnrs('210 1234567'), [], 'plain messages are not read this loosely');
+});

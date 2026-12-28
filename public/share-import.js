@@ -210,7 +210,7 @@
 
   // The same picture misread at one size is often right at another, so up to three are tried.
   const ONLINE_SIDES = [1800, 1000, 1300];
-  const MAX_BOOKING_CHECKS = 5;
+  const MAX_BOOKING_CHECKS = 8;
   // A small first look tells a clear screenshot or e-ticket (confidence over 80 in tests) from a
   // photo (under 70). Photos cost a phone up to 10 seconds at full size and still gave no PNR.
   const FIRST_LOOK_SIDE = 1200;
@@ -225,27 +225,33 @@
     const texts = [];
     const readers = new Map(); // PNR -> which readers gave it
     const checked = new Map(); // PNR -> its booking
+    const asked = new Set(); // PNRs looked up, or being looked up
+    const later = []; // lookups nothing has waited for yet
     const isTicket = () => PnrExtract.isCounterTicket(texts.join('\n'));
     const asText = pnrs => pnrs.map(pnr => 'PNR ' + pnr).join('\n');
 
     async function proven(reader, text) {
       texts.push(text);
-      const found = PnrExtract.extractPnrs(text).slice(0, 3);
+      const found = PnrExtract.extractPnrs(text).slice(0, 5);
+      for (const pnr of PnrExtract.boxedNumbers(text).slice(0, 2)) {
+        if (!found.some(item => item.pnr === pnr)) found.push({ pnr, keyword: false, boxed: true });
+      }
       for (const { pnr } of found) readers.set(pnr, (readers.get(pnr) || new Set()).add(reader));
       const all = texts.join('\n');
       const matches = () => [...checked].filter(([, booking]) => booking && PnrExtract.matchesBooking(all, booking)).map(([pnr]) => pnr);
-      // Labelled numbers first: a lookup of the mobile number beside them only costs time. So
-      // does looking up a stray number from a first reading that shows no train number.
+      const lookUp = items => Promise.all(items
+        .filter(({ pnr }) => !asked.has(pnr) && asked.size < MAX_BOOKING_CHECKS && asked.add(pnr))
+        .map(async ({ pnr }) => checked.set(pnr, await bookingOf(pnr))));
+      // On a form that also asks for a mobile number, an unlabelled number starting with 6 to 9
+      // is most likely that one. It is looked up too, but nothing waits for the answer.
+      const asksMobile = /MOB|PHONE|\bPH\b|\bMO\b/i.test(all);
+      const mobile = item => asksMobile && !item.keyword && !item.boxed && /^[6-9]/.test(item.pnr) && !PnrExtract.isCounterTicket(all);
+      // A stray number in a first reading that shows no train number is not worth a lookup.
       const readable = reader !== 'first' || /(?<![\d.-])\d{5}(?![\d.-])/.test(text);
-      for (const labelled of [true, false]) {
-        const open = found.filter(item => item.keyword === labelled && !checked.has(item.pnr))
-          .slice(0, Math.max(0, MAX_BOOKING_CHECKS - checked.size));
-        if (open.length && (labelled || readable)) {
-          if (reader !== 'first') show('Checking the number against its booking…');
-          await Promise.all(open.map(async ({ pnr }) => checked.set(pnr, await bookingOf(pnr))));
-        }
-        if (matches().length) break;
-      }
+      if (found.length && reader !== 'first') show('Checking the number against its booking…');
+      await lookUp(found.filter(item => item.keyword));
+      if (!matches().length && readable) await lookUp(found.filter(item => !item.keyword && !mobile(item)));
+      if (!matches().length && readable) later.push(lookUp(found.filter(mobile)));
       return matches();
     }
     const agreed = () => [...readers].filter(([, by]) => by.size > 1 && (!isTicket() || by.has('device'))).map(([pnr]) => pnr);
@@ -273,6 +279,11 @@
       if (pick && !isTicket() && checked.has(pick) && checked.get(pick) === undefined) return asText([pick]);
       if (stop) break;
     }
+
+    // Before the slow reader starts, hear the lookups that were left running.
+    await Promise.all(later);
+    sure = await proven('online', '');
+    if (sure.length) return asText(sure);
 
     const device = await readHarder(original, async text => {
       sure = await proven('device', text);
