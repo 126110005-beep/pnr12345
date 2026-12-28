@@ -4,6 +4,20 @@
   const KEY = 'rail-lang';
   const lang = (() => { try { return localStorage.getItem(KEY) || 'en'; } catch (e) { return 'en'; } })();
   const DICT = {
+  "PNR status help": "PNR स्थिति सहायता",
+  "Train running status help": "ट्रेन की चालू स्थिति सहायता",
+  "How do I check my PNR status?": "मैं अपनी PNR स्थिति कैसे देखूँ?",
+  "Type the 10-digit PNR number printed on your ticket or booking SMS and press Check status. It is free and needs no sign-up.": "अपने टिकट या बुकिंग SMS पर लिखा 10 अंकों का PNR नंबर लिखें और स्थिति जाँचें दबाएँ। यह मुफ़्त है और साइन-अप की ज़रूरत नहीं है।",
+  "What do CNF, RAC and WL mean?": "CNF, RAC और WL का क्या मतलब है?",
+  "CNF means your seat or berth is confirmed. RAC means you can travel but may share a berth. WL means you are still on the waiting list.": "CNF का मतलब है कि आपकी सीट या बर्थ पक्की है। RAC का मतलब है कि आप यात्रा कर सकते हैं पर बर्थ साझा करनी पड़ सकती है। WL का मतलब है कि आप अभी प्रतीक्षा सूची में हैं।",
+  "When should I check again?": "दोबारा कब जाँचें?",
+  "Status can change until the chart is prepared before departure. Check once more before you leave for the station.": "रवानगी से पहले चार्ट बनने तक स्थिति बदल सकती है। स्टेशन के लिए निकलने से पहले एक बार और जाँच लें।",
+  "How do I track a train?": "ट्रेन को कैसे ट्रैक करें?",
+  "Type the train number or name and pick the train from the list. The current position appears without entering a date.": "ट्रेन नंबर या नाम लिखें और सूची से ट्रेन चुनें। तारीख डाले बिना ही मौजूदा स्थिति दिख जाती है।",
+  "What does the running status show?": "चालू स्थिति में क्या दिखता है?",
+  "It shows the last station passed, any delay, the distance covered, and upcoming stations with expected times and platform numbers when available.": "इसमें पिछला पार किया गया स्टेशन, देरी, तय की गई दूरी और आगे के स्टेशन अनुमानित समय और उपलब्ध होने पर प्लेटफ़ॉर्म नंबर के साथ दिखते हैं।",
+  "Can I check an earlier or later day?": "क्या पहले या बाद का दिन देख सकते हैं?",
+  "Yes. Open Check another day and choose the date the train started its journey.": "हाँ। किसी और दिन की जाँच करें खोलें और वह तारीख चुनें जिस दिन ट्रेन ने यात्रा शुरू की थी।",
   "Where is my train right now": "मेरी ट्रेन अभी कहाँ है",
   "Search any train by number or name to see where it is, how far it has come and which stations are next.": "ट्रेन नंबर या नाम से खोजें और देखें कि वह कहाँ है, कितनी दूर आ चुकी है और अगले स्टेशन कौन से हैं।",
   "Search train no. or name...": "ट्रेन नंबर या नाम खोजें...",

@@ -4,9 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#091426" />
-  <title>Track Train</title>
-  <meta name="description" content="Track a running Indian Railways train by number or name: current position, delay, distance covered and upcoming stations." />
+  <title>Track Train Running Status Live | Rail Journey</title>
+  <meta name="description" content="Track an Indian Railways train by number or name: live running status, delay, distance covered, platform and upcoming stations. Free, no sign-up." />
   <link rel="canonical" href="https://pnr12345.vercel.app/track-train.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Rail Journey" />
+  <meta property="og:title" content="Track Train Running Status Live | Rail Journey" />
+  <meta property="og:description" content="Track an Indian Railways train by number or name: live running status, delay, distance covered, platform and upcoming stations. Free, no sign-up." />
+  <meta property="og:url" content="https://pnr12345.vercel.app/track-train.html" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Rail Journey Track Train", "url": "https://pnr12345.vercel.app/track-train.html", "description": "Track an Indian Railways train by number or name: live running status, delay, distance covered, platform and upcoming stations. Free, no sign-up.", "applicationCategory": "TravelApplication", "operatingSystem": "Any", "inLanguage": ["en", "hi"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}}</script>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="app-icon.svg" type="image/svg+xml" />
   <link rel="preload" href="fonts/manrope-latin-v23.woff2" as="font" type="font/woff2" crossorigin />
@@ -74,6 +80,16 @@
     </div>
 
     <p class="api-note">Train positions come from NTES and may be delayed by a few minutes. Confirm time-sensitive information with official railway channels.</p>
+
+    <section class="guide" aria-labelledby="guideTitle">
+      <h2 id="guideTitle">Train running status help</h2>
+      <h3>How do I track a train?</h3>
+      <p>Type the train number or name and pick the train from the list. The current position appears without entering a date.</p>
+      <h3>What does the running status show?</h3>
+      <p>It shows the last station passed, any delay, the distance covered, and upcoming stations with expected times and platform numbers when available.</p>
+      <h3>Can I check an earlier or later day?</h3>
+      <p>Yes. Open Check another day and choose the date the train started its journey.</p>
+    </section>
       </main>
   <p id="resultAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
   <script src="icons.js"></script>

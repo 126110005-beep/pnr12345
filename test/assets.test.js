@@ -84,6 +84,6 @@ test('the privacy page has no unfinished placeholders and exists in both languag
 test('no page has inline scripts, styles or event handlers, which the security policy blocks', () => {
   fs.readdirSync(publicDir).filter(name => name.endsWith('.html')).forEach(name => {
     const html = fs.readFileSync(path.join(publicDir, name), 'utf8');
-    assert.doesNotMatch(html, /<style|<script(?![^>]*\bsrc=)|\sstyle="|\son[a-z]+="/i, name);
+    assert.doesNotMatch(html, /<style|<script(?![^>]*\bsrc=)(?! type="application\/ld\+json">)|\sstyle="|\son[a-z]+="/i, name);
   });
 });

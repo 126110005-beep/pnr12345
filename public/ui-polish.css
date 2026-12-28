@@ -313,3 +313,9 @@ dialog { overscroll-behavior: contain; }
   body[data-step="review"] .actions .btn { min-width: 0; min-height: 44px; padding: 6px; font-size: 13px; }
   body[data-step="review"] .actions .btn.primary { grid-column: 1 / -1; }
 }
+
+/* Short help text under the PNR and train tools */
+.guide { margin: 32px 0 8px; line-height: 1.6; }
+.guide h2 { font-size: 20px; margin: 0 0 12px; }
+.guide h3 { font-size: 15px; margin: 16px 0 4px; }
+.guide p { font-size: 14px; margin: 0; }
