@@ -84,3 +84,20 @@ test('a picture the first reader can read is never sent online', async () => {
   await share('PNR 2101234567', online.fetch);
   assert.deepEqual(online.calls, []);
 });
+
+const ticket = number => `JOURNEY CUM RESERVATION TICKET\n${number}`;
+
+test('a counter ticket is filled only when both online readings agree', async () => {
+  const online = replies([ticket('210-1234567'), ticket('210-1234567')]);
+  const { box, pictures } = await share('faint print', online.fetch);
+  assert.deepEqual(online.calls, [2, 3]);
+  assert.match(box.textContent, /2101234567/);
+  assert.equal(pictures.length, 0);
+});
+
+test('when the readings of a counter ticket differ, no number is guessed', async () => {
+  const online = replies([ticket('210-1234567'), ticket('210-1234587')]);
+  const { box, pictures } = await share('faint print', online.fetch);
+  assert.doesNotMatch(box.textContent, /2101234/);
+  assert.equal(pictures.length, 1);
+});

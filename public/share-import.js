@@ -152,12 +152,16 @@
 
   // The online reading, or null when it cannot be used (offline, limit reached, not set up).
   // Engine 2 is the quick one; engine 3, which reads handwriting, is used if that finds nothing.
+  // Engine 2 has misread a digit of a counter ticket, so there both must give the same PNR;
+  // false means they did not, and neither reading may be used.
   async function readOnline(source, seen) {
     show('Reading online. The picture is sent to OCR.space…');
     const settled = text => PnrExtract.isCertain(text)
       || ((seen || PnrExtract.isBookingScreen(text)) && PnrExtract.extractPnrs(text).length > 0);
     const image = asJpeg(source);
+    const pnrOf = text => PnrExtract.pickPnr(PnrExtract.extractPnrs(text));
     let found = null;
+    let ticketText = null;
     for (const engine of [2, 3]) {
       try {
         const response = await fetch('/api/ocr', {
@@ -165,6 +169,8 @@
         });
         if (!response.ok) throw new Error('status ' + response.status);
         const { text } = await response.json();
+        if (ticketText !== null) return pnrOf(text) && pnrOf(text) === pnrOf(ticketText) ? ticketText : false;
+        if (PnrExtract.isCounterTicket(text)) { ticketText = text; continue; }
         if (settled(text)) return text;
         if (found === null || PnrExtract.extractPnrs(text).length) found = text;
       } catch (error) {
@@ -172,7 +178,8 @@
         break;
       }
     }
-    return found;
+    // A counter ticket without its second reading is not trusted either.
+    return ticketText !== null ? false : found;
   }
 
   // One quick upright reading, then OCR.space. The on-device second reader is the fallback
@@ -182,6 +189,11 @@
     if (PnrExtract.isCertain(first)) return first;
     const seen = PnrExtract.extractPnrs(first).length > 0;
     let better = await readOnline(canvas, seen);
+    if (better === false) {
+      // The on-device reader decides. If it cannot run, show the picture rather than guess.
+      const sure = await readHarder(canvas, false);
+      return sure || '';
+    }
     if (better === null) better = await readHarder(canvas, seen);
     if (better === null) return readTurned(async degrees => degrees ? ocr(turned(canvas, degrees)) : first);
     return PnrExtract.extractPnrs(better).length ? better : first + '\n' + better;

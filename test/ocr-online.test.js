@@ -2,7 +2,7 @@
 process.env.USE_MOCK = 'false';
 process.env.TURSO_DATABASE_URL = '';
 process.env.TURSO_AUTH_TOKEN = '';
-delete process.env.OCR_SPACE_API_KEY;
+process.env.OCR_SPACE_API_KEY = ''; // set, so the local .env cannot fill it in
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

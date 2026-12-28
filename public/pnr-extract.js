@@ -63,5 +63,10 @@
     return /CHECK\s*PNR|PASSENGER\s*DETAILS|JOURNEY\s*DETAILS/i.test(text);
   }
 
-  return { extractPnrs, pickPnr, isCertain, isBookingScreen };
+  // A printed counter ticket: faint dot-matrix print, where one reading is not enough.
+  function isCounterTicket(text) {
+    return /CUM\s+RESERV|RESERVATION\s+TICKET|HAPPY\s+JOURNEY/i.test(text);
+  }
+
+  return { extractPnrs, pickPnr, isCertain, isBookingScreen, isCounterTicket };
 });
