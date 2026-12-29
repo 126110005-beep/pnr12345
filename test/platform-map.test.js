@@ -121,3 +121,53 @@ test('platforms of a next-door station, and numbers found twice, are left out', 
   assert.deepEqual(cleaned.BDTS.slice(1).map(entry => entry[0]), ['1']);
   assert.deepEqual(cleaned.BA, [at(1000)]);
 });
+
+// ---- Without a map ----
+const eastwards = map.heading(around);
+
+test('only coaches that can be picked out are offered', () => {
+  assert.deepEqual(map.landmarks('ENG-LPR-GEN-S1-S2-S2-B1-GEN'), ['S1', 'B1']);
+  assert.deepEqual(map.landmarks('S1-S2'), []); // no engine marked, so its front is unknown
+});
+
+test('a spot is measured from a coach of the parked train', () => {
+  const parked = 'ENG-GEN-D1-D2-D3-D4-D5-D6';
+  const mine = 'ENG-S1-S2-S3-S4-S5-S6-S7';
+  // S6 is 7th from the front; D1 is 3rd. Four coaches back.
+  assert.deepEqual(map.fromTrain(mine, parked, 'S6', 'D1', false), { target: 96, slack: 0 });
+  assert.deepEqual(map.fromTrain(mine, parked, 'S1', 'D3', false), { target: -72, slack: 0 });
+  // Facing the other way, S6 stands where that train's 2nd vehicle is: one coach beyond D1.
+  assert.deepEqual(map.fromTrain(mine, parked, 'S6', 'D1', true), { target: 24, slack: 0 });
+  assert.equal(map.fromTrain(`${mine}-S8-S9`, parked, 'S6', 'D1', false).slack, 48);
+  assert.equal(map.fromTrain(mine, parked, 'B1', 'D1', false), null);
+  assert.equal(map.fromTrain(mine, parked, 'S1', 'X9', false), null);
+});
+
+test('it agrees with the coach the card names', () => {
+  const { alignCoach } = require('../public/journey-rules');
+  const parked = 'ENG-GEN-D1-D2-D3-D4-D5-D6';
+  const mine = 'ENG-S1-S2-S3-S4-S5-S6-S7';
+  for (const opposite of [false, true]) {
+    const match = alignCoach(mine, parked, 'S4', opposite);
+    assert.equal(map.fromTrain(mine, parked, 'S4', match.coach, opposite).target, match.further * map.COACH_M);
+  }
+});
+
+test('walking without a map counts down to the spot, even if the platform runs at an angle', () => {
+  // The train heads east, but this platform runs 40 degrees off that. The spot is 120 m to the back.
+  const turn = 40 * Math.PI / 180;
+  const start = at(300);
+  const walked = metres => at(300 - metres * Math.cos(turn), -metres * Math.sin(turn));
+  const say = (metres, target = 120) => map.advise(null, target, map.locateFrom(start, eastwards, walked(metres)), 8, false);
+  assert.deepEqual(say(0), { state: 'walk', metres: 120, end: 'back' });
+  assert.deepEqual(say(60), { state: 'walk', metres: 60, end: 'back' });
+  assert.deepEqual(say(120), { state: 'here' });
+  assert.deepEqual(say(180), { state: 'walk', metres: 60, end: 'front' });
+  assert.deepEqual(say(40, -120), { state: 'walk', metres: 160, end: 'front' }); // went the wrong way
+});
+
+test('leaving the platform is noticed without a map', () => {
+  assert.equal(map.advise(null, 120, map.locateFrom(at(300), eastwards, at(300, 150)), 8, false).state, 'off');
+  assert.equal(map.locateFrom(at(300), eastwards, at(305, 12)).away, 0);
+  assert.equal(map.heading({ at: at(300) }), null);
+});

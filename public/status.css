@@ -223,4 +223,8 @@ button, a, input, summary { touch-action: manipulation; }
 .gps-ends > span:last-child { text-align: right; }
 .gps-ends strong { display: block; color: var(--navy); }
 @media (prefers-reduced-motion: no-preference) { .gps-dot { transition: left 600ms linear; } }
+.gps-coaches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.gps-coaches button { min-width: 52px; min-height: 44px; padding: 6px 8px; color: var(--navy); background: #fff; border: 1px solid var(--navy); border-radius: 8px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.gps-coaches button:disabled { opacity: 0.5; cursor: default; }
+.gps-panel .spot-again { margin-right: 8px; }
 .journey-card .gps-warning { color: #7a4b00; font-weight: 700; }

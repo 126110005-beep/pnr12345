@@ -269,6 +269,10 @@ const JourneyCards = (() => {
     const same = other && other.order ? JourneyRules.sameDirection(own, await routeOf(other.number), station) : null;
     if (overtaken()) return;
     state.route = own;
+    // Only a train that is really there can be measured from. A passenger types one they can see.
+    const there = Boolean(other && other.order && (typed || other.arrived));
+    state.unclear = there && same === null;
+    state.standing = there && same !== null ? { number: other.number, name: other.name, order: other.order, opposite: !same } : null;
     state.gps.refresh();
 
     const holder = document.createElement('div');

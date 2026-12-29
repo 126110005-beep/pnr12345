@@ -39,14 +39,19 @@
     return entry ? { ends: [[entry[1], entry[2]], [entry[3], entry[4]]] } : null;
   }
 
+  // Which way the train travels as it comes in, from the stations around it, or null.
+  function heading({ at, prev, next, reverses }) {
+    const from = prev || at;
+    const to = reverses || !next ? at : next; // a train that reverses here comes in facing away
+    return from && to && from !== to ? offset(from, to) : null;
+  }
+
   // Which end the front of the train points to, from the stations before and after this one.
   // null when the line leaves too squarely to the platform to be sure.
   function layout(platform, { at, prev, next, reverses, vehicles }) {
     if (!platform || !vehicles) return null;
-    const from = prev || at;
-    const to = reverses || !next ? at : next; // a train that reverses here comes in facing away
-    if (!from || !to || from === to) return null;
-    const travel = offset(from, to);
+    const travel = heading({ at, prev, next, reverses });
+    if (!travel) return null;
     const [a, b] = platform.ends;
     const line = offset(a, b);
     const length = Math.hypot(...line);
@@ -77,6 +82,41 @@
     const aside = Math.abs(here[0] * line[1] - here[1] * line[0]) / plan.length;
     const past = Math.max(0, -along, along - plan.length);
     return { along, away: Math.hypot(aside, past) };
+  }
+
+  // ---- Without a map: measured from a coach of a parked train that the passenger stands beside ----
+
+  // Coaches a passenger can pick out: numbered, and only one of each in the train.
+  function landmarks(order) {
+    const coaches = JourneyRules.fromFront(order) || [];
+    return coaches.filter(name => /\d$/.test(name) && coaches.indexOf(name) === coaches.lastIndexOf(name));
+  }
+
+  // Metres from the parked train's coach `beside` to where `coach` should stop, counted towards the
+  // back of the passenger's own train. The trains are lined up as in JourneyRules.alignCoach: fronts
+  // together when they face the same way, centres together when they do not.
+  function fromTrain(ownOrder, otherOrder, coach, beside, opposite) {
+    const own = JourneyRules.fromFront(ownOrder) || [];
+    const other = JourneyRules.fromFront(otherOrder) || [];
+    const mine = own.indexOf(code(coach));
+    const theirs = other.indexOf(code(beside));
+    if (mine < 0 || theirs < 0) return null;
+    const place = opposite ? own.length - 1 - mine + (other.length - own.length) / 2 : mine;
+    return {
+      target: (opposite ? theirs - place : place - theirs) * COACH_M,
+      slack: Math.abs(own.length - other.length) * COACH_M,
+    };
+  }
+
+  // Where a phone is, counted from `start` towards the back of a train heading along `travel`.
+  // `travel` is only roughly the line of the platform, so it decides which way someone has gone and
+  // the distance covered is taken as it is.
+  function locateFrom(start, travel, point) {
+    const moved = offset(start, point);
+    const distance = Math.hypot(...moved);
+    const backwards = -(moved[0] * travel[0] + moved[1] * travel[1]) / Math.hypot(...travel);
+    const strayed = distance > 700 || (distance > 60 && Math.abs(backwards) < 0.5 * distance);
+    return { along: distance < 20 ? backwards : Math.sign(backwards) * distance, away: strayed ? distance : 0 };
   }
 
   // GPS readings jump about. Each is blended in by how exact it claims to be, while allowing for
@@ -118,5 +158,5 @@
     return { front, back };
   }
 
-  return { COACH_M, neighbours, findPlatform, layout, coachAt, locate, smooth, advise, endNames };
+  return { COACH_M, neighbours, heading, findPlatform, layout, coachAt, locate, landmarks, fromTrain, locateFrom, smooth, advise, endNames };
 });
