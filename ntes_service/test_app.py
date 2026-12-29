@@ -28,6 +28,24 @@ class TrainSearchTests(unittest.TestCase):
         self.assertEqual(response.get_json(), {"error": UNAVAILABLE})
 
 
+class StationBoardTests(unittest.TestCase):
+    def test_the_board_covers_the_next_two_hours(self):
+        with patch.dict(os.environ, {"NTES_SERVICE_TOKEN": ""}):
+            with patch.object(client, "station_live", return_value={"TrainsAtStation": []}) as board:
+                response = app.test_client().get("/station/BRC")
+
+        self.assertEqual(response.get_json(), {"data": {"TrainsAtStation": []}})
+        board.assert_called_once_with("BRC", 2)
+
+    def test_a_bad_station_code_never_reaches_the_railway(self):
+        with patch.dict(os.environ, {"NTES_SERVICE_TOKEN": ""}):
+            with patch.object(client, "station_live") as board:
+                response = app.test_client().get("/station/BRC&nHr=8")
+
+        self.assertEqual(response.status_code, 400)
+        board.assert_not_called()
+
+
 class ServiceGuardTests(unittest.TestCase):
     def test_requests_without_the_shared_token_are_rejected(self):
         with patch.dict(os.environ, {"NTES_SERVICE_TOKEN": "secret-value"}):

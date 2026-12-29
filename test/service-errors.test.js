@@ -73,3 +73,21 @@ test('a PNR or train that is not found is not logged as an error', async () => {
     server.close();
   }
 });
+
+test('the station board is cut down to platforms, times and coach order', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = reply(200, { data: { TrainsAtStation: [{
+    TrainNumber: '19054', TrainName: 'MFP ST EXPRESS', Platform: '1', STA: '14:20 29-Dec', STD: '14:30 29-Dec',
+    DelayArr: 'RT', DelayDep: 'RT', Cancel: 0, arrivalCoachPosition: 'ENG-S1-S2', Source: 'MFP',
+    ArrFlag: '1', StartDate: '27-Dec-2026', TrainType: 'MEX',
+  }] } });
+  try {
+    assert.deepEqual(await rail.stationBoard('BRC'), [{
+      number: '19054', name: 'MFP ST EXPRESS', platform: '1', sta: '14:20 29-Dec', std: '14:30 29-Dec',
+      delayArr: 'RT', delayDep: 'RT', cancelled: false, order: 'ENG-S1-S2',
+      arrived: true, startDate: '27-Dec-2026', local: false,
+    }]);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

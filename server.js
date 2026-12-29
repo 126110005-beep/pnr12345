@@ -216,6 +216,12 @@ app.get('/api/stations', (req, res) => {
   res.json(railEnquiries.searchStations(String(req.query.q || '')));
 });
 
+app.get('/api/station/:code/board', trainRateLimit, (req, res) => {
+  const code = String(req.params.code || '').toUpperCase();
+  if (!/^[A-Z]{1,6}$/.test(code)) return res.status(400).json({ error: 'Enter a valid station code.' });
+  return sendRailResult(res, () => railEnquiries.stationBoard(code), 60);
+});
+
 app.get('/api/trains', trainRateLimit, async (req, res) => {
   const query = String(req.query.q || '').trim();
   if (query.length < 3) return res.json([]); // NTES requires 3+ characters

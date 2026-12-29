@@ -141,6 +141,17 @@ def search():
         return railway_error(e)
 
 
+@app.get("/station/<code>")
+def station(code):
+    """Trains due at a station in the next two hours, with platforms and coach order."""
+    if not re.fullmatch(r"[A-Z]{1,6}", code):
+        return fail("Station code must be 1 to 6 capital letters.", 400)
+    try:
+        return ok(client.station_live(code, 2))
+    except NTESError as e:
+        return railway_error(e)
+
+
 @app.get("/schedule/<train_no>")
 def schedule(train_no):
     if not re.fullmatch(r"\d{4,6}", train_no):

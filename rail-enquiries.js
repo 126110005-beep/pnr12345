@@ -28,6 +28,7 @@ const CACHE_TIMES = {
   schedule: 24 * 60 * 60 * 1000,
   live: 2 * 60 * 1000,
   search: 6 * 60 * 60 * 1000,
+  board: 60 * 1000,
 };
 
 const UNAVAILABLE = 'The railway service is not available right now. Please try again in a few minutes.';
@@ -127,6 +128,27 @@ async function liveTrainStations(trainNo) {
   return liveTrainStatus({ trainNo });
 }
 
+// The live board of a station, cut down to what matching platforms and coaches needs.
+async function stationBoard(code) {
+  const result = await callService(`/station/${encodeURIComponent(code)}`, {
+    cacheKey: `rail:board:${code}`, ttl: CACHE_TIMES.board,
+  });
+  return ((result.data && result.data.TrainsAtStation) || []).map(t => ({
+    number: String(t.TrainNumber || ''),
+    name: String(t.TrainName || ''),
+    platform: String(t.Platform || '').trim(),
+    sta: t.STA || '',
+    std: t.STD || '',
+    delayArr: t.DelayArr || '',
+    delayDep: t.DelayDep || '',
+    cancelled: Boolean(t.Cancel || t.ArrCancelFlag || t.DepCancelFlag),
+    arrived: String(t.ArrFlag) === '1',
+    startDate: t.StartDate || '',
+    local: /^(SUB|EMU|MEMU)$/.test(t.TrainType || ''),
+    order: t.arrivalCoachPosition || t.departureCoachPosition || '',
+  }));
+}
+
 // ---- used by server.js ----
 async function pnrStatus(pnr) {
   // Not cached here: server.js already caches normalised PNR results.
@@ -175,6 +197,7 @@ module.exports = {
   trainSchedule,
   liveTrainStations,
   liveTrainStatus,
+  stationBoard,
   providerDate,
   pnrStatus,
   searchTrains,

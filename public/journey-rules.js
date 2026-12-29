@@ -84,15 +84,148 @@
     return inStatus(current) || (/^[A-Z]{1,3}\d{1,2}$/.test(given) ? given : '') || booked || '';
   }
 
-  // Where a coach stands in an order such as "ENG-LPR-B1-B2". The engine itself is not counted.
+  // Where a coach stands in an order such as "ENG-LPR-B1-B2", counted from the front of the train.
+  // The engine itself is not counted.
   function coachPlace(order, coach) {
     const coaches = String(order || '').split('-').map(code).filter(Boolean);
     const index = coaches.indexOf(code(coach));
     if (index < 0) return null;
     const position = coaches[0] === 'ENG' ? index
-      : coaches[coaches.length - 1] === 'ENG' ? coaches.length - 1 - index : null;
+      : coaches[coaches.length - 1] === 'ENG' ? coaches.length - 1 - index
+        : isVandeBharat(coaches) ? index + 1 : null;
     return { coaches, index, position };
   }
 
-  return { HOUR, instant, addDays, tripTimes, passengersOf, isConfirmed, refundSteps, quotaDeadline, chartWindow, coachOf, coachPlace };
+  const MINUTE = 60000;
+  const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+  // A station board time such as "14:20 29-Dec" plus a delay such as "00:24". It has no year, so
+  // the year closest to now is meant.
+  function boardTime(text, delay, now) {
+    const match = /^(\d{1,2}:\d{2}) (\d{1,2})-([A-Za-z]{3})/.exec(String(text || ''));
+    const month = match ? MONTHS.indexOf(match[3].toUpperCase()) + 1 : 0;
+    if (!month) return null;
+    const year = new Date(now).getUTCFullYear();
+    const times = [year - 1, year, year + 1]
+      .map(y => instant(`${match[2].padStart(2, '0')}-${String(month).padStart(2, '0')}-${y}`, match[1]))
+      .filter(time => time !== null)
+      .sort((a, b) => Math.abs(a - now) - Math.abs(b - now));
+    if (!times.length) return null;
+    const late = /^(\d{1,2}):(\d{2})$/.exec(String(delay || ''));
+    return times[0] + (late ? (+late[1] * 60 + +late[2]) * MINUTE : 0);
+  }
+
+  // When a train on the board is expected at the platform and when it should be gone.
+  function atPlatform(row, now) {
+    const arrival = boardTime(row.sta, row.delayArr, now);
+    const departure = boardTime(row.std, row.delayDep, now);
+    if (arrival === null && departure === null) return null;
+    return {
+      arrives: arrival === null ? departure - 30 * MINUTE : arrival, // it starts here
+      leaves: departure === null ? arrival + 20 * MINUTE : departure, // it ends here
+      starts: arrival === null,
+    };
+  }
+
+  // The train to go by on your platform: one standing there, or else the last one due before yours.
+  function trainAhead(rows, trainNumber, now) {
+    const own = (rows || []).find(row => row.number === String(trainNumber));
+    const times = own && atPlatform(own, now);
+    if (!times) return { state: 'not-listed' };
+    // Only the board's own mark says a train is in: its times run a few minutes behind.
+    if (own.arrived || (times.starts && times.leaves <= now)) return { state: 'arrived', platform: own.platform, own };
+    if (!own.platform) return { state: 'no-platform' };
+    const [best] = rows
+      .filter(row => row !== own && !row.cancelled && !row.local && row.platform === own.platform)
+      .map(row => ({ row, times: atPlatform(row, now) }))
+      .filter(item => item.times && item.times.arrives <= times.arrives && item.times.leaves >= now - 5 * MINUTE)
+      .sort((a, b) => Boolean(b.row.arrived) - Boolean(a.row.arrived) || b.times.arrives - a.times.arrives);
+    const found = { platform: own.platform, own };
+    return best ? { ...found, state: 'ok', ahead: best.row, aheadArrives: best.times.arrives } : { ...found, state: 'none' };
+  }
+
+  // Vande Bharat sets have no separate engine. Their lists run from the front: on all four routes
+  // compared, the return train's list was the other way round.
+  function isVandeBharat(coaches) {
+    return coaches.length > 1 && coaches.every(name => /^[CE]\d{1,2}$/.test(name));
+  }
+
+  // The vehicles of a train from its front, or null when the list does not show which end that is.
+  function fromFront(order) {
+    const coaches = String(order || '').split('-').map(code).filter(Boolean);
+    if (coaches[0] === 'ENG' || isVandeBharat(coaches)) return coaches;
+    return coaches[coaches.length - 1] === 'ENG' ? coaches.reverse() : null;
+  }
+
+  // Which coach of the other train stands where yours will, if both fronts stop at the same spot.
+  // `further` counts coaches from that one towards the back of your train, and `gap` is how many
+  // coaches the trains differ by: the more, the less exact the answer.
+  function alignCoach(ownOrder, otherOrder, coach, opposite) {
+    const own = fromFront(ownOrder);
+    const other = fromFront(otherOrder);
+    const index = own ? own.indexOf(code(coach)) : -1;
+    if (index < 0 || !other) return null;
+    // Facing the other way, its front is at your train's far end. Both are taken to stop centred.
+    const place = opposite ? own.length - 1 - index + Math.round((other.length - own.length) / 2) : index;
+    const gap = Math.abs(own.length - other.length);
+    if (place < 0) return { beyond: 'front', gap };
+    if (place >= other.length) return { beyond: 'back', gap };
+    const single = other
+      .map((name, at) => ({ name, at }))
+      // Only numbered coaches: people cannot pick out a parcel van or one of several GEN coaches.
+      .filter(({ name }) => /\d$/.test(name) && other.indexOf(name) === other.lastIndexOf(name))
+      .sort((a, b) => Math.abs(a.at - place) - Math.abs(b.at - place));
+    if (!single.length) return null;
+    return { coach: single[0].name, further: (place - single[0].at) * (opposite ? -1 : 1) || 0, gap };
+  }
+
+  const reverses = stop => String(stop.Reversal || '0') !== '0';
+
+  // Whether two trains come into a station the same way, from the side on which each has the
+  // nearest other station they share. null when the two timetables cannot say. A train that
+  // reverses here leaves on the side it came from, so all its stations are on that side.
+  function sameDirection(ownStops, otherStops, station) {
+    const own = (ownStops || []).map(stop => code(stop.StationCode));
+    const other = (otherStops || []).map(stop => code(stop.StationCode));
+    const here = own.indexOf(code(station));
+    const there = other.indexOf(code(station));
+    if (here < 0 || there < 0) return null;
+    const [nearest] = own
+      .map((name, at) => ({ at, match: other.indexOf(name) }))
+      .filter(item => item.at !== here && item.match >= 0 && item.match !== there)
+      .sort((a, b) => Math.abs(a.at - here) - Math.abs(b.at - here));
+    if (!nearest) return null;
+    const ownSide = reverses(ownStops[here]) || nearest.at < here;
+    const otherSide = reverses(otherStops[there]) || nearest.match < there;
+    return ownSide === otherSide;
+  }
+
+  // Which way the front of the train points as it comes in, named by a neighbouring stop.
+  function frontEnd(stops, station) {
+    const here = (stops || []).findIndex(stop => code(stop.StationCode) === code(station));
+    if (here < 0) return null;
+    const name = stop => String(stop.StationName || stop.StationCode || '').trim();
+    if (stops[here + 1] && !reverses(stops[here])) return { towards: name(stops[here + 1]) };
+    return stops[here - 1] ? { awayFrom: name(stops[here - 1]) } : null;
+  }
+
+  // Which part of the train a coach is in: 'front', 'middle' or 'back'.
+  function trainPart(order, coach) {
+    const coaches = fromFront(order);
+    const index = coaches ? coaches.indexOf(code(coach)) : -1;
+    if (index < 0) return '';
+    const along = index / (coaches.length - 1 || 1);
+    return along <= 1 / 3 ? 'front' : along >= 2 / 3 ? 'back' : 'middle';
+  }
+
+  // The coach order one station has in a train's live run.
+  function orderAt(stops, station) {
+    const stop = (stops || []).find(item => code(item.SC) === code(station));
+    return (stop && (stop.arrivalCoachPosition || stop.departureCoachPosition)) || '';
+  }
+
+  return {
+    orderAt, HOUR, instant, addDays, tripTimes, passengersOf, isConfirmed, refundSteps, quotaDeadline, chartWindow, coachOf, coachPlace,
+    boardTime, atPlatform, trainAhead, alignCoach, sameDirection, frontEnd, trainPart,
+  };
 });

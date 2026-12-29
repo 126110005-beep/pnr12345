@@ -35,6 +35,7 @@ test('patterned dynamic text is translated with the right numbers', () => {
   assert.equal(translateText('Arrived 2 h 25 min late'), '2 घंटे 25 मिनट देरी से पहुँची');
   assert.equal(translateText('Journey in 3 days'), 'यात्रा में 3 दिन बाकी');
   assert.equal(translateText('Platform 6'), 'प्लेटफ़ॉर्म 6');
+  assert.match(translateText('The trains differ in length, so this could be about 2 coaches off.'), /2 कोच/);
 });
 
 test('station names, train names and unknown text are left untouched', () => {
@@ -45,4 +46,12 @@ test('station names, train names and unknown text are left untouched', () => {
 
 test('the official requisition sheet is never translated', () => {
   assert.match(source, /\.sheet, #rows/);
+});
+
+test('every message on the deadline and coach cards has a Hindi entry', () => {
+  const cards = fs.readFileSync(path.join(__dirname, '..', 'public', 'journey-cards.js'), 'utf8');
+  const messages = [...cards.matchAll(/'([A-Z][^'\n]* [^'\n]*)'|"([A-Z][^"\n]* [^"\n]*)"/g)].map(m => m[1] || m[2])
+    .filter(text => !/^(Could not|Asia)/.test(text));
+  assert.ok(messages.length > 30);
+  messages.forEach(text => assert.ok(translateText(text) || dict[`@${text}`], `"${text}" has no Hindi`));
 });

@@ -195,3 +195,18 @@ button, a, input, summary { touch-action: manipulation; }
 .coach-order { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
 .coach-order li { min-width: 34px; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 6px; font-size: 12px; text-align: center; }
 .coach-order li.mine { color: #fff; background: var(--navy); border-color: var(--navy); font-weight: 800; }
+.spot { margin-top: 10px; padding-top: 4px; border-top: 1px solid var(--rule); }
+.journey-card .spot-train { color: var(--navy); font-weight: 800; }
+.spot-again { min-height: 40px; margin-top: 8px; padding: 6px 12px; color: var(--navy); background: #fff; border: 1px solid var(--rule); border-radius: 8px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.spot-form label { display: block; margin-top: 6px; color: var(--navy); font-size: 13px; font-weight: 800; }
+.spot-form input { width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 12px; color: var(--ink); background: #fff; border: 1px solid var(--rule); border-radius: 8px; font: inherit; font-size: 16px; }
+.spot-answer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; color: var(--navy); font-weight: 800; }
+.journey-card .spot-answer { margin-top: 10px; font-size: 18px; }
+.spot-answer strong { font-size: 34px; line-height: 1.1; }
+.journey-card .spot-part { color: var(--navy); font-weight: 800; }
+.journey-card .spot-alert { padding: 8px 10px; color: var(--err); background: #fde8e6; border-radius: 8px; font-weight: 800; }
+.coach-details summary { padding: 10px 0 4px; color: var(--navy); font-size: 13px; font-weight: 800; cursor: pointer; }
+.spot-alert[hidden] { display: none; }
+.journey-card .spot-alert p { margin: 0; font-size: 15px; }
+.spot-alert strong { font-size: 20px; }
+.coach-place.front-end strong { font-size: 14px; }

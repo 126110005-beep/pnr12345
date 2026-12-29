@@ -82,3 +82,130 @@ test('a coach is counted from the engine, whichever end of the list it is on', (
   assert.equal(rules.coachPlace('B1-B2', 'B2').position, null);
   assert.equal(rules.coachPlace('ENG-B1', 'S1'), null);
 });
+
+const clock = at('29-12-2026', '14:00');
+const train = (number, platform, sta, std, extra) => ({ number, platform, sta, std, delayArr: 'RT', delayDep: 'RT', ...extra });
+const mine = train('12951', '1', '14:30 29-Dec', '14:40 29-Dec');
+
+test('the train ahead is the last one due on the same platform before yours', () => {
+  const board = [
+    train('11111', '1', '13:50 29-Dec', '14:05 29-Dec'),
+    train('22222', '1', '14:10 29-Dec', '14:20 29-Dec'),
+    train('33333', '2', '14:20 29-Dec', '14:25 29-Dec'),
+    train('44444', '1', '14:25 29-Dec', '14:28 29-Dec', { cancelled: true }),
+    train('55555', '1', '14:45 29-Dec', '14:50 29-Dec'),
+    mine,
+  ];
+  const found = rules.trainAhead(board, '12951', clock);
+  assert.equal(found.state, 'ok');
+  assert.equal(found.ahead.number, '22222');
+  assert.equal(found.platform, '1');
+});
+
+test('delays decide which train comes first', () => {
+  const late = train('22222', '1', '14:10 29-Dec', '14:20 29-Dec', { delayArr: '01:00', delayDep: '01:00' });
+  assert.equal(rules.trainAhead([late, mine], '12951', clock).state, 'none');
+  const earlier = train('33333', '1', '09:00 29-Dec', '09:10 29-Dec', { delayArr: '05:05', delayDep: '05:00' });
+  assert.equal(rules.trainAhead([earlier, mine], '12951', clock).ahead.number, '33333');
+});
+
+test('nothing is guessed without your train, its platform or once it has arrived', () => {
+  assert.equal(rules.trainAhead([], '12951', clock).state, 'not-listed');
+  assert.equal(rules.trainAhead([{ ...mine, platform: '' }], '12951', clock).state, 'no-platform');
+  assert.equal(rules.trainAhead([{ ...mine, arrived: true }], '12951', clock).state, 'arrived');
+  // The board's times lag, so being due is not the same as being in.
+  assert.equal(rules.trainAhead([mine], '12951', at('29-12-2026', '14:35')).state, 'none');
+});
+
+test('a train that is standing there is used before one still to come', () => {
+  const board = [
+    train('11111', '1', '13:50 29-Dec', '14:05 29-Dec', { arrived: true }),
+    train('22222', '1', '14:10 29-Dec', '14:20 29-Dec'),
+    mine,
+  ];
+  assert.equal(rules.trainAhead(board, '12951', clock).ahead.number, '11111');
+});
+
+test('board times without a year are read around new year', () => {
+  assert.equal(rules.boardTime('00:10 01-Jan', 'RT', at('31-12-2026', '23:50')), at('01-01-2027', '00:10'));
+  assert.equal(rules.boardTime('SRC', 'RT', clock), null);
+});
+
+test('your coach is matched to the coach standing at the same place', () => {
+  const own = 'ENG-GEN-B1-B2-B3';
+  assert.deepEqual(rules.alignCoach(own, 'ENG-S1-S2-S3-S4', 'B2'), { coach: 'S3', further: 0, gap: 0 });
+  assert.deepEqual(rules.alignCoach(own, 'S4-S3-S2-S1-ENG', 'B2'), { coach: 'S3', further: 0, gap: 0 });
+  // A repeated name such as GEN does not say where to stand, so the nearest single one is used.
+  assert.deepEqual(rules.alignCoach(own, 'ENG-S1-GEN-GEN-GEN', 'B2'), { coach: 'S1', further: 2, gap: 0 });
+  assert.deepEqual(rules.alignCoach(own, 'ENG-S1', 'B3'), { beyond: 'back', gap: 3 });
+  assert.equal(rules.alignCoach(own, 'GEN-GEN-GEN-GEN', 'B2'), null);
+  assert.equal(rules.alignCoach('C1-B2', own, 'B2'), null);
+});
+
+test('a train number is turned into the coach order at your station', () => {
+  const stops = [{ SC: 'BRC', departureCoachPosition: 'ENG-S1' }, { SC: 'ST', arrivalCoachPosition: 'ENG-S2' }];
+  assert.equal(rules.orderAt(stops, 'brc'), 'ENG-S1');
+  assert.equal(rules.orderAt(stops, 'ST'), 'ENG-S2');
+  assert.equal(rules.orderAt(stops, 'NDLS'), '');
+  assert.equal(rules.orderAt(undefined, 'ST'), '');
+});
+
+const route = (...codes) => codes.map(StationCode => ({ StationCode }));
+
+test('the direction of another train comes from the stations both pass', () => {
+  const own = route('ST', 'BH', 'BRC', 'ANND', 'ADI');
+  assert.equal(rules.sameDirection(own, route('MMCT', 'ST', 'BRC', 'RTM'), 'BRC'), true);
+  assert.equal(rules.sameDirection(own, route('ADI', 'BRC', 'ST'), 'BRC'), false);
+  assert.equal(rules.sameDirection(own, route('BRC', 'ST'), 'BRC'), false); // starts here, goes back
+  assert.equal(rules.sameDirection(own, route('DHD', 'BRC'), 'BRC'), null);
+  assert.equal(rules.sameDirection(own, undefined, 'BRC'), null);
+});
+
+test('a train facing the other way is matched from its far end', () => {
+  const own = 'ENG-B1-B2-B3-B4';
+  const other = 'ENG-S1-S2-S3-S4';
+  assert.deepEqual(rules.alignCoach(own, other, 'B1', true), { coach: 'S3', further: 0, gap: 0 });
+  assert.deepEqual(rules.alignCoach(own, other, 'B1', false), { coach: 'S1', further: 0, gap: 0 });
+  assert.deepEqual(rules.alignCoach(own, 'ENG-S1', 'B4', true), { beyond: 'front', gap: 3 });
+});
+
+test('a coach is placed at the front, middle or back of its train', () => {
+  const order = 'ENG-A1-B1-B2-B3-B4-S1';
+  assert.equal(rules.trainPart(order, 'A1'), 'front');
+  assert.equal(rules.trainPart(order, 'B2'), 'middle');
+  assert.equal(rules.trainPart(order, 'S1'), 'back');
+  assert.equal(rules.trainPart('GEN-B1', 'B1'), '');
+});
+
+test('Vande Bharat lists run from the front, without an engine', () => {
+  const set = 'C1-C2-E1-C3-C4-C5';
+  assert.equal(rules.trainPart(set, 'C1'), 'front');
+  assert.equal(rules.coachPlace(set, 'E1').position, 3);
+  assert.deepEqual(rules.alignCoach('ENG-B1-B2-B3-B4-B5', set, 'B1'), { coach: 'C2', further: 0, gap: 0 });
+});
+
+test('a train that reverses at the station is judged by the side it came from', () => {
+  const own = route('ST', 'BRC', 'ADI');
+  const reversing = [{ StationCode: 'ST' }, { StationCode: 'BRC', Reversal: 1 }, { StationCode: 'ANND' }];
+  assert.equal(rules.sameDirection(own, reversing, 'BRC'), true);
+  // Both came from the south; the shared station after the stop must not suggest otherwise.
+  const backSouth = [{ StationCode: 'KIM' }, { StationCode: 'BRC', Reversal: 1 }, { StationCode: 'ST' }];
+  assert.equal(rules.sameDirection(own, backSouth, 'BRC'), true);
+});
+
+test('the front of the train is named by the next stop', () => {
+  const stops = [
+    { StationCode: 'ST', StationName: 'SURAT' }, { StationCode: 'BRC', StationName: 'VADODARA JN' },
+    { StationCode: 'ADI', StationName: 'AHMEDABAD', Reversal: 1 }, { StationCode: 'PBR', StationName: 'PORBANDAR' },
+  ];
+  assert.deepEqual(rules.frontEnd(stops, 'BRC'), { towards: 'AHMEDABAD' });
+  assert.deepEqual(rules.frontEnd(stops, 'ADI'), { awayFrom: 'VADODARA JN' }); // reverses here
+  assert.deepEqual(rules.frontEnd(stops, 'PBR'), { awayFrom: 'AHMEDABAD' }); // ends here
+  assert.equal(rules.frontEnd(stops, 'NDLS'), null);
+});
+
+test('people are pointed to numbered coaches of long-distance trains only', () => {
+  assert.deepEqual(rules.alignCoach('ENG-B1-B2', 'ENG-VP-S1', 'B1'), { coach: 'S1', further: -1, gap: 0 });
+  const local = train('69117', '1', '14:10 29-Dec', '14:20 29-Dec', { local: true });
+  assert.equal(rules.trainAhead([local, mine], '12951', clock).state, 'none');
+});

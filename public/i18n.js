@@ -4,6 +4,39 @@
   const KEY = 'rail-lang';
   const lang = (() => { try { return localStorage.getItem(KEY) || 'en'; } catch (e) { return 'en'; } })();
   const DICT = {
+  "Near the front of the train": "ट्रेन में आगे की तरफ़",
+  "Position from the front": "आगे से क्रम",
+  "The front is the end towards": "ट्रेन का आगे का सिरा इस स्टेशन की ओर है:",
+  "The front is the end away from": "ट्रेन का आगे का सिरा इस स्टेशन से दूर वाला है:",
+  "then this many coaches towards the back of your train": "फिर अपनी ट्रेन के पीछे की ओर इतने कोच जाएँ",
+  "then this many coaches towards the front of your train": "फिर अपनी ट्रेन के आगे की ओर इतने कोच जाएँ",
+  "Stand beyond the front of that train": "उस ट्रेन के अगले सिरे से आगे खड़े हों",
+  "Your platform has changed. Go to platform": "आपका प्लेटफ़ॉर्म बदल गया है। इस प्लेटफ़ॉर्म पर जाएँ:",
+  "OK": "ठीक है",
+  "Going by the train you entered": "आपकी डाली हुई ट्रेन के हिसाब से",
+  "Going by the train due there before yours": "आपसे पहले वहाँ आने वाली ट्रेन के हिसाब से",
+  "Going by the train standing there now": "वहाँ अभी खड़ी ट्रेन के हिसाब से",
+  "The trains are the same length, so this should be close.": "दोनों ट्रेनें बराबर लंबी हैं, इसलिए यह जगह लगभग सही होनी चाहिए।",
+  "That train's coach order is from": "उस ट्रेन का कोच क्रम इस तारीख का है:",
+  "Your train's order for today is not out yet. This is from": "आपकी ट्रेन का आज का क्रम अभी नहीं आया है। यह इस तारीख का है:",
+  "If the platform's coach display differs, trust the display.": "प्लेटफ़ॉर्म का कोच डिस्प्ले अलग हो, तो डिस्प्ले पर भरोसा करें।",
+  "Check again within two hours of your train to see which coach to stand near.": "ट्रेन से दो घंटे पहले के भीतर दोबारा देखें कि किस कोच के पास खड़े हों।",
+  "Near the middle of the train": "ट्रेन के बीच में",
+  "Near the back of the train": "ट्रेन में पीछे की तरफ़",
+  "Stand beyond the last coach of that train": "उस ट्रेन के आखिरी कोच से आगे खड़े हों",
+  "Stand near coach": "इस कोच के पास खड़े हों",
+  "If that train faces the other way, stand near coach": "यदि वह ट्रेन उलटी दिशा में है, तो इस कोच के पास खड़े हों",
+  "That train cannot be used to find your spot. Check the number.": "उस ट्रेन से आपकी जगह नहीं बताई जा सकती। नंबर जाँच लें।",
+  "See a train on your platform? Enter its number": "प्लेटफ़ॉर्म पर कोई ट्रेन खड़ी है? उसका नंबर डालें",
+  "See the full coach order": "पूरा कोच क्रम देखें",
+  "Show where to stand": "बताएँ कहाँ खड़े हों",
+  "Enter the 5-digit train number.": "5 अंकों का ट्रेन नंबर डालें।",
+  "That is your own train.": "यह आपकी ही ट्रेन है।",
+  "@Train number": "ट्रेन नंबर",
+  "Looking at the station board...": "स्टेशन बोर्ड देखा जा रहा है...",
+  "Your train has reached this station.": "आपकी ट्रेन इस स्टेशन पर पहुँच चुकी है।",
+  "Your platform": "आपका प्लेटफ़ॉर्म",
+  "For your coach": "आपके कोच के लिए",
   "Deadlines": "समय-सीमाएँ",
   "Flat charge only, if cancelled before": "सिर्फ़ तय शुल्क कटेगा, यदि इससे पहले रद्द करें",
   "25% of the fare deducted, if cancelled before": "किराए का 25% कटेगा, यदि इससे पहले रद्द करें",
@@ -20,7 +53,6 @@
   "Open the quota form": "कोटा फ़ॉर्म खोलें",
   "Where to stand": "कहाँ खड़े हों",
   "Coach": "कोच",
-  "Position from the engine": "इंजन से क्रम",
   "Coach order at your station. It can change, so check the platform display.": "आपके स्टेशन पर कोच का क्रम। यह बदल सकता है, इसलिए प्लेटफ़ॉर्म का डिस्प्ले देखें।",
   "Coach order is not available for this station.": "इस स्टेशन के लिए कोच का क्रम उपलब्ध नहीं है।",
   "Your coach is shown once a seat is confirmed or RAC.": "सीट कन्फ़र्म या RAC होने पर आपका कोच दिखेगा।",
@@ -257,6 +289,7 @@
     if ((m = /^Passenger (\d+): confirmed in HO quota$/.exec(key))) return `यात्री ${m[1]}: HO कोटा में कन्फ़र्म`;
     if ((m = /^Passenger (\d+): HO quota; current status (.+) \(not confirmed\)$/.exec(key))) return `यात्री ${m[1]}: HO कोटा; वर्तमान स्थिति ${m[2]} (कन्फ़र्म नहीं)`;
     if ((m = /^Passenger (\d+): HO quota; current status unavailable$/.exec(key))) return `यात्री ${m[1]}: HO कोटा; वर्तमान स्थिति उपलब्ध नहीं`;
+    if ((m = /^The trains differ in length, so this could be about (\d+) coach(?:es)? off\.$/.exec(key))) return `दोनों ट्रेनों की लंबाई अलग है, इसलिए यह जगह लगभग ${m[1]} कोच आगे-पीछे हो सकती है।`;
     if ((m = /^(\d+) days left$/.exec(key))) return `${m[1]} दिन बाकी`;
     if ((m = /^(\d+) h (\d+) min left$/.exec(key))) return `${m[1]} घंटे ${m[2]} मिनट बाकी`;
     if ((m = /^(\d+) min left$/.exec(key))) return `${m[1]} मिनट बाकी`;
