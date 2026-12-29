@@ -129,10 +129,23 @@
   document.addEventListener('visibilitychange', refreshIfDue);
   window.addEventListener('online', refreshIfDue);
 
+  // What "Share arrival" would send for the run on screen, or null when no station is left to meet it at.
+  let arrivalTrip = null;
+  function syncShareArrival(data) {
+    const train = data ? String(data.TN || '') : '';
+    const date = data ? PickupRules.runDate(data.STD) : '';
+    const stations = data ? PickupRules.meetingStops(data.STNS) : [];
+    const usable = /^\d{5}$/.test(train) && date && stations.length && !(Number(data.ISCANCEL) > 0);
+    if (!usable || !arrivalTrip || arrivalTrip.train !== train || arrivalTrip.date !== date) $('arrivalShare').hidden = true;
+    arrivalTrip = usable ? { train, name: String(data.TNM || ''), date, stations, coaches: [] } : null;
+    $('shareArrival').hidden = !usable;
+  }
+
   async function getData(url, resultId, label, view) {
     const failed = `${label.charAt(0).toUpperCase()}${label.slice(1)} could not be loaded. Try again later.`;
     const result = $(resultId);
     liveRun = null;
+    syncShareArrival(null);
     const auto = autoRunPending;
     result.replaceChildren();
     const loading = document.createElement('p');
@@ -747,6 +760,7 @@
   }
 
   function appendRunningResult(container, data) {
+    syncShareArrival(data);
     const selectedDate = fields.runningDate.value || localDateValue(new Date());
     const header = document.createElement('section');
     header.className = 'run-result-head';
@@ -1009,6 +1023,7 @@
     showMessage('No train matched that search. Check the number or name and try again.', true);
   }, true);
   $('copyTrainResults').addEventListener('click', copyTrainResults);
+  $('shareArrival').addEventListener('click', () => { if (arrivalTrip) ShareArrival.open($('arrivalShare'), arrivalTrip); });
 
   renderFavourites();
 
@@ -1032,6 +1047,12 @@
   if (requestedTrain) {
     fields.runningTrain.value = requestedTrain;
     lastAutoNumber = requestedTrain;
+    // A pickup link names the day its run started, as DD-MM-YYYY.
+    const day = /^(\d{2})-(\d{2})-(\d{4})$/.exec(new URLSearchParams(window.location.search).get('date') || '');
+    if (day) {
+      fields.runningDate.value = `${day[3]}-${day[2]}-${day[1]}`;
+      dateChosen = Boolean(fields.runningDate.value);
+    }
     $('runningForm').requestSubmit();
   }
 })();

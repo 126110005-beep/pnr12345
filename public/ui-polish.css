@@ -241,7 +241,7 @@ button:active:not(:disabled), .btn:active, .button:active { transform: scale(0.9
 .train-live .date-chips .chip-btn { color: #14284b; }
 .train-results { margin-top: 14px; padding: 14px; }
 .train-results[hidden], .train-result-tools[hidden] { display: none; }
-.train-result-tools { display: flex; justify-content: flex-end; margin-top: 10px; }
+.train-result-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 .train-live .history { margin-top: 0; }
 .train-live .api-note { margin-top: 18px; color: #98a5bf; font-size: 12px; text-align: center; }
 .train-options label { order: 1; }

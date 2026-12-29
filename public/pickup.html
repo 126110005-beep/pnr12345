@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#091426" />
+  <title>Train Arrival | Rail Journey</title>
+  <meta name="description" content="See when a train is expected at a station, how late it is and its platform. Opened from a link someone shared with you." />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Rail Journey" />
+  <meta property="og:title" content="See when the train arrives" />
+  <meta property="og:description" content="Live expected time, delay and platform. No sign-up." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="app-icon-192.png" />
+  <link rel="icon" href="app-icon.svg" type="image/svg+xml" />
+  <link rel="preload" href="fonts/manrope-latin-v23.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/fraunces-latin-v40.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="icons.css" />
+  <link rel="stylesheet" href="status.css" />
+  <link rel="stylesheet" href="premium.css" />
+  <link rel="stylesheet" href="ui-polish.css" />
+  <link rel="stylesheet" href="pickup.css" />
+  <link rel="stylesheet" href="theme.css" />
+  <script src="theme.js"></script>
+  <script src="i18n.js" defer></script>
+</head>
+<body class="status-page pickup-page">
+  <a class="skip-link" href="#main">Skip to train arrival</a>
+  <main class="wrap" id="main" tabindex="-1">
+    <nav class="topnav" aria-label="Main navigation">
+      <a class="brand" href="index.html" aria-label="Rail Journey home">
+        <img src="app-icon.svg" alt="" width="38" height="38" />
+        <span class="brand-text"><strong>Rail Journey</strong><small>PNR, form &amp; track train</small></span>
+      </a>
+    </nav>
+    <p id="connectionStatus" class="connection-status" role="status" aria-live="polite"></p>
+
+    <header class="hero">
+      <p class="eyebrow">Meeting a train</p>
+      <h1>Train <span>Arrival</span></h1>
+    </header>
+
+    <section id="arrival" class="card pickup-card" aria-label="Train arrival">
+      <p id="pickupMessage">Loading the train's position...</p>
+    </section>
+    <p id="spoken" class="sr-only" role="status"></p>
+    <div id="pickupActions" class="result-actions" hidden>
+      <button id="pickupRefresh" class="mini-btn" type="button" data-icon="refresh">Refresh</button>
+      <a id="pickupTrack" class="mini-btn" href="track-train.html" data-icon="route">See the full route</a>
+    </div>
+
+    <p class="api-note">Train positions come from NTES and may be delayed by a few minutes. Confirm time-sensitive information with official railway channels.</p>
+  </main>
+  <script src="icons.js"></script>
+  <script src="navigation.js"></script>
+  <script src="tabbar.js"></script>
+  <script src="pwa.js"></script>
+  <script src="journey-rules.js"></script>
+  <script src="pickup-rules.js"></script>
+  <script src="pickup.js"></script>
+</body>
+</html>

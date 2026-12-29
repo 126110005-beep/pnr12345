@@ -1,0 +1,30 @@
+/* The arrival page behind a pickup link, and the box that makes the link */
+.pickup-card { padding: 14px; color: var(--ink); }
+.pickup-message { margin: 0; padding: 14px 6px; }
+.pickup-hero { padding-right: 16px; }
+.pickup-train { font-size: 14px; font-weight: 800; }
+.pickup-station { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; font-size: 15px; }
+.pickup-station strong { font-size: 20px; }
+.pickup-time { font: 600 44px/1.1 'Fraunces', Georgia, serif; }
+.pickup-late { font-size: 17px; font-weight: 800; }
+.pickup-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 0 0 10px; }
+.pickup-facts > div { padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px; }
+.pickup-facts dt { color: var(--muted); font-size: 12px; font-weight: 700; }
+.pickup-facts dd { margin: 2px 0 0; color: var(--navy); font-size: 20px; font-weight: 800; }
+.pickup-part { margin: 6px 0; color: var(--navy); font-weight: 800; }
+.pickup-card .coach-place { margin: 6px 0; font-size: 14px; }
+.pickup-position { margin: 10px 0 4px; font-size: 14px; }
+.pickup-failed { margin: 6px 0; color: var(--err); font-weight: 700; }
+.pickup-card .fine-print { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+a.mini-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+
+.arrival-share { flex: 1 1 100%; margin-top: 8px; padding: 14px; color: var(--ink); background: #fffdf8; border: 1px solid var(--rule); border-radius: 12px; }
+.arrival-share h2 { margin: 0 0 6px; color: var(--navy); font-size: 16px; }
+.arrival-share p { margin: 6px 0; font-size: 13px; }
+.arrival-share label { display: block; margin: 10px 0 0; font-size: 13px; font-weight: 700; }
+.arrival-share select { width: 100%; min-height: 44px; margin-top: 4px; padding: 8px; color: var(--ink); background: #fff; border: 1px solid var(--rule); border-radius: 8px; font: inherit; font-size: 16px; }
+.arrival-share .coach-choice { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.arrival-share input[type="checkbox"] { width: 20px; height: 20px; }
+.arrival-share-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.arrival-share-buttons button { min-height: 44px; padding: 8px 14px; color: var(--navy); background: #fff; border: 1px solid var(--navy); border-radius: 10px; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.arrival-share-buttons button:first-child { color: #fff; background: var(--navy); }

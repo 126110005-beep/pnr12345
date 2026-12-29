@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="icons.css" />
   <link rel="stylesheet" href="status.css" />
   <link rel="stylesheet" href="history.css" />
+  <link rel="stylesheet" href="pickup.css" />
   <link rel="stylesheet" href="premium.css" />
   <link rel="stylesheet" href="ui-polish.css" />
   <link rel="stylesheet" href="theme.css" />
@@ -171,10 +172,12 @@
       <button id="shareSummary" class="mini-btn" type="button" data-icon="share">Share</button>
       <button id="shareCard" class="mini-btn" type="button" data-icon="share">Share as image</button>
       <label class="auto-refresh"><input id="autoRefresh" type="checkbox" /> Auto-refresh every 5 min</label>
+      <button id="shareArrival" class="mini-btn" type="button" data-icon="train">Share arrival</button>
       <button id="copyPnrLink" class="mini-btn" type="button" data-icon="copy">Copy PNR link</button>
       <button id="printStatus" class="mini-btn" type="button" data-icon="download">Download status image</button>
       <span id="lastChecked" class="last-checked"></span>
       <p id="actionMsg" class="action-msg" aria-hidden="true"></p>
+      <div id="arrivalShare" hidden></div>
     </div>
 
     <section class="home-links" aria-labelledby="exploreTitle">
@@ -226,6 +229,8 @@
   <script src="platform-map.js"></script>
   <script src="platform-guide.js"></script>
   <script src="journey-cards.js"></script>
+  <script src="pickup-rules.js"></script>
+  <script src="share-arrival.js"></script>
   <script src="status.js"></script>
 </body>
 </html>

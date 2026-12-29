@@ -436,6 +436,35 @@ async function copyPnrLink() {
   }
 }
 
+// Makes a link for whoever meets the train at the ticket's last station.
+async function shareArrival() {
+  const booking = lastResult;
+  if (!booking) return;
+  const button = $('shareArrival');
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/train/${encodeURIComponent(booking.trainNumber)}/schedule`);
+    const schedule = await response.json().catch(() => null);
+    const stops = response.ok && schedule && schedule.data && schedule.data.stations;
+    const trip = stops && JourneyRules.tripTimes(stops, booking);
+    const station = stops && stops.find(stop => stop.StationCode === String(booking.to).trim().toUpperCase());
+    if (booking !== lastResult) return;
+    if (!trip || !station) throw new Error('No timetable for this journey.');
+    setMsg('');
+    $('arrivalShare').dataset.pnr = booking.pnr; // on this page only, to close the box for another PNR
+    ShareArrival.open($('arrivalShare'), {
+      train: booking.trainNumber, name: booking.trainName || '', date: trip.originDate,
+      stations: [{ code: station.StationCode, name: station.StationName || station.StationCode }],
+      coaches: [...new Set(JourneyRules.passengersOf(booking).map(JourneyRules.coachOf).filter(Boolean))],
+    });
+  } catch (error) {
+    console.error('Could not make the arrival link:', error);
+    setMsg('Could not make the arrival link. Please try again.', true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function renderJourneyTimeline(d) {
   const passengers = d.passengers || [];
   $('timelineJourney').textContent = d.journeyDate || 'Date unavailable';
@@ -577,6 +606,8 @@ function show(d) {
     : d.cached ? 'Shown from a recent check (updates every 10 minutes).' : '';
   $('result').hidden = false;
   $('resultActions').hidden = false;
+  $('shareArrival').hidden = !/^\d{5}$/.test(d.trainNumber || '') || !d.to;
+  if ($('arrivalShare').dataset.pnr !== String(d.pnr)) $('arrivalShare').hidden = true;
   const clock = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   $('lastChecked').textContent = `Updated ${clock}${d.cached ? ' (from a recent check)' : ''}`;
   if (changed) {
@@ -803,6 +834,7 @@ $('notify').addEventListener('click', toggleAlerts);
 $('copySummary').addEventListener('click', copyJourneySummary);
 $('shareSummary').addEventListener('click', shareJourneySummary);
 $('copyPnrLink').addEventListener('click', copyPnrLink);
+$('shareArrival').addEventListener('click', shareArrival);
 $('printStatus').addEventListener('click', () => downloadStatusImage());
 $('shareCard').addEventListener('click', () => downloadStatusImage(true));
 $('shareMobileNumber').addEventListener('input', event => {
