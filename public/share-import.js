@@ -1,5 +1,5 @@
 // Receives content shared to the installed app (for example from WhatsApp), finds the PNR
-// in it, and hands it to the requisition form. Files are read in the browser. Only a picture
+// in it, and hands it to the page that was chosen: PNR status or the quota form. Files are read in the browser. Only a picture
 // the first reader cannot read is sent (through this site) to OCR.space; see the privacy page.
 (() => {
   const INBOX_CACHE = 'pnr-share-inbox';
@@ -428,10 +428,13 @@
     });
   }
 
+  // What the page did with the PNR, to finish the sentence "PNR ... was found".
+  let outcome = 'and the form is filled below. Check every field.';
+
   // `filled` is false when the lookup failed, so success is not claimed.
   function report(pnr, filled, how) {
     if (filled === false) show(`PNR ${pnr} was read, but its details could not be fetched. See the message under the PNR box.`, 'bad');
-    else show(`PNR ${pnr} ${how} and the form is filled below. Check every field.`, 'ok');
+    else show(`PNR ${pnr} ${how} ${outcome}`, 'ok');
   }
 
   // Finds the PNR in plain text (shared or pasted) and passes it on; asks when ambiguous.
@@ -507,7 +510,8 @@
     }
   }
 
-  async function run(useCandidate) {
+  async function run(useCandidate, done) {
+    if (done) outcome = done;
     show('Reading the shared content for a PNR…');
     unsure = [];
     let unopened = 0;

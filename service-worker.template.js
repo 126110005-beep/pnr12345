@@ -39,6 +39,9 @@ const APP_ASSETS = [
   '/track-extras.js',
   '/pnr-extract.js',
   '/share-import.js',
+  '/share.html',
+  '/share.css',
+  '/share-choice.js',
   '/manifest.webmanifest',
   '/app-icon.svg',
   '/app-icon-192.png',
@@ -90,7 +93,7 @@ async function receiveShare(request) {
         headers: { 'Content-Type': files[i].type || 'application/octet-stream' },
       }));
     }
-    return Response.redirect(new URL('/requisition.html?share=1', self.location.origin).href, 303);
+    return Response.redirect(new URL('/share.html', self.location.origin).href, 303);
   } catch (error) {
     return Response.redirect(new URL('/requisition.html?share=failed', self.location.origin).href, 303);
   }

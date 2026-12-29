@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#091426" />
+  <title>Shared Ticket | Rail Journey</title>
+  <meta name="description" content="Choose what to do with a ticket shared to Rail Journey." />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="app-icon-192.png" />
+  <link rel="icon" href="app-icon.svg" type="image/svg+xml" />
+  <link rel="preload" href="fonts/manrope-latin-v23.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/fraunces-latin-v40.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="icons.css" />
+  <link rel="stylesheet" href="status.css" />
+  <link rel="stylesheet" href="premium.css" />
+  <link rel="stylesheet" href="ui-polish.css" />
+  <link rel="stylesheet" href="share.css" />
+  <link rel="stylesheet" href="theme.css" />
+  <script src="theme.js"></script>
+  <script src="i18n.js" defer></script>
+  <script src="analytics.js" defer></script>
+</head>
+<body class="status-page share-page">
+  <main class="wrap" id="main">
+    <nav class="topnav" aria-label="Main navigation">
+      <a class="brand" href="index.html" aria-label="Rail Journey home">
+        <img src="app-icon.svg" alt="" width="38" height="38" />
+        <span class="brand-text"><strong>Rail Journey</strong><small>PNR, form &amp; track train</small></span>
+      </a>
+    </nav>
+
+    <header class="hero">
+      <h1>What do you <span>need?</span></h1>
+      <p id="shareReceived" class="share-received" role="status"></p>
+    </header>
+
+    <div class="share-options">
+      <a id="shareStatus" class="share-option" href="index.html">
+        <span class="share-option-icon" data-icon="ticket" data-icon-only aria-hidden="true"></span>
+        <span><strong>PNR status</strong><small>See whether the ticket is confirmed, the coach and the berth.</small></span>
+      </a>
+      <a id="shareForm" class="share-option" href="requisition.html">
+        <span class="share-option-icon" data-icon="clipboard" data-icon-only aria-hidden="true"></span>
+        <span><strong>Quota form</strong><small>Fill the emergency quota form from this ticket.</small></span>
+      </a>
+    </div>
+  </main>
+  <script src="icons.js"></script>
+  <script src="share-choice.js"></script>
+</body>
+</html>

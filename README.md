@@ -64,8 +64,8 @@ Without them, the site offers alerts only while the page is open.
 
 Once the app is installed (Chrome menu, Install app), it appears in the Android
 share sheet. Share a WhatsApp message, screenshot, PDF, or chat export
-(`.txt` or `.zip`) to Rail Journey: the PNR is found on the device, details
-are fetched, and the requisition form is filled. Screenshots and scanned PDFs
+(`.txt` or `.zip`) to Rail Journey and choose **PNR status** or **Quota form**. The PNR
+is found on the device, and that page opens with its details. Screenshots and scanned PDFs
 are read with Tesseract OCR and PDFs with pdf.js, both bundled in
 `public/vendor` (Apache-2.0) and run in the browser. A picture with no
 readable PNR is sent through `/api/ocr` to OCR.space, with Azure Vision for

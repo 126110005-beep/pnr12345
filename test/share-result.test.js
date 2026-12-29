@@ -27,3 +27,14 @@ test('a shared PNR that was looked up is reported as filled', async () => {
   assert.match(box.textContent, /form is filled below/);
   assert.match(box.className, /ok/);
 });
+
+test('on the PNR page the message speaks of the status, not of a form', async () => {
+  const box = { hidden: true, className: '', textContent: '' };
+  const meta = { text: 'PNR 2101234567', files: [] };
+  const caches = { open: async () => ({ match: async () => ({ json: async () => meta }) }), delete: async () => {} };
+  const window = { caches };
+  new Function('window', 'document', 'PnrExtract', 'caches', source)(
+    window, { getElementById: () => box }, { extractPnrs: () => [{ pnr: '2101234567' }], pickPnr: () => '2101234567' }, caches);
+  await window.ShareImport.run(async () => true, 'and its status is below.');
+  assert.equal(box.textContent, 'PNR 2101234567 was found and its status is below.');
+});

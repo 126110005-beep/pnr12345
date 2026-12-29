@@ -1138,6 +1138,8 @@ $('pnr').addEventListener('paste', event => {
       : 'The shared content could not be received. Type the PNR manually below.';
     return;
   }
+  // An app update must not reload the page now: the shared content can be read only once.
+  document.dispatchEvent(new Event('input'));
   ShareImport.run(useSharedPnr);
 })();
 $('pnr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fetchPnr(); } });

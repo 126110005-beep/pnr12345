@@ -353,15 +353,6 @@ dialog::backdrop { background: rgba(8, 14, 28, 0.65); }
 
 .upper input::placeholder { text-transform: none; }
 
-.share-import { margin: 10px 0; padding: 10px 12px; border-radius: 8px; background: #16233d; color: #e6ecf8; font-size: 14px; }
-.share-import.ok { border-left: 4px solid var(--ok, #3ecf8e); }
-.share-import.bad { border-left: 4px solid var(--err, #ff6b6b); }
-.share-choice { display: inline-block; margin: 8px 8px 0 0; padding: 8px 12px; border: 1px solid #5b7bb5; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.share-suggest { display: block; width: 100%; margin-right: 0; font-size: 22px; font-weight: 700; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
-.share-picture { display: block; max-width: 100%; max-height: 60vh; margin: 10px auto 0; border-radius: 6px; }
-@media (hover: hover) { .share-choice:hover { background: #24365a; } }
-.share-choice:focus-visible { background: #24365a; }
-
 .paste-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0; font-size: 13px; color: #b9c3d8; }
 .paste-bar .share-choice { margin: 0; }
 .paste-bar textarea { flex: 1 1 100%; padding: 8px; border-radius: 6px; border: 1px solid #5b7bb5; background: #0f1b33; color: #e6ecf8; font: inherit; }

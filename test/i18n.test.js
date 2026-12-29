@@ -83,3 +83,9 @@ test('notes about a new PNR are translated', () => {
   assert.equal(translateText('New PNR 2345678901'), 'नया PNR 2345678901');
   assert.equal(translateText('Class SL'), 'श्रेणी SL');
 });
+
+test('what happened to a shared ticket is told in Hindi', () => {
+  assert.equal(translateText('PNR 2101234567 was found and its status is below.'), 'PNR 2101234567 मिल गया, उसकी स्थिति नीचे है।');
+  assert.match(translateText('PNR 2101234567 selected and the form is filled below. Check every field.'), /^PNR 2101234567 चुना गया और फ़ॉर्म/);
+  assert.equal(translateText('3 files received'), '3 फ़ाइलें मिलीं');
+});

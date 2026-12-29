@@ -195,6 +195,12 @@
   "The railway does not give names here, so make sure it is the right passenger. They travel on the new PNR.": "रेलवे यहाँ नाम नहीं देता, इसलिए देख लें कि यात्री सही है। उन्हें नए PNR पर यात्रा करनी है।",
   "Confirmed": "कन्फ़र्म",
   "Waitlisted. The ticket is not yet confirmed; check its current status before travel.": "प्रतीक्षा सूची। टिकट अभी कन्फ़र्म नहीं है; यात्रा से पहले वर्तमान स्थिति देखें।",
+  "What do you": "आपको क्या",
+  "need?": "चाहिए?",
+  "See whether the ticket is confirmed, the coach and the berth.": "देखें कि टिकट कन्फ़र्म है या नहीं, साथ में कोच और बर्थ।",
+  "Quota form": "कोटा फ़ॉर्म",
+  "Fill the emergency quota form from this ticket.": "इस टिकट से आपातकालीन कोटा फ़ॉर्म भरें।",
+  "Nothing was received. Share the ticket again, or open a page below.": "कुछ प्राप्त नहीं हुआ। टिकट दोबारा शेयर करें, या नीचे से पेज खोलें।",
   "Turn off alerts": "सूचना बंद करें",
   "Get an alert when the status changes": "स्थिति बदलने पर सूचना पाएँ",
   "It reaches this phone even when the app is closed or the phone is locked, usually within 30 minutes of a change.": "ऐप बंद या फ़ोन लॉक होने पर भी सूचना इस फ़ोन पर आएगी, आमतौर पर बदलाव के 30 मिनट के अंदर।",
@@ -381,6 +387,9 @@
     if ((m = /^Compartment ([A-H]): (cabin|coupe) \((\d) berths\) in newer coaches, (cabin|coupe) \((\d) berths\) in older ones$/.exec(key))) {
       return `कम्पार्टमेंट ${m[1]}: नए कोच में ${KIND[m[2]]} (${m[3]} बर्थ), पुराने कोच में ${KIND[m[4]]} (${m[5]} बर्थ)`;
     }
+    if ((m = /^(\d+) files received$/.exec(key))) return `${m[1]} फ़ाइलें मिलीं`;
+    if ((m = /^PNR (\d+) (was found|selected) and the form is filled below\. Check every field\.$/.exec(key))) return `PNR ${m[1]} ${m[2] === 'selected' ? 'चुना गया' : 'मिल गया'} और फ़ॉर्म नीचे भर दिया गया है। हर जानकारी जाँच लें।`;
+    if ((m = /^PNR (\d+) (was found|selected) and its status is below\.$/.exec(key))) return `PNR ${m[1]} ${m[2] === 'selected' ? 'चुना गया' : 'मिल गया'}, उसकी स्थिति नीचे है।`;
     if ((m = /^PNR (\d+) was read, but its details could not be fetched\./.exec(key))) return `PNR ${m[1]} पढ़ लिया गया, पर विवरण नहीं मिल सका। PNR बॉक्स के नीचे का संदेश देखें।`;
     if ((m = /^Updated (.+)$/.exec(key))) return `अपडेट: ${m[1]}`;
     if ((m = /^Last updated: (.+)$/.exec(key))) return `अंतिम अपडेट: ${m[1]}`;

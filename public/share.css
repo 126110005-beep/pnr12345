@@ -1,0 +1,22 @@
+/* Content shared to the app: the choice screen, and the panel that reports what was read. */
+.share-import { margin: 10px 0; padding: 10px 12px; border-radius: 8px; background: #16233d; color: #e6ecf8; font-size: 14px; }
+.share-import.ok { border-left: 4px solid var(--ok, #3ecf8e); }
+.share-import.bad { border-left: 4px solid var(--err, #ff6b6b); }
+.share-choice { display: inline-block; margin: 8px 8px 0 0; padding: 8px 12px; border: 1px solid #5b7bb5; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.share-suggest { display: block; width: 100%; margin-right: 0; font-size: 22px; font-weight: 700; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+.share-picture { display: block; max-width: 100%; max-height: 60vh; margin: 10px auto 0; border-radius: 6px; }
+@media (hover: hover) { .share-choice:hover { background: #24365a; } }
+.share-choice:focus-visible { background: #24365a; }
+
+.share-page .hero h1 { margin-bottom: 8px; }
+.share-received { overflow-wrap: anywhere; }
+.share-options { display: grid; gap: 14px; margin-top: 18px; }
+.share-option { display: flex; align-items: center; gap: 16px; min-height: 104px; padding: 18px; color: var(--ink); background: #fffdf8; border: 1px solid #d0aa62; border-radius: 16px; text-decoration: none; box-shadow: 0 10px 26px rgba(5, 14, 32, 0.22); }
+.share-option strong { display: block; color: var(--navy); font-size: 20px; }
+.share-option small { display: block; margin-top: 3px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.share-option-icon { display: grid; flex: 0 0 52px; place-items: center; width: 52px; height: 52px; color: #f3d99a; background: var(--navy); border-radius: 14px; }
+.share-option-icon svg { width: 26px; height: 26px; }
+.share-option:active { transform: scale(0.98); }
+.share-option:focus-visible { outline: 3px solid #d0aa62; outline-offset: 3px; }
+@media (hover: hover) { .share-option:hover { background: #fff6e2; } }
+@media (min-width: 700px) { .share-options { grid-template-columns: 1fr 1fr; } }
