@@ -122,16 +122,17 @@ const JourneyCards = (() => {
   async function orderFor(number, station, startDate) {
     const on = async date => {
       const live = await getJson(`/api/train/${encodeURIComponent(number)}/live?date=${date}`);
-      return JourneyRules.orderAt(live && live.data && live.data.STNS, station);
+      const stops = live && live.data && live.data.STNS;
+      return { order: JourneyRules.orderAt(stops, station), left: JourneyRules.hasLeft(stops, station) };
     };
     const today = await on(startDate);
-    if (today) return { order: today, from: '' };
+    if (today.order || today.left) return { ...today, from: '' };
     const key = `${number} ${station} ${startDate}`;
     if (!earlierOrders.has(key)) {
       let earlier = { order: '', from: '' };
       for (const days of [1, 2, 7]) {
         const date = JourneyRules.addDays(startDate, -days);
-        const order = await on(date);
+        const { order } = await on(date);
         if (order) { earlier = { order, from: date }; break; }
       }
       earlierOrders.set(key, earlier);
@@ -152,6 +153,15 @@ const JourneyCards = (() => {
     add(note, 'span', label);
     note.append(' ');
     add(note, 'strong', from);
+  }
+
+  // Nothing on the card helps once the train is gone.
+  function trainLeft() {
+    const box = $('coachCard');
+    spot = null;
+    box.replaceChildren();
+    add(box, 'h2', 'Where to stand');
+    add(box, 'p', 'Your train has already left this station.');
   }
 
   function frontNote(holder, stops, station) {
@@ -226,6 +236,11 @@ const JourneyCards = (() => {
     const rows = await getJson(`/api/station/${encodeURIComponent(station)}/board`);
     if (overtaken()) return;
     const found = rows ? JourneyRules.trainAhead(rows, booking.trainNumber, Date.now()) : { state: 'failed' };
+    if (found.state === 'not-listed') { // the board drops a train soon after it leaves
+      const { left } = await orderFor(booking.trainNumber, station, state.startDate);
+      if (overtaken()) return;
+      if (left) return void trainLeft();
+    }
     const platform = (found.own && found.own.platform) || '';
     if (platform && state.platform && platform !== state.platform) {
       state.typed = ''; // that train was on the old platform
@@ -366,10 +381,11 @@ const JourneyCards = (() => {
     }
     const station = String(booking.boarding || booking.from || '').toUpperCase();
     const message = add(box, 'p', 'Loading coach order...');
-    const { order, from } = await orderFor(booking.trainNumber, station, trip.originDate);
+    const { order, from, left } = await orderFor(booking.trainNumber, station, trip.originDate);
     const stops = await routeOf(booking.trainNumber);
     if (current !== run) return;
     message.remove();
+    if (left) return void trainLeft();
     if (!coaches.some(coach => JourneyRules.coachPlace(order, coach))) {
       add(box, 'p', 'Coach order is not available for this station.');
       frontNote(box, stops, station);

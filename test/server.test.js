@@ -84,6 +84,16 @@ test('PNR normalization keeps each coach and applies a ticket-wide quota', () =>
   assert.equal(passenger.quota, 'TQ');
 });
 
+test('the quota a ticket was booked in is kept apart from the passenger\'s', () => {
+  // The shape indianrail.gov.in sends when a berth comes from another quota.
+  const ticket = app.normalizePnrStatus('8156780890', {
+    quota: 'TQ',
+    passengerList: [{ passengerQuota: 'HO', currentStatusDetails: 'CNF/S5/27/UB', currentCoachId: 'S5' }],
+  });
+  assert.equal(ticket.ticketQuota, 'TQ');
+  assert.equal(ticket.passengers[0].quota, 'HO');
+});
+
 test('PNR normalization exposes originating and boarding dates', () => {
   const normalized = app.normalizePnrStatus('8156780890', {
     Doj: 'Nov 28, 2026 12:15:00 AM',

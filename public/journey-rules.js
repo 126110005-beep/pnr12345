@@ -55,7 +55,8 @@
   function refundSteps(booking, departure, now) {
     const passengers = passengersOf(booking);
     if (!passengers.length || !passengers.every(isConfirmed)) return null;
-    if (passengers.some(p => /^(TQ|PT|TATKAL|PREMIUM TATKAL)$/.test(code(p.quota)))) return null;
+    const quotas = [booking.ticketQuota, ...passengers.map(p => p.quota)];
+    if (quotas.some(quota => /^(TQ|PT|TATKAL|PREMIUM TATKAL)$/.test(code(quota)))) return null;
     const name = code(booking.trainName);
     if (name.includes('AMRIT BHARAT')) return null; // only some of these follow the newer rule
     const sleeper = /VANDE BHARAT|\bVB\b/.test(name) && /^(1A|2A|3A|3E|SL)$/.test(code(booking.travelClass));
@@ -224,8 +225,14 @@
     return (stop && (stop.arrivalCoachPosition || stop.departureCoachPosition)) || '';
   }
 
+  // Whether a live run has already departed from a station.
+  function hasLeft(stops, station) {
+    const stop = (stops || []).find(item => code(item.SC) === code(station));
+    return Boolean(stop && stop.ISD === true);
+  }
+
   return {
-    orderAt, HOUR, instant, addDays, tripTimes, passengersOf, isConfirmed, refundSteps, quotaDeadline, chartWindow, coachOf, coachPlace,
+    orderAt, hasLeft, HOUR, instant, addDays, tripTimes, passengersOf, isConfirmed, refundSteps, quotaDeadline, chartWindow, coachOf, coachPlace,
     boardTime, atPlatform, trainAhead, alignCoach, sameDirection, frontEnd, trainPart,
   };
 });

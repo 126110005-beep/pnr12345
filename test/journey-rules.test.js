@@ -45,6 +45,9 @@ test('no refund figures are given where the rule is not certain', () => {
   const tatkal = booking('CNF/B1/1');
   tatkal.passengers[0].quota = 'TQ';
   assert.equal(rules.refundSteps(tatkal, departure, now), null);
+  // Booked as Tatkal, then given a berth from another quota.
+  tatkal.passengers[0].quota = 'HO';
+  assert.equal(rules.refundSteps({ ...tatkal, ticketQuota: 'TQ' }, departure, now), null);
 });
 
 test('South Central Railway quota cut-offs depend on the departure time', () => {
@@ -208,4 +211,12 @@ test('people are pointed to numbered coaches of long-distance trains only', () =
   assert.deepEqual(rules.alignCoach('ENG-B1-B2', 'ENG-VP-S1', 'B1'), { coach: 'S1', further: -1, gap: 0 });
   const local = train('69117', '1', '14:10 29-Dec', '14:20 29-Dec', { local: true });
   assert.equal(rules.trainAhead([local, mine], '12951', clock).state, 'none');
+});
+
+test('a train counts as gone only once the railway marks it departed', () => {
+  const stops = [{ SC: 'BRC', ISA: true, ISD: true }, { SC: 'ST', ISA: true, ISD: false }, { SC: 'DDR' }];
+  assert.equal(rules.hasLeft(stops, 'BRC'), true);
+  assert.equal(rules.hasLeft(stops, 'ST'), false); // standing there
+  assert.equal(rules.hasLeft(stops, 'DDR'), false);
+  assert.equal(rules.hasLeft(undefined, 'BRC'), false);
 });

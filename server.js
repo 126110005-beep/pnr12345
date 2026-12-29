@@ -415,9 +415,9 @@ function normalize(pnr, raw) {
     boardingTime,
     travelClass: d.Class || d.class || d.journeyClass || d.travelClass || '',
     chartStatus,
+    ticketQuota: d.quota || d.Quota || '', // booked in; a berth can come from another quota
     passengers: list.map((p, i) => ({
       number: p.Number || p.PassengerNumber || p.passengerSerialNumber || p.number || i + 1,
-      // indianrail.gov.in gives one quota for the whole ticket.
       quota: p.PassengerQuota || p.passengerQuota || p.Quota || p.quota || d.quota || d.Quota || '',
       coach: p.CurrentCoachId || p.currentCoachId || '',
       bookingStatus: p.BookingStatus || p.bookingStatusDetails || p.bookingStatus || '',

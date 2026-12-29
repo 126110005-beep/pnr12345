@@ -4,6 +4,7 @@
   const KEY = 'rail-lang';
   const lang = (() => { try { return localStorage.getItem(KEY) || 'en'; } catch (e) { return 'en'; } })();
   const DICT = {
+  "Your train has already left this station.": "आपकी ट्रेन इस स्टेशन से जा चुकी है।",
   "Near the front of the train": "ट्रेन में आगे की तरफ़",
   "Position from the front": "आगे से क्रम",
   "The front is the end towards": "ट्रेन का आगे का सिरा इस स्टेशन की ओर है:",
