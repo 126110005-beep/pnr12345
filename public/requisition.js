@@ -621,6 +621,14 @@ function rememberNow() {
   PnrHistory.save(pnr, { form: snapshot() });
   showHistory();
 }
+// The form left the page as a picture, a share or a print, so its request counts as made.
+function markFormMade() {
+  const pnr = $('pnr').value.trim();
+  if (!/^\d{10}$/.test(pnr)) return;
+  rememberNow();
+  PnrHistory.markForm(pnr);
+  showHistory();
+}
 let rememberTimer;
 const rememberSoon = () => { clearTimeout(rememberTimer); rememberTimer = setTimeout(rememberNow, 500); };
 
@@ -943,17 +951,20 @@ async function shareImage() {
     const image = new File([blob], name, { type: 'image/png' });
     if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function' || !navigator.canShare({ files: [image] })) {
       downloadImage(blob, name);
+      markFormMade();
       say('Image sharing is not supported in this browser; image downloaded instead.');
       return;
     }
 
     await navigator.share({ files: [image], title: 'NS 871(A) Emergency Quota Requisition' });
+    markFormMade();
     say('Image shared.');
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') return;
     if (blob) {
       try {
         downloadImage(blob, name);
+        markFormMade();
         say('Could not open sharing; the image was downloaded instead.');
       } catch (downloadError) {
         say(downloadError.message || 'Could not share or download the image.', true);
@@ -991,6 +1002,7 @@ $('downloadForm').addEventListener('click', async () => {
     const name = `NS871A_${$('pnr').value.trim() || 'form'}.png`;
     const blob = await createImageBlob();
     downloadImage(blob, name);
+    markFormMade();
     say('Image downloaded.');
   } catch (error) {
     say(error.message || 'Could not create the image. Please try again.', true);

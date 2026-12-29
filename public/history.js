@@ -6,7 +6,6 @@
 const PnrHistory = (() => {
   const KEY = 'pnr-history';
   const MAX = 30;     // how many PNRs to remember
-  const SHOWN = 10;   // how many chips to show
   const MAX_SNAPSHOTS = 20;
 
   function reportStorageError(message, error) {
@@ -27,7 +26,7 @@ const PnrHistory = (() => {
   };
   const write = list => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX)));
+      localStorage.setItem(KEY, JSON.stringify(SavedRules.trim(list, MAX, SavedRules.today())));
       return true;
     } catch (error) {
       reportStorageError('Could not save PNR history. Browser storage may be full or disabled.', error);
@@ -62,6 +61,72 @@ const PnrHistory = (() => {
     return null;
   }
 
+  // "Today" or "Tomorrow" where it applies, then the date.
+  function dateLine(e, today) {
+    const line = document.createElement('span');
+    line.className = 'hist-date';
+    const day = SavedRules.journeyDay(e);
+    const part = text => { const span = document.createElement('span'); span.textContent = text; line.append(span, ' '); };
+    if (day === null) part('Journey date not known');
+    else {
+      if (day === today) part('Today');
+      if (day === today + 1) part('Tomorrow');
+      const sameYear = new Date(day * 86400000).getUTCFullYear() === new Date(today * 86400000).getUTCFullYear();
+      part(new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }),
+      }).format(day * 86400000));
+    }
+    return line;
+  }
+
+  function formMark(e) {
+    const state = SavedRules.formState(e);
+    if (!state) return null;
+    const mark = document.createElement('span');
+    mark.className = 'hist-form';
+    const label = document.createElement('span');
+    label.textContent = state === 'made' ? 'Quota form made' : 'Quota form filled';
+    mark.append(label);
+    if (state === 'made') {
+      mark.append(` ${new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }).format(e.formMadeAt)}`);
+    }
+    return mark;
+  }
+
+  // Checking every upcoming PNR. It outlives a redraw of the list, so its state is kept here.
+  let checking = null; // { label, stop }
+  const changed = new Set(); // PNRs whose status changed in the last check
+  let pastOpen = false;
+
+  async function checkUpcoming(history) {
+    const pnrs = SavedRules.arrange(read(), SavedRules.today()).upcoming.map(e => e.pnr);
+    const state = checking = { label: '', stop: false, wake: null };
+    changed.clear();
+    const redraw = () => window.dispatchEvent(new Event('pnr-history-updated'));
+    const result = await SavedRules.checkAll({
+      pnrs,
+      lookup: async pnr => {
+        const response = await fetch('/api/pnr/' + pnr, { signal: AbortSignal.timeout(60000) });
+        const { cached, ...api } = await response.json().catch(() => ({}));
+        return { status: response.status, api };
+      },
+      before: pnr => { const e = history.get(pnr); return e ? e.api || null : undefined; },
+      keep: (pnr, api, isChanged) => {
+        history.saveStatus(pnr, api);
+        if (isChanged) changed.add(pnr);
+        redraw();
+      },
+      progress: (at, of) => { state.label = `Stop (${at} of ${of})`; redraw(); },
+      stopped: () => state.stop,
+      wait: ms => new Promise(resolve => { state.wake = resolve; setTimeout(resolve, ms); }),
+    });
+    checking = null;
+    redraw();
+    window.dispatchEvent(new CustomEvent('pnr-backup-message', {
+      detail: { message: SavedRules.summary(result), bad: result.failed > 0 || result.limited },
+    }));
+  }
+
   function snapshotSignature(snapshot) {
     return JSON.stringify({
       chartStatus: snapshot.chartStatus || '',
@@ -82,6 +147,9 @@ const PnrHistory = (() => {
       if (!write([entry, ...list.filter(e => e.pnr !== pnr)])) return null;
       return entry;
     },
+
+    // The quota form was shared, downloaded or printed.
+    markForm(pnr) { return this.save(pnr, { formMadeAt: Date.now() }); },
 
     saveStatus(pnr, api) {
       if (!/^\d{10}$/.test(pnr) || !api) return null;
@@ -113,6 +181,7 @@ const PnrHistory = (() => {
         const item = { ...old, pnr: source.pnr, savedAt: Number(source.savedAt) || Date.now() };
         if (source.api && typeof source.api === 'object' && !Array.isArray(source.api)) item.api = source.api;
         if (source.form && typeof source.form === 'object' && !Array.isArray(source.form)) item.form = source.form;
+        if (Number(source.formMadeAt) > 0) item.formMadeAt = Number(source.formMadeAt);
         const snapshots = Array.isArray(source.statusHistory) ? source.statusHistory.filter(s =>
           s && typeof s === 'object' && Number.isFinite(Number(s.checkedAt)) &&
           !Number.isNaN(new Date(Number(s.checkedAt)).getTime())
@@ -169,8 +238,15 @@ const PnrHistory = (() => {
         list.forEach(e => { const o = document.createElement('option'); o.value = e.pnr; dl.appendChild(o); });
       }
 
+      // The list is redrawn while PNRs are being checked: keep the place and the focus.
+      const strip = box.querySelector('.hist-list');
+      const scrolled = strip ? strip.scrollLeft : 0;
+      const wasOnCheck = Boolean(document.activeElement && document.activeElement.classList.contains('hist-check'));
+
       box.innerHTML = '';
       box.hidden = false;
+      const today = SavedRules.today();
+      const { upcoming, past } = SavedRules.arrange(list, today);
 
       const head = document.createElement('div');
       head.className = 'hist-head';
@@ -202,47 +278,92 @@ const PnrHistory = (() => {
       });
       toolsPanel.append(exportButton, importButton, clear);
       tools.append(toolsSummary, toolsPanel);
-      head.append(title, tools);
+      head.append(title);
+      if (checking || upcoming.length > 1) {
+        const checkButton = document.createElement('button');
+        checkButton.type = 'button'; checkButton.className = 'hist-clear hist-check';
+        AppIcons.setButton(checkButton, checking ? 'x' : 'refresh', checking ? checking.label || 'Stop' : 'Check all upcoming');
+        checkButton.addEventListener('click', () => {
+          if (!checking) return void checkUpcoming(this);
+          checking.stop = true;
+          if (checking.wake) checking.wake();
+        });
+        head.append(checkButton);
+      }
+      head.append(tools);
 
-      const wrap = document.createElement('div');
-      wrap.className = 'hist-list';
-      list.slice(0, SHOWN).forEach(e => {
-        const item = document.createElement('div');
-        item.className = 'hist-item';
+      const cards = (entries, className) => {
+        const wrap = document.createElement('div');
+        wrap.className = className;
+        entries.forEach(e => {
+          const item = document.createElement('div');
+          item.className = 'hist-item';
 
-        const pick = document.createElement('button');
-        pick.type = 'button'; pick.className = 'hist-pick';
-        const num = document.createElement('span'); num.className = 'hist-pnr'; num.textContent = e.pnr;
-        const sub = document.createElement('span'); sub.className = 'hist-sub'; sub.textContent = describe(e);
-        const src = e.api || e.form || {};
-        const trainText = [src.trainNumber, src.trainName].filter(Boolean).join(' ');
-        pick.append(num);
-        if (trainText) {
-          const train = document.createElement('span'); train.className = 'hist-train'; train.textContent = trainText;
-          pick.append(train);
+          const pick = document.createElement('button');
+          pick.type = 'button'; pick.className = 'hist-pick';
+          const num = document.createElement('span'); num.className = 'hist-pnr'; num.textContent = e.pnr;
+          const sub = document.createElement('span'); sub.className = 'hist-sub'; sub.textContent = describe(e);
+          const src = e.api || e.form || {};
+          const trainText = [src.trainNumber, src.trainName].filter(Boolean).join(' ');
+          pick.append(dateLine(e, today), num);
+          if (trainText) {
+            const train = document.createElement('span'); train.className = 'hist-train'; train.textContent = trainText;
+            pick.append(train);
+          }
+          pick.append(sub);
+          const state = statusOf(e);
+          if (state) {
+            const pill = document.createElement('span');
+            pill.className = 'status-pill tone-' + state.tone;
+            pill.textContent = state.text;
+            pick.append(pill);
+          }
+          const ho = SavedRules.hoStatus(e);
+          if (ho) {
+            const line = document.createElement('span');
+            line.className = 'hist-ho'; line.textContent = ho;
+            pick.append(line);
+          }
+          const mark = formMark(e);
+          if (mark) pick.append(mark);
+          if (changed.has(e.pnr)) {
+            const note = document.createElement('span');
+            note.className = 'hist-changed'; note.textContent = 'Status changed';
+            pick.append(note);
+          }
+          pick.addEventListener('click', () => onPick(e.pnr));
+
+          const del = document.createElement('button');
+          del.type = 'button'; del.className = 'hist-del'; del.setAttribute('data-icon-only', '');
+          del.setAttribute('aria-label', `Remove PNR ${e.pnr}`);
+          AppIcons.setButton(del, 'x', '');
+          del.addEventListener('click', () => this.remove(e.pnr));
+
+          item.append(pick, del);
+          wrap.appendChild(item);
+        });
+        return wrap;
+      };
+
+      if (list.length) {
+        box.append(head);
+        if (upcoming.length) {
+          const wrap = cards(upcoming, 'hist-list');
+          box.append(wrap);
+          wrap.scrollLeft = scrolled;
         }
-        pick.append(sub);
-        const state = statusOf(e);
-        if (state) {
-          const pill = document.createElement('span');
-          pill.className = 'status-pill tone-' + state.tone;
-          pill.textContent = state.text;
-          pick.append(pill);
+        if (past.length) {
+          const older = document.createElement('details');
+          older.className = 'hist-past';
+          older.open = pastOpen || !upcoming.length;
+          older.addEventListener('toggle', () => { pastOpen = older.open; });
+          const summary = document.createElement('summary');
+          summary.textContent = `Past journeys (${past.length})`;
+          older.append(summary, cards(past, 'hist-list'));
+          box.append(older);
         }
-        pick.addEventListener('click', () => onPick(e.pnr));
-
-        const del = document.createElement('button');
-        del.type = 'button'; del.className = 'hist-del'; del.setAttribute('data-icon-only', '');
-        del.setAttribute('aria-label', `Remove PNR ${e.pnr}`);
-        AppIcons.setButton(del, 'x', '');
-        del.addEventListener('click', () => this.remove(e.pnr));
-
-        item.append(pick, del);
-        wrap.appendChild(item);
-      });
-
-      if (list.length) box.append(head, wrap);
-      else {
+        if (wasOnCheck) { const button = box.querySelector('.hist-check'); if (button) button.focus({ preventScroll: true }); }
+      } else {
         const empty = document.createElement('p');
         empty.className = 'hist-empty';
         empty.textContent = 'No saved PNRs yet. You can import a backup here.';

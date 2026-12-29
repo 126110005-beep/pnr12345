@@ -79,6 +79,11 @@ html[data-theme="light"] .hist-item { background: #fff; border-color: rgba(20, 4
 html[data-theme="light"] .hist-pick, html[data-theme="light"] .hist-pick strong, html[data-theme="light"] .hist-pnr { color: #14284b; }
 html[data-theme="light"] .hist-sub, html[data-theme="light"] .hist-empty, html[data-theme="light"] .hist-train { color: #3e4a60; }
 html[data-theme="light"] .hist-del { color: #55627a; }
+html[data-theme="light"] .hist-date { color: #8a5a00; }
+html[data-theme="light"] .hist-ho { color: #0b5d36; }
+html[data-theme="light"] .hist-form { color: #3e4a60; }
+html[data-theme="light"] .hist-changed { color: #9b4a00; }
+html[data-theme="light"] .hist-past > summary { color: #14284b; }
 html[data-theme="light"] .hist-menu > summary, html[data-theme="light"] .hist-clear { color: #14284b; background: #fff; border-color: rgba(20, 40, 75, 0.25); }
 html[data-theme="light"] .hist-menu-panel, html[data-theme="light"] .hist-menu > div { background: #fff; border-color: rgba(20, 40, 75, 0.2); }
 .fav-trains .chip-btn { display: inline-flex; align-items: center; text-decoration: none; min-height: 40px; }

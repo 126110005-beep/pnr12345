@@ -117,3 +117,14 @@
   }
   .hist-item { scroll-snap-align: start; }
 }
+
+/* Journey date, HO quota, quota form and past journeys */
+.hist-date { color: #e8c878; font-size: 13px; font-weight: 800; }
+.hist-ho, .hist-form, .hist-changed { margin-top: 4px; font-size: 12px; font-weight: 700; }
+.hist-ho { color: #9fe3bf; }
+.hist-form { color: #d5deee; }
+.hist-changed { color: #ffd27a; }
+.hist-check { white-space: nowrap; }
+.hist-past { margin-top: 10px; }
+.hist-past > summary { width: fit-content; padding: 12px 0; color: #e0e7f2; font-size: 13px; font-weight: 700; cursor: pointer; }
+.hist-past > summary:focus-visible { outline: 3px solid #e8c878; outline-offset: 2px; }

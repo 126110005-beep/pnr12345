@@ -129,6 +129,15 @@
   "This train has reached its last station.": "यह ट्रेन अपने अंतिम स्टेशन पर पहुँच चुकी है।",
   "Recent search": "हाल की खोज",
   "Train number or name": "ट्रेन नंबर या नाम",
+  "All confirmed": "सभी कन्फ़र्म",
+  "Saved": "सहेजा गया",
+  "Check all upcoming": "आने वाली सभी जाँचें",
+  "Journey date not known": "यात्रा की तारीख पता नहीं",
+  "Quota form made": "कोटा फ़ॉर्म बनाया गया:",
+  "Quota form filled": "कोटा फ़ॉर्म भरा हुआ है",
+  "Status changed": "स्थिति बदली है",
+  "Confirmed in HO quota": "HO कोटा में कन्फ़र्म",
+  "In HO quota, not confirmed yet": "HO कोटा में, अभी कन्फ़र्म नहीं",
   "Saved PNRs": "सहेजे गए PNR",
   "Export": "निर्यात",
   "Import": "आयात",
@@ -317,6 +326,12 @@
     if ((m = /^Passenger (\d+): HO quota; current status unavailable$/.exec(key))) return `यात्री ${m[1]}: HO कोटा; वर्तमान स्थिति उपलब्ध नहीं`;
     if ((m = /^Your position is exact to about (\d+) m\. Your train may stop up to about (\d+) m from this spot\.$/.exec(key))) return `आपकी जगह लगभग ${m[1]} मीटर तक सही है। ट्रेन इस जगह से लगभग ${m[2]} मीटर तक आगे-पीछे रुक सकती है।`;
     if ((m = /^The trains differ in length, so this could be about (\d+) coach(?:es)? off\.$/.exec(key))) return `दोनों ट्रेनों की लंबाई अलग है, इसलिए यह जगह लगभग ${m[1]} कोच आगे-पीछे हो सकती है।`;
+    if ((m = /^Stop \((\d+) of (\d+)\)$/.exec(key))) return `रोकें (${m[2]} में से ${m[1]})`;
+    if ((m = /^Past journeys \((\d+)\)$/.exec(key))) return `पुरानी यात्राएँ (${m[1]})`;
+    if ((m = /^HO quota: (\d+) of (\d+) confirmed$/.exec(key))) return `HO कोटा: ${m[2]} में से ${m[1]} कन्फ़र्म`;
+    if ((m = /^Checked (\d+) PNRs?\. (?:(\d+) changed|No changes)\.(?: (\d+) could not be checked\.)?( Too many lookups: wait a minute, then check again\.)?$/.exec(key))) {
+      return `${m[1]} PNR जाँचे गए। ${m[2] ? `${m[2]} में बदलाव हुआ।` : 'कोई बदलाव नहीं।'}${m[3] ? ` ${m[3]} की जाँच नहीं हो सकी।` : ''}${m[4] ? ' बहुत ज़्यादा जाँचें हुईं: एक मिनट रुककर फिर जाँचें।' : ''}`;
+    }
     if ((m = /^(\d+) days left$/.exec(key))) return `${m[1]} दिन बाकी`;
     if ((m = /^(\d+) h (\d+) min left$/.exec(key))) return `${m[1]} घंटे ${m[2]} मिनट बाकी`;
     if ((m = /^(\d+) min left$/.exec(key))) return `${m[1]} मिनट बाकी`;

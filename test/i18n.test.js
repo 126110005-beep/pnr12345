@@ -57,6 +57,14 @@ test('every message on the deadline and coach cards has a Hindi entry', () => {
   messages.forEach(text => assert.ok(translateText(text) || dict[`@${text}`], `"${text}" has no Hindi`));
 });
 
+test('the saved PNR list has Hindi', () => {
+  for (const text of ['All confirmed', 'Saved', 'Check all upcoming', 'Journey date not known', 'Quota form made', 'Quota form filled', 'Status changed',
+    'Confirmed in HO quota', 'In HO quota, not confirmed yet', 'HO quota: 1 of 2 confirmed', 'Stop (2 of 5)', 'Past journeys (3)', 'Today', 'Tomorrow',
+    'Checked 1 PNR. No changes.', 'Checked 5 PNRs. 2 changed. 1 could not be checked. Too many lookups: wait a minute, then check again.']) {
+    assert.ok(translateText(text), `"${text}" has no Hindi`);
+  }
+});
+
 test('the used-up reading message has Hindi', () => {
   assert.ok(translateText('Online reading has reached its limit for today. Type the PNR from your picture.'));
 });

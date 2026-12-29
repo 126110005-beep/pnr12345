@@ -285,6 +285,7 @@
       if (!validateAll()) return;
       say('In the print dialog choose "Save as PDF".');
       window.print();
+      markFormMade();
     });
   }
 
