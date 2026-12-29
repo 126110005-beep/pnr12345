@@ -28,7 +28,7 @@ function openForm({ saved = {}, fetch = noSchedule } = {}) {
   const element = () => ({
     value: '', textContent: '', disabled: false, attributes: {},
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-    setAttribute() {}, removeAttribute() {}, querySelector: () => element(), querySelectorAll: () => [],
+    setAttribute() {}, removeAttribute() {}, replaceChildren() {}, append() {}, addEventListener() {}, dispatchEvent() {}, querySelector: () => element(), querySelectorAll: () => [],
   });
   const $ = id => {
     if (!elements.has(id)) elements.set(id, element());
@@ -41,14 +41,14 @@ function openForm({ saved = {}, fetch = noSchedule } = {}) {
     render() {},
   };
   const form = { querySelectorAll: () => [], dispatchEvent() {} };
-  const api = new Function('$', 'form', 'fetch', 'PnrHistory', 'AppIcons', 'window', 'Event', 'StationMatch', 'SavedRules',
+  const api = new Function('$', 'form', 'fetch', 'PnrHistory', 'AppIcons', 'window', 'Event', 'StationMatch', 'SavedRules', 'document',
     `${definitions}
     const rowOf = () => ({ querySelector: () => ({ textContent: '', classList: { toggle() {} } }), classList: { add() {}, contains: () => false } });
     const check = () => true, refreshPairedFields = () => {}, fitAllInputText = () => {}, fitInputText = () => {};
     const loadStations = async () => {}, loadStationSuggestionsIfPresent = () => {}, say = () => {};
     ${filling}
     return { applyApi, fetchPnr, loadPnr, snapshot };`)(
-    $, form, fetch, PnrHistory, { setLabel() {} }, { addEventListener() {} }, class {}, require('../public/station-match'), require('../public/saved-rules'));
+    $, form, fetch, PnrHistory, { setLabel() {} }, { addEventListener() {} }, class {}, require('../public/station-match'), require('../public/saved-rules'), { createElement: element });
   return { ...api, $, store };
 }
 
@@ -179,4 +179,7 @@ test('berths leave out a passenger who was moved to a new PNR', () => {
   const page = openForm();
   page.applyApi({ ...ticket, newPnrs: ['2345678901'], passengers: [{ currentStatus: 'WL/36' }, { currentStatus: 'RELD/0' }] });
   assert.equal(String(page.$('berths').value), '1');
+  assert.equal(page.$('movedNote').hidden, false); // said on every step, not only beside the PNR box
+  page.applyApi(ticket);
+  assert.equal(page.$('movedNote').hidden, true);
 });

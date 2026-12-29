@@ -144,16 +144,16 @@
   waiting.className = 'waiting-status';
   waiting.hidden = true;
   let ticket = null;
-  function waitingRows(passengers) {
+  function waitingRows(passengers, newPnrs = []) {
     return (passengers || []).map((p, i) => ({
       number: String(p.number || i + 1),
       booking: p.bookingStatus || '\u2014',
-      current: p.currentStatus || '\u2014',
+      current: (p.currentStatus || '\u2014') + (/^\s*REL(D|EASED)?\b/i.test(p.currentStatus || '') && newPnrs.length ? ` \u2192 PNR ${newPnrs.join(', ')}` : ''),
       waitlisted: /WL/i.test(p.currentStatus || ''),
     }));
   }
   function renderWaiting() {
-    const rows = ticket && ticket.pnr === valueOf('pnr') ? waitingRows(ticket.passengers) : [];
+    const rows = ticket && ticket.pnr === valueOf('pnr') ? waitingRows(ticket.passengers, ticket.newPnrs) : [];
     waiting.hidden = !rows.length;
     waiting.replaceChildren();
     if (!rows.length) return;
@@ -199,7 +199,7 @@
   const originalApplyApi = applyApi;
   applyApi = d => {
     originalApplyApi(d);
-    ticket = { pnr: valueOf('pnr'), passengers: d.passengers };
+    ticket = { pnr: valueOf('pnr'), passengers: d.passengers, newPnrs: d.newPnrs };
     renderPreview();
     fetched = {};
     TICKET_FIELDS.forEach(id => { fetched[id] = valueOf(id); });

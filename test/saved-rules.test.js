@@ -117,3 +117,11 @@ test('a passenger moved to a new PNR is named, and not counted on the old one', 
   assert.equal(rules.hoStatus({ api }), 'Confirmed in HO quota');
   assert.equal(require('../public/journey-rules').passengersOf(api).length, 1);
 });
+
+test('a moved passenger is followed to the new PNR wherever a status is written in one line', () => {
+  const ticket = { newPnrs: ['2345678901'] };
+  assert.equal(rules.currentText(ticket, { currentStatus: 'WL/36' }), 'WL/36');
+  assert.equal(rules.currentText(ticket, { currentStatus: 'RELD/0' }), 'RELD/0 → PNR 2345678901');
+  assert.equal(rules.currentText({ ...ticket, newTickets: { 2345678901: { passengers: [{ currentStatus: 'CNF/S2/16/SU' }] } } }, { currentStatus: 'RELD/0' }), 'RELD/0 → CNF/S2/16/SU');
+  assert.equal(rules.currentText({}, { currentStatus: 'RELD/0' }), 'RELD/0');
+});

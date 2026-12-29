@@ -51,7 +51,7 @@ function renderStatusHistory(pnr) {
     const item = document.createElement('li');
     const status = [
       snapshot.chartStatus,
-      ...(snapshot.passengers || []).map(p => `Passenger ${p.number}: ${p.currentStatus || p.bookingStatus || 'Unknown'}`),
+      ...(snapshot.passengers || []).map(p => `Passenger ${p.number}: ${p.currentStatus || p.bookingStatus || 'Unknown'}${SavedRules.isReleased(p) ? ' (released from this PNR)' : ''}`),
     ].filter(Boolean).join(' · ') || 'Status recorded';
     item.appendChild(document.createTextNode(status));
     const time = document.createElement('time');
@@ -141,7 +141,8 @@ function shareText(d, passengerName, mobileNumber) {
   const sameValue = (first, second) =>
     !!first && !!second && first.trim().toUpperCase() === second.trim().toUpperCase();
   const passengers = Array.isArray(d.passengers) ? d.passengers : [];
-  const berthCount = passengers.length;
+  const moved = passengers.filter(SavedRules.isReleased);
+  const berthCount = passengers.length - moved.length || passengers.length;
   const classCode = String(d.travelClass || '').trim().toUpperCase().replace(/[\s-]/g, '');
   const classNames = {
     '1A': '1st AC', '1AC': '1st AC',
@@ -181,11 +182,19 @@ function shareText(d, passengerName, mobileNumber) {
   const travelDateLine = travellingDate && !sameValue(travellingDate, boardingDate)
     ? `*Travel date:* ${travellingDate}`
     : '';
+  // Where the passengers went who are no longer on this PNR.
+  const movedLines = moved.length ? (d.newPnrs || []).map(pnr => {
+    const ticket = (d.newTickets || {})[pnr];
+    const statuses = ticket && (ticket.passengers || []).map(p => display(p.currentStatus)).filter(Boolean).join(', ');
+    const code = ticket && display(ticket.travelClass).toUpperCase();
+    return `*Moved to new PNR (${moved.length}):* ${[pnr, statuses, code && (classNames[code] || code)].filter(Boolean).join(' · ')}`;
+  }).join('\n') : '';
   const mobileLine = display(mobileNumber) && `*Mobile:* ${display(mobileNumber)}`;
   return [
     heading,
     stationLines.join('\n'),
     travelDateLine,
+    movedLines,
     mobileLine,
   ].filter(Boolean).join('\n\n');
 }
@@ -322,7 +331,10 @@ async function downloadStatusImage(shareInstead = false) {
     context.fillText(String(passenger.number || index + 1), 64, y + 43);
     context.fillText(passenger.bookingStatus || '-', 130, y + 43);
     context.fillText(passenger.quota || '-', 470, y + 43);
-    context.fillText(passenger.currentStatus || '-', 650, y + 43);
+    // A moved passenger has a second line with the new PNR.
+    const isMoved = SavedRules.isReleased(passenger) && (d.newPnrs || []).length > 0;
+    context.fillText(isMoved ? SavedRules.currentText(d, passenger) : passenger.currentStatus || '-', 650, y + (isMoved ? 30 : 43), 290);
+    if (isMoved) context.fillText(`New PNR ${d.newPnrs.join(', ')}`, 650, y + 55, 290);
   });
 
   if (!passengers.length) {
@@ -480,7 +492,7 @@ function renderJourneyTimeline(d) {
   const passengers = d.passengers || [];
   $('timelineJourney').textContent = d.journeyDate || 'Date unavailable';
   $('timelineBooking').textContent = passengers.map(p => p.bookingStatus).filter(Boolean).join(', ') || 'Status unavailable';
-  $('timelineCurrent').textContent = passengers.map(p => p.currentStatus || p.bookingStatus).filter(Boolean).join(', ') || 'Status unavailable';
+  $('timelineCurrent').textContent = passengers.map(p => SavedRules.currentText(d, p)).filter(Boolean).join(', ') || 'Status unavailable';
   $('timelineChart').textContent = d.chartStatus || 'Unknown';
 }
 
@@ -626,6 +638,10 @@ function renderMoved(d) {
     if (!box.isConnected) return; // another PNR is on screen now
     details.replaceChildren();
     fillMovedRows(pnr, ticket);
+    if (ticket) {
+      d.newTickets = { ...d.newTickets, [pnr]: ticket }; // for the timeline, WhatsApp text and image
+      renderJourneyTimeline(d);
+    }
     if (!ticket) return void add(details, 'p', 'Its status could not be loaded now. Open it to try again.');
     (ticket.passengers || []).forEach(p => {
       const line = add(details, 'p', '');

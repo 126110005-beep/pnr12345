@@ -201,6 +201,10 @@
   "Quota form": "कोटा फ़ॉर्म",
   "Fill the emergency quota form from this ticket.": "इस टिकट से आपातकालीन कोटा फ़ॉर्म भरें।",
   "Nothing was received. Share the ticket again, or open a page below.": "कुछ प्राप्त नहीं हुआ। टिकट दोबारा शेयर करें, या नीचे से पेज खोलें।",
+  "This form is only for those still on this PNR.": "यह फ़ॉर्म केवल उनके लिए है जो इस PNR पर बचे हैं।",
+  "Nobody is left on this PNR. Use the new PNR for the form.": "इस PNR पर कोई यात्री नहीं बचा। फ़ॉर्म के लिए नया PNR इस्तेमाल करें।",
+  "Nobody is left on this PNR.": "इस PNR पर कोई यात्री नहीं बचा।",
+  "Use the new PNR": "नया PNR इस्तेमाल करें",
   "Turn off alerts": "सूचना बंद करें",
   "Get an alert when the status changes": "स्थिति बदलने पर सूचना पाएँ",
   "It reaches this phone even when the app is closed or the phone is locked, usually within 30 minutes of a change.": "ऐप बंद या फ़ोन लॉक होने पर भी सूचना इस फ़ोन पर आएगी, आमतौर पर बदलाव के 30 मिनट के अंदर।",
@@ -379,9 +383,7 @@
     if ((m = /^(\d+) (moved to a new|released from this) PNR$/.exec(key))) return m[2].startsWith('moved') ? `${m[1]} नए PNR में` : `${m[1]} इस PNR से हटाए गए`;
     if ((m = /^Passenger (\d+): (moved to a new|released from this) PNR$/.exec(key))) return m[2].startsWith('moved') ? `यात्री ${m[1]}: नए PNR में भेजा गया` : `यात्री ${m[1]}: इस PNR से हटाया गया`;
     if ((m = /^(Class|Train|Date|Boarding): (\S+) \(was (\S+)\)$/.exec(key))) return `${{ Class: 'श्रेणी', Train: 'ट्रेन', Date: 'तारीख', Boarding: 'चढ़ने का स्टेशन' }[m[1]]}: ${m[2]} (पहले ${m[3]})`;
-    if ((m = /^(Filled from PNR status\. .+ then check everything\.) (\d+) moved to a new PNR: ([\d, ]+)\. Berths counts only those still on this PNR\.$/.exec(key))) {
-      return `${DICT[m[1]] || m[1]} ${m[2]} यात्री नए PNR में: ${m[3]}। बर्थ में केवल वे गिने गए हैं जो इस PNR पर हैं।`;
-    }
+    if ((m = /^PNR (\d{10}): (.+) · Class (\S+)$/.exec(key))) return `PNR ${m[1]}: ${m[2]} · श्रेणी ${m[3]}`;
     const KIND = { cabin: 'केबिन', coupe: 'कूपे' };
     if ((m = /^(Coupe|Cabin) ([A-H]) \((\d) berths\)$/.exec(key))) return `${KIND[m[1].toLowerCase()]} ${m[2]} (${m[3]} बर्थ)`;
     if ((m = /^Compartment ([A-H]): (cabin|coupe) \((\d) berths\) in newer coaches, (cabin|coupe) \((\d) berths\) in older ones$/.exec(key))) {

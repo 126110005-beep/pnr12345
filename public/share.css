@@ -20,3 +20,8 @@
 .share-option:focus-visible { outline: 3px solid #d0aa62; outline-offset: 3px; }
 @media (hover: hover) { .share-option:hover { background: #fff6e2; } }
 @media (min-width: 700px) { .share-options { grid-template-columns: 1fr 1fr; } }
+
+/* On the form: passengers who were moved to a new PNR. */
+.moved-note { border-left: 4px solid #8fb0f5; }
+.moved-note p { margin: 6px 0 0; }
+.moved-note .share-choice { min-height: 44px; }

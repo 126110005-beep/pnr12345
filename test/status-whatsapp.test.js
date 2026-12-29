@@ -9,7 +9,7 @@ const formatterEnd = source.indexOf('\nfunction downloadStatusImageBlob', format
 assert.ok(formatterStart >= 0 && formatterEnd > formatterStart, 'WhatsApp formatter functions must be present');
 
 function createFormatters(fetchImplementation = fetch) {
-  return new Function('fetch', 'StationMatch', `${source.slice(formatterStart, formatterEnd)}\nreturn { shareText, shareTextForJourney };`)(fetchImplementation, require('../public/station-match'));
+  return new Function('fetch', 'StationMatch', 'SavedRules', `${source.slice(formatterStart, formatterEnd)}\nreturn { shareText, shareTextForJourney };`)(fetchImplementation, require('../public/station-match'), require('../public/saved-rules'));
 }
 
 const originDetails = {
@@ -127,4 +127,14 @@ test('WhatsApp journey sharing fetches codes for each unique station', async () 
   assert.ok(text.includes('*Boarding:* Bhusaval · 27.12.26 · 21:00\n_CR | BSL_'));
   assert.ok(text.includes('*To:* Ahmedabad\n_WR | ADI_'));
   assert.doesNotMatch(text, /Zone:|Division:|NORTHERN RAILWAY|CENTRAL RAILWAY|WESTERN RAILWAY|BHUSAVAL/);
+});
+
+test('the WhatsApp summary leaves a moved passenger out of the berths and says where they are', () => {
+  const { shareText } = createFormatters();
+  const ticket = { pnr: '1234567890', travelClass: '3A', newPnrs: ['2345678901'], passengers: [{ currentStatus: 'WL/36' }, { currentStatus: 'RELD/0' }] };
+  assert.match(shareText(ticket), /No\. of berths:\* 1\n?/);
+  assert.match(shareText(ticket), /\*Moved to new PNR \(1\):\* 2345678901$/); // before its status has loaded
+  const loaded = { ...ticket, newTickets: { 2345678901: { travelClass: 'SL', passengers: [{ currentStatus: 'CNF/S2/16/SU' }] } } };
+  assert.match(shareText(loaded), /\*Moved to new PNR \(1\):\* 2345678901 · CNF\/S2\/16\/SU · Sleeper$/);
+  assert.doesNotMatch(shareText({ ...ticket, passengers: [{ currentStatus: 'WL/36' }] }), /Moved/);
 });

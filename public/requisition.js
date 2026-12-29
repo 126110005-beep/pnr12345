@@ -438,6 +438,7 @@ function applyApi(d) {
   setApiVal('from', boardingStation(d));
   setApiVal('to', formatStation(d.to, d.toName));
   ['from', 'to'].forEach(loadStationSuggestionsIfPresent);
+  showMoved(d);
   // A passenger moved to a new PNR needs no berth on this one.
   const staying = (d.passengers || []).filter(p => !SavedRules.isReleased(p));
   if (staying.length || (d.passengers || []).length) setVal('berths', staying.length || d.passengers.length);
@@ -489,11 +490,41 @@ function pnrHint(text, ok) {
   hint.classList.toggle('ok', !!ok);
 }
 
-// Tells whoever fills the form that some passengers are on another PNR now.
-function movedHint(d) {
-  const moved = (d.passengers || []).filter(SavedRules.isReleased).length;
-  if (!moved || !(d.newPnrs || []).length) return '';
-  return ` ${moved} moved to a new PNR: ${d.newPnrs.join(', ')}. Berths counts only those still on this PNR.`;
+// Shown on every step of the form when passengers were moved to a new PNR: where they are now,
+// and a way to use that PNR instead. `d` is null when the form is cleared.
+function showMoved(d) {
+  const box = $('movedNote');
+  const moved = ((d && d.passengers) || []).filter(SavedRules.isReleased).length;
+  const pnrs = (d && d.newPnrs) || [];
+  box.hidden = !moved;
+  if (!moved) return;
+  const add = (tag, text) => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    box.append(element);
+    return element;
+  };
+  box.replaceChildren();
+  const what = pnrs.length ? 'moved to a new PNR' : 'released from this PNR';
+  add('strong', moved === 1 ? `1 passenger was ${what}` : `${moved} passengers were ${what}`);
+  add('p', moved < d.passengers.length ? 'This form is only for those still on this PNR.'
+    : pnrs.length ? 'Nobody is left on this PNR. Use the new PNR for the form.' : 'Nobody is left on this PNR.');
+  pnrs.forEach(async pnr => {
+    const line = add('p', `PNR ${pnr}`);
+    const button = add('button', 'Use the new PNR');
+    button.type = 'button';
+    button.className = 'share-choice';
+    button.addEventListener('click', () => { $('pnr').value = pnr; $('pnr').dispatchEvent(new Event('input', { bubbles: true })); fetchPnr(); });
+    try {
+      const response = await fetch('/api/pnr/' + pnr);
+      if (!response.ok) return;
+      const ticket = await response.json();
+      line.textContent = [`PNR ${pnr}: ${(ticket.passengers || []).map(p => p.currentStatus).filter(Boolean).join(', ')}`,
+        ticket.travelClass && `Class ${ticket.travelClass}`].filter(Boolean).join(' · ');
+    } catch (error) {
+      console.error('Could not load the new PNR:', error); // its number is still shown
+    }
+  });
 }
 
 async function fetchPnr() {
@@ -529,7 +560,7 @@ async function fetchPnr() {
     pnrHint((d.mock
       ? 'Filled with sample data because the server is in mock mode (USE_MOCK=true).'
       : 'Filled from PNR status. Add the passenger name and mobile number, then check everything.')
-      + movedHint(d) + dateWarning, !dateWarning);
+      + dateWarning, !dateWarning);
     return true;
   } catch (err) {
     if (!isCurrent()) return;
@@ -991,6 +1022,7 @@ $('reset').addEventListener('click', () => {
   const filledIn = FIELDS.some(id => SIGNER[id] === undefined && $(id).value.trim());
   if (filledIn && !confirm('Clear this form? PNRs already saved in this browser stay saved.')) return;
   fillRun += 1; // a lookup still running must not refill the cleared form
+  showMoved(null);
   FIELDS.forEach(id => {
     if (SIGNER[id] === undefined) $(id).value = '';
     $(id).removeAttribute('aria-invalid');
@@ -1053,7 +1085,10 @@ showHistory();
 // A new PNR is saved straight away.
 $('pnr').addEventListener('input', e => {
   const v = e.target.value = e.target.value.replace(/\D/g, '');
-  if (v !== lastPnr) fillRun += 1; // a lookup still running belongs to the previous PNR
+  if (v !== lastPnr) {
+    fillRun += 1; // a lookup still running belongs to the previous PNR
+    showMoved(null);
+  }
   if (v.length < 10) { lastPnr = ''; return; }
   if (v === lastPnr) return;
   lastPnr = v;

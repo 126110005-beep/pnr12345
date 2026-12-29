@@ -18,3 +18,8 @@ test('the preview lists each passenger status and marks the waitlisted ones', ()
 test('ticket status stays out of the printed form and its image', () => {
   assert.doesNotMatch(read('requisition.js'), /waitingRows|waiting-status|Waiting status/);
 });
+
+test('the preview says which PNR a moved passenger is on', () => {
+  const rows = waitingRows([{ currentStatus: 'WL/36' }, { currentStatus: 'RELD/0' }], ['2345678901']);
+  assert.deepStrictEqual(rows.map(r => r.current), ['WL/36', 'RELD/0 → PNR 2345678901']);
+});

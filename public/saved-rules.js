@@ -52,6 +52,18 @@
   // RELD: no longer on this PNR, usually because the railway moved the passenger to a new one.
   const isReleased = p => /^\s*REL(?:D|EASED)?\b/i.test((p && p.currentStatus) || '');
 
+  // A passenger's status in one line. For one who was moved it also says where to: the new PNR's
+  // statuses once they are loaded (kept in `newTickets`), and its number until then.
+  function currentText(ticket, passenger) {
+    const status = (passenger && (passenger.currentStatus || passenger.bookingStatus)) || '';
+    if (!isReleased(passenger)) return status;
+    const places = (ticket.newPnrs || []).map(pnr => {
+      const moved = (ticket.newTickets || {})[pnr];
+      return (moved && (moved.passengers || []).map(p => p.currentStatus).filter(Boolean).join(', ')) || `PNR ${pnr}`;
+    });
+    return places.length ? `${status} \u2192 ${places.join(', ')}` : status;
+  }
+
   // "1 moved to a new PNR" for a saved ticket, or ''.
   function movedText(entry) {
     const { passengers = [], newPnrs = [] } = entry.api || {};
@@ -115,5 +127,5 @@
     return parts.join(' ');
   }
 
-  return { PAUSE_MS, dayNumber, today, journeyDay, arrange, trim, isReleased, movedText, hoStatus, formState, checkAll, summary };
+  return { PAUSE_MS, dayNumber, today, journeyDay, arrange, trim, isReleased, currentText, movedText, hoStatus, formState, checkAll, summary };
 });
