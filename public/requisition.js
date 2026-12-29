@@ -470,7 +470,7 @@ async function fillOriginDateFromSchedule(d, isCurrent = () => true) {
   if (!boardingDate || !boardingCode) return !!originStop.StationCode;
 
   const originDay = Number(originStop.Day);
-  const boardingStop = stations.find(stop => String(stop.StationCode || '').toUpperCase() === boardingCode);
+  const boardingStop = StationMatch.boardingStop(stations, d);
   const boardingDay = Number(boardingStop && boardingStop.Day);
   if (!Number.isInteger(originDay) || !Number.isInteger(boardingDay) || boardingDay < originDay) return false;
 

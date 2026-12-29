@@ -9,7 +9,7 @@ const formatterEnd = source.indexOf('\nfunction downloadStatusImageBlob', format
 assert.ok(formatterStart >= 0 && formatterEnd > formatterStart, 'WhatsApp formatter functions must be present');
 
 function createFormatters(fetchImplementation = fetch) {
-  return new Function('fetch', `${source.slice(formatterStart, formatterEnd)}\nreturn { shareText, shareTextForJourney };`)(fetchImplementation);
+  return new Function('fetch', 'StationMatch', `${source.slice(formatterStart, formatterEnd)}\nreturn { shareText, shareTextForJourney };`)(fetchImplementation, require('../public/station-match'));
 }
 
 const originDetails = {

@@ -391,7 +391,7 @@ const JourneyCards = (() => {
       add(box, 'p', 'Coach order appears on the day of travel.');
       return;
     }
-    const station = String(booking.boarding || booking.from || '').toUpperCase();
+    const station = trip.boardingCode;
     const message = add(box, 'p', 'Loading coach order...');
     const { order, from, left, near } = await orderFor(booking.trainNumber, station, trip.originDate);
     const stops = await routeOf(booking.trainNumber);

@@ -7,9 +7,9 @@
 //   summary says 9 to 18 hours. The card shows the range that covers both.
 // - Quota cut-offs: South Central Railway's published procedure. Other zones are not known.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.JourneyRules = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./station-match'));
+  else root.JourneyRules = factory(root.StationMatch);
+})(typeof self !== 'undefined' ? self : this, function (StationMatch) {
   const HOUR = 60 * 60 * 1000;
   const IST = 5.5 * HOUR;
   const code = value => String(value || '').trim().toUpperCase();
@@ -33,7 +33,7 @@
   // When the train leaves its first station and the ticket's first station.
   function tripTimes(stops, booking) {
     const find = value => (stops || []).find(stop => code(stop.StationCode) === code(value));
-    const boarding = find(booking.boarding || booking.from);
+    const boarding = StationMatch.boardingStop(stops, booking);
     const from = find(booking.from) || boarding;
     const origin = (stops || [])[0];
     const boardingDate = booking.boardingDate || booking.journeyDate;
@@ -42,6 +42,7 @@
     const leaves = stop => instant(addDays(originDate, Number(stop.Day) - Number(origin.Day)), stop.STD);
     const trip = {
       originCode: code(origin.StationCode), originDate, originTime: origin.STD,
+      boardingCode: code(boarding.StationCode), // as the timetable and station board know it
       originDeparture: leaves(origin), ticketDeparture: leaves(from), boardingDeparture: leaves(boarding),
     };
     return trip.originDeparture === null || trip.ticketDeparture === null ? null : trip;

@@ -210,7 +210,7 @@ async function shareTextForJourney(d, passengerName, mobileNumber) {
   const originCode = String(origin.StationCode).trim().toUpperCase();
   const boardingCode = String(d.boarding || d.from || '').trim().toUpperCase();
   const destinationCode = String(d.to || '').trim().toUpperCase();
-  const boarding = stops.find(stop => String(stop.StationCode || '').trim().toUpperCase() === boardingCode);
+  const boarding = StationMatch.boardingStop(stops, d);
   const boardingDate = d.boardingDate || d.journeyDate;
   const originDay = Number(origin.Day);
   const boardingDay = Number(boarding && boarding.Day);

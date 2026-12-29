@@ -41,14 +41,14 @@ function openForm({ saved = {}, fetch = noSchedule } = {}) {
     render() {},
   };
   const form = { querySelectorAll: () => [], dispatchEvent() {} };
-  const api = new Function('$', 'form', 'fetch', 'PnrHistory', 'AppIcons', 'window', 'Event',
+  const api = new Function('$', 'form', 'fetch', 'PnrHistory', 'AppIcons', 'window', 'Event', 'StationMatch',
     `${definitions}
     const rowOf = () => ({ querySelector: () => ({ textContent: '', classList: { toggle() {} } }), classList: { add() {}, contains: () => false } });
     const check = () => true, refreshPairedFields = () => {}, fitAllInputText = () => {}, fitInputText = () => {};
     const loadStations = async () => {}, loadStationSuggestionsIfPresent = () => {}, say = () => {};
     ${filling}
     return { applyApi, fetchPnr, loadPnr, snapshot };`)(
-    $, form, fetch, PnrHistory, { setLabel() {} }, { addEventListener() {} }, class {});
+    $, form, fetch, PnrHistory, { setLabel() {} }, { addEventListener() {} }, class {}, require('../public/station-match'));
   return { ...api, $, store };
 }
 
@@ -160,4 +160,17 @@ test('a journey date that has passed warns but does not block the form', () => {
   assert.equal(warning('boardingDate', '05-01-2027', '05-01-2027'), ''); // today is fine
   assert.equal(warning('boardingDate', '03-01-2027', '06-01-2027'), ''); // started earlier, boarding later
   assert.equal(warning('train', '01-01-2020', '01-01-2020'), '');
+});
+
+test('the starting date is found when the timetable uses another code for the boarding station', async () => {
+  const booking = { trainNumber: '14312', from: 'CLDY', fromName: 'CHANDLODIYA', boarding: 'CLDY', boardingName: 'CHANDLODIYA',
+    to: 'AII', toName: 'AJMER JN', journeyDate: '30-12-2026', boardingTime: '22:21', passengers: [{}] };
+  const stations = [
+    { StationCode: 'BHUJ', StationName: 'BHUJ', Day: 1, STD: '16:15' },
+    { StationCode: 'CBCC', StationName: 'CHANDLODIYA B CABIN', Day: 1, STD: '22:21' },
+  ];
+  const page = openForm({ fetch: async url => reply(String(url).includes('/api/pnr/') ? booking : { data: { stations } }) });
+  page.$('pnr').value = '1234567890';
+  assert.equal(await page.fetchPnr(), true);
+  assert.equal(page.$('originDate').value, '30-12-2026');
 });

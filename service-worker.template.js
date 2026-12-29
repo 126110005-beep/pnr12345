@@ -15,6 +15,7 @@ const APP_ASSETS = [
   '/requisition.css',
   '/history.css',
   '/status.js',
+  '/station-match.js',
   '/journey-rules.js',
   '/platform-map.js',
   '/platform-guide.js',
