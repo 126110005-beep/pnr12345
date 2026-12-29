@@ -438,7 +438,9 @@ function applyApi(d) {
   setApiVal('from', boardingStation(d));
   setApiVal('to', formatStation(d.to, d.toName));
   ['from', 'to'].forEach(loadStationSuggestionsIfPresent);
-  if (d.passengers && d.passengers.length) setVal('berths', d.passengers.length);
+  // A passenger moved to a new PNR needs no berth on this one.
+  const staying = (d.passengers || []).filter(p => !SavedRules.isReleased(p));
+  if (staying.length || (d.passengers || []).length) setVal('berths', staying.length || d.passengers.length);
   refreshPairedFields();
   fitAllInputText();
 }
@@ -487,6 +489,13 @@ function pnrHint(text, ok) {
   hint.classList.toggle('ok', !!ok);
 }
 
+// Tells whoever fills the form that some passengers are on another PNR now.
+function movedHint(d) {
+  const moved = (d.passengers || []).filter(SavedRules.isReleased).length;
+  if (!moved || !(d.newPnrs || []).length) return '';
+  return ` ${moved} moved to a new PNR: ${d.newPnrs.join(', ')}. Berths counts only those still on this PNR.`;
+}
+
 async function fetchPnr() {
   const pnr = $('pnr').value.trim();
   if (!check('pnr') || !pnr) return false;
@@ -520,7 +529,7 @@ async function fetchPnr() {
     pnrHint((d.mock
       ? 'Filled with sample data because the server is in mock mode (USE_MOCK=true).'
       : 'Filled from PNR status. Add the passenger name and mobile number, then check everything.')
-      + dateWarning, !dateWarning);
+      + movedHint(d) + dateWarning, !dateWarning);
     return true;
   } catch (err) {
     if (!isCurrent()) return;

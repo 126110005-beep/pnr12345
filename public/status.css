@@ -118,6 +118,11 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: 
 .quota-status { margin: 0 20px 16px; padding: 10px 12px; color: var(--ink); background: #fff4d6; border-left: 4px solid var(--brass); border-radius: 8px; }
 .quota-status h2 { margin: 0 0 3px; color: var(--navy); font-size: 13px; }
 .quota-status ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
+.moved-card { background: #eef3fd; border-color: #b9caf0; }
+.moved-ticket { margin-top: 10px; padding-top: 10px; border-top: 1px solid #b9caf0; }
+.moved-pnr { color: var(--navy); font-size: 17px; letter-spacing: 0.04em; }
+.moved-word { margin-left: 8px; color: var(--navy); font-weight: 700; }
+.moved-change { color: #7a4b00; font-weight: 700; }
 .compartment { display: block; margin-bottom: 6px; color: var(--navy); font-size: 13px; line-height: 1.4; }
 .status-explanation { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .status-guide { padding: 0 20px 14px; color: var(--ink); }

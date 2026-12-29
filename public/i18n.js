@@ -184,6 +184,16 @@
   "Refresh status": "स्थिति ताज़ा करें",
   "Alert me while this page is open": "यह पेज खुला रहने तक सूचना दें",
   "Cabin or coupe is worked out from published First AC layouts. Check the letter on the compartment door.": "केबिन या कूपे की जानकारी फ़र्स्ट AC के प्रकाशित नक्शों से निकाली गई है। कम्पार्टमेंट के दरवाज़े पर लिखा अक्षर देख लें।",
+  "Released from this PNR, usually because the passenger was moved to a new one.": "इस PNR से हटाया गया, आमतौर पर इसलिए कि यात्री को नए PNR में भेज दिया गया है।",
+  "1 passenger was released from this PNR": "1 यात्री को इस PNR से हटाया गया",
+  "1 passenger was moved to a new PNR": "1 यात्री को नए PNR में भेजा गया",
+  "The railway has given a new PNR for this ticket": "रेलवे ने इस टिकट के लिए नया PNR दिया है",
+  "The railway has not given a new PNR for them. Check your SMS messages, or ask at the ticket office or on 139.": "रेलवे ने उनके लिए नया PNR नहीं दिया है। अपने SMS देखें, या टिकट काउंटर या 139 पर पूछें।",
+  "Loading its status...": "इसकी स्थिति लोड हो रही है...",
+  "Open this PNR": "यह PNR खोलें",
+  "Its status could not be loaded now. Open it to try again.": "इसकी स्थिति अभी लोड नहीं हो सकी। दोबारा कोशिश के लिए इसे खोलें।",
+  "The railway does not give names here, so make sure it is the right passenger. They travel on the new PNR.": "रेलवे यहाँ नाम नहीं देता, इसलिए देख लें कि यात्री सही है। उन्हें नए PNR पर यात्रा करनी है।",
+  "Confirmed": "कन्फ़र्म",
   "Turn off alerts": "सूचना बंद करें",
   "Get an alert when the status changes": "स्थिति बदलने पर सूचना पाएँ",
   "It reaches this phone even when the app is closed or the phone is locked, usually within 30 minutes of a change.": "ऐप बंद या फ़ोन लॉक होने पर भी सूचना इस फ़ोन पर आएगी, आमतौर पर बदलाव के 30 मिनट के अंदर।",
@@ -347,14 +357,21 @@
     let m;
     if ((m = /^Step (\d) of 5: (.+)$/.exec(key))) return `चरण ${m[1]}/5: ${STEPS[m[2]] || m[2]}`;
     if ((m = /^(\d+) passengers?$/i.exec(key))) return `${m[1]} यात्री`;
-    if ((m = /^(\d+) (confirmed|waitlisted|RAC|cancelled)$/i.exec(key))) {
-      const word = { confirmed: 'कन्फ़र्म', waitlisted: 'प्रतीक्षा सूची में', rac: 'RAC', cancelled: 'रद्द' }[m[2].toLowerCase()];
+    if ((m = /^(\d+) (confirmed|waitlisted|RAC|cancelled|released)$/i.exec(key))) {
+      const word = { confirmed: 'कन्फ़र्म', waitlisted: 'प्रतीक्षा सूची में', rac: 'RAC', cancelled: 'रद्द', released: 'हटाए गए' }[m[2].toLowerCase()];
       return `${m[1]} ${word}`;
     }
     if ((m = /^(Running|Arrived) (?:(\d+) h)? ?(?:(\d+) min)? ?late$/.exec(key))) {
       const hours = m[2] ? `${m[2]} घंटे ` : '';
       const mins = m[3] ? `${m[3]} मिनट ` : '';
       return `${hours}${mins}${m[1] === 'Arrived' ? 'देरी से पहुँची' : 'देरी से चल रही है'}`;
+    }
+    if ((m = /^(\d+) passengers were (moved to a new|released from this) PNR$/.exec(key))) return m[2].startsWith('moved') ? `${m[1]} यात्रियों को नए PNR में भेजा गया` : `${m[1]} यात्रियों को इस PNR से हटाया गया`;
+    if ((m = /^(\d+) (moved to a new|released from this) PNR$/.exec(key))) return m[2].startsWith('moved') ? `${m[1]} नए PNR में` : `${m[1]} इस PNR से हटाए गए`;
+    if ((m = /^Passenger (\d+): (moved to a new|released from this) PNR$/.exec(key))) return m[2].startsWith('moved') ? `यात्री ${m[1]}: नए PNR में भेजा गया` : `यात्री ${m[1]}: इस PNR से हटाया गया`;
+    if ((m = /^(Class|Train|Date|Boarding): (\S+) \(was (\S+)\)$/.exec(key))) return `${{ Class: 'श्रेणी', Train: 'ट्रेन', Date: 'तारीख', Boarding: 'चढ़ने का स्टेशन' }[m[1]]}: ${m[2]} (पहले ${m[3]})`;
+    if ((m = /^(Filled from PNR status\. .+ then check everything\.) (\d+) moved to a new PNR: ([\d, ]+)\. Berths counts only those still on this PNR\.$/.exec(key))) {
+      return `${DICT[m[1]] || m[1]} ${m[2]} यात्री नए PNR में: ${m[3]}। बर्थ में केवल वे गिने गए हैं जो इस PNR पर हैं।`;
     }
     const KIND = { cabin: 'केबिन', coupe: 'कूपे' };
     if ((m = /^(Coupe|Cabin) ([A-H]) \((\d) berths\)$/.exec(key))) return `${KIND[m[1].toLowerCase()]} ${m[2]} (${m[3]} बर्थ)`;

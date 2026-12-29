@@ -76,11 +76,11 @@ function snapshot(ticket) {
 const TEXT = {
   en: {
     confirmed: 'Confirmed', ho: 'Confirmed in HO quota', chart: 'Chart prepared', cancelled: 'Cancelled', rac: 'RAC',
-    changed: 'Status changed', passenger: 'Passenger', ending: 'PNR ending',
+    moved: 'Moved to a new PNR', released: 'Released from this PNR', newEnding: 'New PNR ending', changed: 'Status changed', passenger: 'Passenger', ending: 'PNR ending',
   },
   hi: {
     confirmed: 'कन्फ़र्म', ho: 'HO कोटे में कन्फ़र्म', chart: 'चार्ट बन गया', cancelled: 'रद्द', rac: 'RAC',
-    changed: 'स्थिति बदली', passenger: 'यात्री', ending: 'PNR के आखिरी अंक',
+    moved: 'नए PNR में भेजा गया', released: 'इस PNR से हटाया गया', newEnding: 'नए PNR के आखिरी अंक', changed: 'स्थिति बदली', passenger: 'यात्री', ending: 'PNR के आखिरी अंक',
   },
 };
 
@@ -88,10 +88,15 @@ const TEXT = {
 function describeChange(before, after, ticket, pnr, lang) {
   if (JSON.stringify(before) === JSON.stringify(after)) return null;
   const text = TEXT[lang] || TEXT.en;
-  const all = test => after.passengers.every(test);
+  const isReleased = ([status] = ['']) => /^REL(D|EASED)?\b/.test(status);
+  const staying = after.passengers.filter(p => !isReleased(p));
+  const all = test => staying.length > 0 && staying.every(test);
+  const newPnrs = ticket.newPnrs || [];
+  const released = after.passengers.some((p, i) => isReleased(p) && !isReleased(before.passengers[i]));
   const statusChanged = JSON.stringify(before.passengers) !== JSON.stringify(after.passengers);
   let headline = text.changed;
   if (!statusChanged) headline = text.chart;
+  else if (released) headline = newPnrs.length ? text.moved : text.released; // the most important news
   else if (all(([status, quota]) => /^(CNF|CONFIRMED)\b/.test(status) && quota === 'HO')) headline = text.ho;
   else if (all(([status]) => /^(CNF|CONFIRMED)\b/.test(status))) headline = text.confirmed;
   else if (all(([status]) => /^CAN/.test(status))) headline = text.cancelled;
@@ -103,6 +108,7 @@ function describeChange(before, after, ticket, pnr, lang) {
     return after.passengers.length > 1 ? `${text.passenger} ${i + 1}: ${line}` : line;
   });
   if (after.chart && !before.chart && statusChanged) lines.push(text.chart);
+  if (released) newPnrs.forEach(other => lines.push(`${text.newEnding} ${other.slice(-4)}`));
   lines.push(`${text.ending} ${pnr.slice(-4)}`);
   return {
     title: `${headline} · ${[ticket.trainNumber, String(ticket.journeyDate || '').slice(0, 5)].filter(Boolean).join(' · ')}`,

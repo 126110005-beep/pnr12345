@@ -235,3 +235,12 @@ test('a confirmed First AC berth is read as confirmed', () => {
   assert.equal(read({ currentStatus: 'PQWL', currentStatusDetails: 'PQWL/4' }).currentStatus, 'PQWL/4');
   assert.equal(read({ currentStatus: 'CAN', currentStatusDetails: '' }).currentStatus, 'CAN');
 });
+
+test('the new PNR of a released passenger is read from the railway message', () => {
+  const read = informationMessage => app.normalizePnrStatus('1234567890', { informationMessage, passengerList: [] }).newPnrs;
+  assert.deepEqual(read(['Please enquire with new PNR = 2345678901']), ['2345678901']);
+  assert.deepEqual(read('Please enquire with new PNR=2345678901'), ['2345678901']);
+  assert.deepEqual(read(['new PNR = 1234567890', 'new PNR = 2345678901', 'New PNR: 2345678901']), ['2345678901']); // never itself, never twice
+  assert.deepEqual(read(['Call 9876543210 for help']), []); // a phone number is not a PNR
+  assert.deepEqual(read(undefined), []);
+});

@@ -74,3 +74,10 @@ test('First AC compartments are translated', () => {
   assert.equal(translateText('Coupe E (2 berths)'), 'कूपे E (2 बर्थ)');
   assert.match(translateText('Compartment B: coupe (2 berths) in newer coaches, cabin (4 berths) in older ones'), /नए कोच में कूपे \(2 बर्थ\), पुराने कोच में केबिन \(4 बर्थ\)/);
 });
+
+test('notes about a new PNR are translated', () => {
+  assert.equal(translateText('2 passengers were moved to a new PNR'), '2 यात्रियों को नए PNR में भेजा गया');
+  assert.equal(translateText('Class: SL (was 3A)'), 'श्रेणी: SL (पहले 3A)');
+  assert.equal(translateText('Passenger 2: moved to a new PNR'), 'यात्री 2: नए PNR में भेजा गया');
+  assert.equal(translateText('1 moved to a new PNR'), '1 नए PNR में');
+});

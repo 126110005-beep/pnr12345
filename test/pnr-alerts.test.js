@@ -210,3 +210,16 @@ test('a real encrypted message can be made with the keys from the secret', () =>
   assert.equal(setUp({ secret: 'short' }).alerts.ready(), false);
   assert.ok(webPush.generateRequestDetails({ endpoint: phone().endpoint, keys }, 'hello', { TTL: 60, topic: 'a'.repeat(32) }).body.length > 0);
 });
+
+test('moving a passenger to a new PNR is the headline of the alert', async () => {
+  const { alerts, world, later } = setUp();
+  await alerts.watch({ subscription: phone(), pnr: PNR, ticket: ticket(['WL/36', 'WL/37']) });
+  world.live = ticket(['WL/36', 'RELD/0'], { newPnrs: ['2345678901'] });
+  await later(1);
+  assert.match(world.sent[0].title, /^Moved to a new PNR/);
+  assert.match(world.sent[0].body, /Passenger 2: WL\/37 → RELD\/0/);
+  assert.match(world.sent[0].body, /New PNR ending 8901/);
+  world.live = ticket(['CNF/B1/4', 'RELD/0'], { newPnrs: ['2345678901'] });
+  await later(1);
+  assert.match(world.sent[1].title, /^Confirmed ·/); // later news about the other passenger
+});

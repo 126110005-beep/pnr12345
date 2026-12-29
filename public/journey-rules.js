@@ -49,7 +49,7 @@
   }
 
   const passengersOf = booking => (booking.passengers || [])
-    .filter(p => !/\bCAN|\bMOD\b/.test(code(p.currentStatus)));
+    .filter(p => !/\bCAN|\bMOD\b|^REL(D|EASED)?\b/.test(code(p.currentStatus))); // RELD: moved to another PNR
   const isConfirmed = p => /^(CNF|CONFIRMED)\b/.test(code(p.currentStatus));
 
   // The times at which cancelling gets dearer, or null where no figure should be given.

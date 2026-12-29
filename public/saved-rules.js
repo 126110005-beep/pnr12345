@@ -49,10 +49,21 @@
     return list.filter(entry => !dropped.has(entry)).slice(0, max);
   }
 
+  // RELD: no longer on this PNR, usually because the railway moved the passenger to a new one.
+  const isReleased = p => /^\s*REL(?:D|EASED)?\b/i.test((p && p.currentStatus) || '');
+
+  // "1 moved to a new PNR" for a saved ticket, or ''.
+  function movedText(entry) {
+    const { passengers = [], newPnrs = [] } = entry.api || {};
+    const count = passengers.filter(isReleased).length;
+    if (!count) return '';
+    return newPnrs.length ? `${count} moved to a new PNR` : `${count} released from this PNR`;
+  }
+
   // Whether the berths came through HO quota. '' when the ticket is not in it.
   function hoStatus(entry) {
     const passengers = ((entry.api && entry.api.passengers) || [])
-      .filter(p => !/\bCAN|\bMOD\b/i.test(p.currentStatus || ''));
+      .filter(p => !/\bCAN|\bMOD\b/i.test(p.currentStatus || '') && !isReleased(p));
     const inHo = passengers.filter(p => String(p.quota || '').trim().toUpperCase() === 'HO');
     if (!inHo.length) return '';
     const confirmed = inHo.filter(p => /^\s*(?:CNF|CONFIRMED)(?:\b|\/)/i.test(p.currentStatus || '')).length;
@@ -104,5 +115,5 @@
     return parts.join(' ');
   }
 
-  return { PAUSE_MS, dayNumber, today, journeyDay, arrange, trim, hoStatus, formState, checkAll, summary };
+  return { PAUSE_MS, dayNumber, today, journeyDay, arrange, trim, isReleased, movedText, hoStatus, formState, checkAll, summary };
 });

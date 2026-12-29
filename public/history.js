@@ -43,7 +43,7 @@ const PnrHistory = (() => {
 
   // One-line ticket status for a saved PNR card, e.g. "All confirmed" or "2 WL".
   function statusOf(e) {
-    const passengers = e.api && Array.isArray(e.api.passengers) ? e.api.passengers : [];
+    const passengers = (e.api && Array.isArray(e.api.passengers) ? e.api.passengers : []).filter(p => !SavedRules.isReleased(p));
     if (!passengers.length) return null;
     const tones = passengers.map(p => {
       const s = String(p.currentStatus || p.bookingStatus || '').toUpperCase();
@@ -319,6 +319,12 @@ const PnrHistory = (() => {
             pill.className = 'status-pill tone-' + state.tone;
             pill.textContent = state.text;
             pick.append(pill);
+          }
+          const moved = SavedRules.movedText(e);
+          if (moved) {
+            const line = document.createElement('span');
+            line.className = 'hist-form'; line.textContent = moved;
+            pick.append(line);
           }
           const ho = SavedRules.hoStatus(e);
           if (ho) {

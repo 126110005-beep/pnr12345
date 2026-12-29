@@ -75,6 +75,7 @@ function statusExplanation(value) {
     [/\bDPWL\b/, 'Duty Pass Wait List.'],
     [/\bWL\b|\bWAITLIST(?:ED)?\b/, 'Waitlisted. The ticket is not yet confirmed; check its current status before travel.'],
     [/\bCAN(?:CELLED)?\b|\bMOD\b/, 'Cancelled or modified passenger entry.'],
+    [/^\s*REL(?:D|EASED)?\b/, 'Released from this PNR, usually because the passenger was moved to a new one.'],
   ];
   const match = explanations.find(([pattern]) => pattern.test(status));
   return match ? match[1] : '';
@@ -87,6 +88,7 @@ function statusTone(value) {
   if (/\bRAC\b/.test(status)) return 'rac';
   if (/WL|WAITLIST/.test(status)) return 'wl';
   if (/\bCAN(?:CELLED)?\b|\bMOD\b/.test(status)) return 'can';
+  if (/^\s*REL(?:D|EASED)?\b/.test(status)) return 'rel';
   return '';
 }
 
@@ -492,7 +494,9 @@ function renderQuotaStatus(passengers) {
     const confirmed = /^\s*(?:CNF|CONFIRMED)(?:\b|\/)/i.test(currentStatus);
     let message;
 
-    if (!quota) {
+    if (SavedRules.isReleased(passenger)) {
+      message = lastResult && (lastResult.newPnrs || []).length ? `Passenger ${number}: moved to a new PNR` : `Passenger ${number}: released from this PNR`;
+    } else if (!quota) {
       message = `Passenger ${number}: quota information unavailable`;
     } else if (quota === 'HO' && confirmed) {
       message = `Passenger ${number}: confirmed in HO quota`;
@@ -515,12 +519,12 @@ function renderStatusSummary(passengers) {
   const box = $('statusSummary');
   box.innerHTML = '';
   if (!passengers.length) return;
-  const counts = { cnf: 0, rac: 0, wl: 0, can: 0 };
+  const counts = { cnf: 0, rac: 0, wl: 0, can: 0, rel: 0 };
   passengers.forEach(p => {
     const tone = statusTone(p.currentStatus || p.bookingStatus);
     if (tone) counts[tone] += 1;
   });
-  const labels = { cnf: 'Confirmed', rac: 'RAC', wl: 'Waitlisted', can: 'Cancelled' };
+  const labels = { cnf: 'Confirmed', rac: 'RAC', wl: 'Waitlisted', can: 'Cancelled', rel: 'Released' };
   const add = (text, tone) => {
     const pill = document.createElement('span');
     pill.className = 'status-pill' + (tone ? ' tone-' + tone : '');
@@ -553,11 +557,68 @@ function plainSummary(passengers, counts, chartStatus) {
       bits.push(`${counts.wl} ${counts.wl === 1 ? 'is' : 'are'} waitlisted${lowest}`);
     }
     if (counts.can) bits.push(`${counts.can} ${counts.can === 1 ? 'is' : 'are'} cancelled`);
+    if (counts.rel) bits.push(`${counts.rel} ${counts.rel === 1 ? 'is' : 'are'} no longer on this PNR`);
     parts.push(bits.length ? bits.join('; ').replace(/^./, c => c.toUpperCase()) + '.' : '');
   }
   if (/not/i.test(chartStatus || '')) parts.push('The chart is not prepared yet, so status can still change.');
   else if (/prepared/i.test(chartStatus || '')) parts.push('The chart is prepared, so changes are unlikely. Check again before you board.');
   return parts.filter(Boolean).join(' ');
+}
+
+// Passengers the railway has moved to a new PNR: shows where they are now, on this page.
+function renderMoved(d) {
+  const card = $('movedCard');
+  const moved = (d.passengers || []).filter(SavedRules.isReleased).length;
+  const pnrs = d.newPnrs || [];
+  card.hidden = !moved && !pnrs.length;
+  card.replaceChildren();
+  if (card.hidden) return;
+  const add = (box, tag, text, className) => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    box.append(element);
+    return element;
+  };
+  if (!pnrs.length) {
+    add(card, 'h2', moved === 1 ? '1 passenger was released from this PNR' : `${moved} passengers were released from this PNR`);
+    add(card, 'p', 'The railway has not given a new PNR for them. Check your SMS messages, or ask at the ticket office or on 139.');
+    return;
+  }
+  if (!moved) add(card, 'h2', 'The railway has given a new PNR for this ticket');
+  else add(card, 'h2', moved === 1 ? '1 passenger was moved to a new PNR' : `${moved} passengers were moved to a new PNR`);
+  pnrs.forEach(async pnr => {
+    const box = add(card, 'div', '', 'moved-ticket');
+    add(box, 'strong', `PNR ${pnr}`, 'moved-pnr');
+    const details = add(box, 'div', '');
+    add(details, 'p', 'Loading its status...');
+    const open = add(box, 'button', 'Open this PNR', 'spot-again');
+    open.type = 'button';
+    open.addEventListener('click', () => { $('pnr').value = pnr; check(pnr); });
+    let ticket = null;
+    try {
+      const response = await fetch('/api/pnr/' + pnr);
+      if (response.ok) ticket = await response.json();
+    } catch (error) {
+      console.error('Could not load the new PNR:', error);
+    }
+    if (!box.isConnected) return; // another PNR is on screen now
+    details.replaceChildren();
+    if (!ticket) return void add(details, 'p', 'Its status could not be loaded now. Open it to try again.');
+    (ticket.passengers || []).forEach(p => {
+      const line = add(details, 'p', '');
+      const tone = statusTone(p.currentStatus);
+      add(line, 'span', p.currentStatus || '-', 'status-pill' + (tone ? ' tone-' + tone : ''));
+      if (tone === 'cnf') add(line, 'span', String(p.quota).toUpperCase() === 'HO' ? 'Confirmed in HO quota' : 'Confirmed', 'moved-word');
+    });
+    // Only what differs, because that is what surprises people at the station.
+    const differs = (label, before, after) => { if (after && before && after !== before) add(details, 'p', `${label}: ${after} (was ${before})`, 'moved-change'); };
+    differs('Class', d.travelClass, ticket.travelClass);
+    differs('Train', d.trainNumber, ticket.trainNumber);
+    differs('Date', d.journeyDate, ticket.journeyDate);
+    differs('Boarding', d.boarding, ticket.boarding);
+  });
+  add(card, 'p', 'The railway does not give names here, so make sure it is the right passenger. They travel on the new PNR.', 'fine-print');
 }
 
 function syncEmptyState() {
@@ -585,6 +646,7 @@ function show(d) {
   const countdown = journeyCountdown(d.journeyDate);
   $('journeyCountdown').textContent = countdown;
   $('journeyCountdown').hidden = !countdown;
+  renderMoved(d);
   renderJourneyTimeline(d);
   renderQuotaStatus(d.passengers || []);
   renderStatusSummary(d.passengers || []);

@@ -395,6 +395,14 @@ function currentStatusOf(p) {
   return [status, berth[1].toUpperCase(), berth[2], String(p.currentBerthCode || '').trim()].filter(Boolean).join('/');
 }
 
+// When a passenger is moved to another ticket, the old PNR shows them as RELD and the railway adds
+// "Please enquire with new PNR = 1234567890".
+function newPnrsIn(messages, pnr) {
+  const text = [].concat(messages || []).join(' ');
+  return [...new Set([...text.matchAll(/new\s+PNR\D{0,20}(\d{10})(?!\d)/gi)].map(match => match[1]))]
+    .filter(other => other !== pnr).slice(0, 3);
+}
+
 // ---------- Convert the API's answer into OUR format ----------
 // Every API names its fields differently. When you switch to the real API,
 // look at the response printed in your terminal and fix the field names here.
@@ -458,6 +466,7 @@ function normalize(pnr, raw) {
     boardingTime,
     travelClass: d.Class || d.class || d.journeyClass || d.travelClass || '',
     chartStatus,
+    newPnrs: newPnrsIn(d.informationMessage, pnr),
     ticketQuota: d.quota || d.Quota || '', // booked in; a berth can come from another quota
     passengers: list.map((p, i) => ({
       number: p.Number || p.PassengerNumber || p.passengerSerialNumber || p.number || i + 1,

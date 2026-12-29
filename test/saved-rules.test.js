@@ -107,3 +107,13 @@ test('the pages load the rules before the list that uses them', () => {
     assert.ok(html.indexOf('src="saved-rules.js"') > 0 && html.indexOf('src="saved-rules.js"') < html.indexOf('src="history.js"'), page);
   }
 });
+
+test('a passenger moved to a new PNR is named, and not counted on the old one', () => {
+  const api = { newPnrs: ['2345678901'], passengers: [{ currentStatus: 'CNF/B1/1', quota: 'HO' }, { currentStatus: 'RELD/0', quota: 'GN' }] };
+  assert.equal(rules.movedText({ api }), '1 moved to a new PNR');
+  assert.equal(rules.movedText({ api: { ...api, newPnrs: [] } }), '1 released from this PNR');
+  assert.equal(rules.movedText({ api: { passengers: [{ currentStatus: 'WL/4' }] } }), '');
+  assert.equal(rules.movedText({}), '');
+  assert.equal(rules.hoStatus({ api }), 'Confirmed in HO quota');
+  assert.equal(require('../public/journey-rules').passengersOf(api).length, 1);
+});

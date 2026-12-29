@@ -10,6 +10,7 @@
 .status-pill.tone-cnf { color: #0b5d36; background: #d9f5e5; border-color: #a4dfbd; }
 .status-pill.tone-rac { color: #7a4b00; background: #fff0cc; border-color: #f0d28c; }
 .status-pill.tone-wl { color: #9b1c12; background: #fde4e0; border-color: #f2b5ad; }
+.status-pill.tone-rel { color: #1f3f7a; background: #e3ebfb; border-color: #b9caf0; }
 .status-pill.tone-can { color: #475066; background: #e6e8ee; border-color: #c7ccd8; }
 .status-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 20px 14px; }
 .status-summary:empty { display: none; }

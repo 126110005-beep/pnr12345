@@ -33,3 +33,8 @@ test('cancelled passengers are mentioned and unknown chart states add nothing', 
   const text = plainSummary([p('CAN'), p('CNF/B2/1')], { cnf: 1, rac: 0, wl: 0, can: 1 }, 'Unknown');
   assert.equal(text, '1 of 2 passengers confirmed; 1 is cancelled.');
 });
+
+test('a released passenger is not left out of the summary', () => {
+  const text = plainSummary([p('WL/36'), p('RELD/0')], { cnf: 0, rac: 0, wl: 1, can: 0, rel: 1 }, 'Chart Not Prepared');
+  assert.match(text, /^1 is waitlisted \(best position 36\); 1 is no longer on this PNR\./);
+});
