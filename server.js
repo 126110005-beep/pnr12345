@@ -40,7 +40,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=()');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(self), microphone=()');
   next();
 });
 
@@ -220,6 +220,18 @@ app.get('/api/station/:code/board', trainRateLimit, (req, res) => {
   const code = String(req.params.code || '').toUpperCase();
   if (!/^[A-Z]{1,6}$/.test(code)) return res.status(400).json({ error: 'Enter a valid station code.' });
   return sendRailResult(res, () => railEnquiries.stationBoard(code), 60);
+});
+
+// Where a station's platforms run, for the live guide on the platform. `prev` and `next` list the
+// stations on either side, nearest first; the first one on the map shows which way the line goes.
+app.get('/api/station/:code/platforms', (req, res) => {
+  const code = String(req.params.code || '').toUpperCase();
+  const lists = ['prev', 'next'].map(key => String(req.query[key] || '').toUpperCase());
+  if (!/^[A-Z]{1,6}$/.test(code) || !lists.every(list => /^[A-Z,]{0,90}$/.test(list))) {
+    return res.status(400).json({ error: 'Enter a valid station code.' });
+  }
+  sharedCache(res, 24 * 60 * 60);
+  return res.json(railEnquiries.platformMap(code, ...lists.map(list => list.split(','))));
 });
 
 app.get('/api/trains', trainRateLimit, async (req, res) => {

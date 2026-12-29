@@ -202,3 +202,19 @@ test('the server and Vercel send the same security headers', async () => {
     headers.forEach(({ key, value }) => assert.equal(response.headers.get(key), value, key));
   });
 });
+
+test('the platform map gives the station, its platforms and the way the line runs', async () => {
+  const server = app.listen(0);
+  await new Promise(resolve => server.once('listening', resolve));
+  const get = url => fetch(`http://127.0.0.1:${server.address().port}${url}`);
+  try {
+    const map = await (await get('/api/station/BRC/platforms?prev=BJW,RNO&next=VS,BH')).json();
+    assert.ok(map.platforms.some(entry => entry[0].split(';').includes('1')));
+    assert.ok(map.prev[0] > map.at[0] && map.next[0] < map.at[0], 'Vadodara lies between them, north to south');
+    assert.deepEqual(await (await get('/api/station/ZZZZZ/platforms')).json(), { at: null, platforms: [], prev: null, next: null });
+    assert.equal((await get('/api/station/BRC/platforms?next=../../etc')).status, 400);
+    assert.equal((await get('/api/station/B1/platforms')).status, 400);
+  } finally {
+    server.close();
+  }
+});

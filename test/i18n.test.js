@@ -49,7 +49,8 @@ test('the official requisition sheet is never translated', () => {
 });
 
 test('every message on the deadline and coach cards has a Hindi entry', () => {
-  const cards = fs.readFileSync(path.join(__dirname, '..', 'public', 'journey-cards.js'), 'utf8');
+  const cards = ['journey-cards.js', 'platform-guide.js']
+    .map(name => fs.readFileSync(path.join(__dirname, '..', 'public', name), 'utf8')).join('\n');
   const messages = [...cards.matchAll(/'([A-Z][^'\n]* [^'\n]*)'|"([A-Z][^"\n]* [^"\n]*)"/g)].map(m => m[1] || m[2])
     .filter(text => !/^(Could not|Asia)/.test(text));
   assert.ok(messages.length > 30);

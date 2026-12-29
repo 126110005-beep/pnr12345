@@ -11,6 +11,8 @@ const APP_ASSETS = [
   '/history.css',
   '/status.js',
   '/journey-rules.js',
+  '/platform-map.js',
+  '/platform-guide.js',
   '/journey-cards.js',
   '/requisition.js',
   '/history.js',

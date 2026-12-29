@@ -83,5 +83,9 @@ Third-party datasets, logos, and other assets remain subject to their own
 licenses and terms. The station dataset's source/license information is noted
 in its source comment; verify each third-party asset's terms before reuse.
 
+`data/platforms.json` is made from OpenStreetMap by `node scripts/update-platforms.js`. It is
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and available under the
+Open Database License, not the MIT License.
+
 Rail Journey is an independent utility and is not an official Indian Railways
 or IRCTC application.

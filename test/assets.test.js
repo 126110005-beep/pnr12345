@@ -71,6 +71,13 @@ test('Vercel adds the security headers to static pages as well as API routes', (
     ['Content-Security-Policy', 'Permissions-Policy', 'Referrer-Policy', 'X-Content-Type-Options', 'X-Frame-Options']);
 });
 
+test('both servers allow location for this site only, and nothing else', () => {
+  const config = JSON.parse(fs.readFileSync(path.join(publicDir, '..', 'vercel.json'), 'utf8'));
+  const policy = config.headers[0].headers.find(header => header.key === 'Permissions-Policy').value;
+  assert.equal(policy, 'camera=(), geolocation=(self), microphone=()');
+  assert.ok(fs.readFileSync(path.join(publicDir, '..', 'server.js'), 'utf8').includes(`'${policy}'`));
+});
+
 test('the privacy page has no unfinished placeholders and exists in both languages', () => {
   const html = fs.readFileSync(path.join(publicDir, 'privacy.html'), 'utf8');
   assert.doesNotMatch(html, /REPLACE WITH|Publisher action required/i);

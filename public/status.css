@@ -210,3 +210,17 @@ button, a, input, summary { touch-action: manipulation; }
 .journey-card .spot-alert p { margin: 0; font-size: 15px; }
 .spot-alert strong { font-size: 20px; }
 .coach-place.front-end strong { font-size: 14px; }
+.gps-start { width: 100%; min-height: 48px; margin-top: 12px; color: #fff; background: var(--navy); border: 0; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.gps [hidden] { display: none; }
+.gps-panel { margin-top: 12px; padding: 12px; background: #e7edf7; border-radius: 12px; }
+.gps-panel[data-state="here"] { background: #d9f2e3; }
+.journey-card .gps-answer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; color: var(--navy); font-size: 17px; font-weight: 700; }
+.gps-answer .gps-metres { font-size: 34px; line-height: 1.1; }
+.gps-strip { position: relative; height: 12px; margin: 34px 4px 10px; background: #fff; border: 1px solid var(--navy); border-radius: 6px; }
+.gps-zone { position: absolute; bottom: 14px; padding: 2px 6px; color: #fff; background: var(--navy); border-radius: 6px; font-size: 12px; font-weight: 800; transform: translateX(-50%); }
+.gps-dot { position: absolute; top: 50%; width: 20px; height: 20px; background: #1a73e8; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45); transform: translate(-50%, -50%); }
+.gps-ends { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+.gps-ends > span:last-child { text-align: right; }
+.gps-ends strong { display: block; color: var(--navy); }
+@media (prefers-reduced-motion: no-preference) { .gps-dot { transition: left 600ms linear; } }
+.journey-card .gps-warning { color: #7a4b00; font-weight: 700; }

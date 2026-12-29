@@ -232,7 +232,7 @@
   }
 
   return {
-    orderAt, hasLeft, HOUR, instant, addDays, tripTimes, passengersOf, isConfirmed, refundSteps, quotaDeadline, chartWindow, coachOf, coachPlace,
+    orderAt, hasLeft, reverses, fromFront, HOUR, instant, addDays, tripTimes, passengersOf, isConfirmed, refundSteps, quotaDeadline, chartWindow, coachOf, coachPlace,
     boardTime, atPlatform, trainAhead, alignCoach, sameDirection, frontEnd, trainPart,
   };
 });

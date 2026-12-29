@@ -1,6 +1,8 @@
 // rail-enquiries.js — train data from the NTES service (ntes_service/app.py).
 const { getCached, setCached } = require('./turso-cache');
 const stationMetadata = require('./data/station-metadata.json');
+// Station positions and numbered platforms, © OpenStreetMap contributors (Open Database License).
+const platforms = require('./data/platforms.json');
 const stationNames = { ...require('./data/stations.json') };
 
 for (const [code, details] of Object.entries(stationMetadata)) {
@@ -149,6 +151,20 @@ async function stationBoard(code) {
   }));
 }
 
+// Each entry of the map is [[lat, lon], ["2;3", lat, lon, lat, lon], ...].
+function platformMap(code, prev, next) {
+  const at = name => (Object.hasOwn(platforms, name) ? platforms[name][0] : null);
+  // A neighbour closer than about a kilometre gives too rough a direction.
+  const nearest = list => list.map(at).find(place => place && at(code)
+    && Math.hypot(place[0] - at(code)[0], place[1] - at(code)[1]) > 0.01) || null;
+  return {
+    at: at(code),
+    platforms: at(code) ? platforms[code].slice(1) : [],
+    prev: nearest(prev),
+    next: nearest(next),
+  };
+}
+
 // ---- used by server.js ----
 async function pnrStatus(pnr) {
   // Not cached here: server.js already caches normalised PNR results.
@@ -198,6 +214,7 @@ module.exports = {
   liveTrainStations,
   liveTrainStatus,
   stationBoard,
+  platformMap,
   providerDate,
   pnrStatus,
   searchTrains,

@@ -4,6 +4,24 @@
   const KEY = 'rail-lang';
   const lang = (() => { try { return localStorage.getItem(KEY) || 'en'; } catch (e) { return 'en'; } })();
   const DICT = {
+  "Wait around here for coach": "इसी के आसपास रुकें, आपका कोच:",
+  "This platform is much longer than your train, so where it stops is uncertain. Watch the coach display.": "यह प्लेटफ़ॉर्म आपकी ट्रेन से काफ़ी लंबा है, इसलिए ट्रेन कहाँ रुकेगी यह पक्का नहीं है। कोच डिस्प्ले देखें।",
+  "Guide me with GPS": "GPS से रास्ता दिखाएँ",
+  "There is no map of this platform yet, so GPS cannot guide you here.": "इस प्लेटफ़ॉर्म का नक्शा अभी नहीं है, इसलिए GPS यहाँ रास्ता नहीं दिखा सकता।",
+  "Stop": "रोकें",
+  "Platform map:": "प्लेटफ़ॉर्म का नक्शा:",
+  "towards": "इस ओर:",
+  "away from": "इससे दूर:",
+  "Walk": "चलें",
+  "GPS cannot guide you on this platform.": "इस प्लेटफ़ॉर्म पर GPS रास्ता नहीं दिखा सकता।",
+  "Finding where you are...": "आपकी जगह खोजी जा रही है...",
+  "The GPS signal is weak. Move into the open.": "GPS सिग्नल कमज़ोर है। खुली जगह पर आएँ।",
+  "You are not at the station yet. Distance to your platform:": "आप अभी स्टेशन पर नहीं हैं। आपके प्लेटफ़ॉर्म की दूरी:",
+  "First go to platform": "पहले इस प्लेटफ़ॉर्म पर जाएँ:",
+  "Wait here for coach": "यहीं रुकें, आपका कोच:",
+  "The distance should go down as you walk. If it goes up, turn round.": "चलने पर दूरी घटनी चाहिए। बढ़े, तो वापस मुड़ें।",
+  "Location is not allowed for this site. Turn it on in your browser's site settings.": "इस साइट के लिए लोकेशन की अनुमति नहीं है। ब्राउज़र की साइट सेटिंग में इसे चालू करें।",
+  "Your position could not be found. Turn on location and move into the open.": "आपकी जगह नहीं मिली। लोकेशन चालू करें और खुली जगह पर आएँ।",
   "Your train has already left this station.": "आपकी ट्रेन इस स्टेशन से जा चुकी है।",
   "Near the front of the train": "ट्रेन में आगे की तरफ़",
   "Position from the front": "आगे से क्रम",
@@ -290,6 +308,7 @@
     if ((m = /^Passenger (\d+): confirmed in HO quota$/.exec(key))) return `यात्री ${m[1]}: HO कोटा में कन्फ़र्म`;
     if ((m = /^Passenger (\d+): HO quota; current status (.+) \(not confirmed\)$/.exec(key))) return `यात्री ${m[1]}: HO कोटा; वर्तमान स्थिति ${m[2]} (कन्फ़र्म नहीं)`;
     if ((m = /^Passenger (\d+): HO quota; current status unavailable$/.exec(key))) return `यात्री ${m[1]}: HO कोटा; वर्तमान स्थिति उपलब्ध नहीं`;
+    if ((m = /^Your position is exact to about (\d+) m\. Your train may stop up to about (\d+) m from this spot\.$/.exec(key))) return `आपकी जगह लगभग ${m[1]} मीटर तक सही है। ट्रेन इस जगह से लगभग ${m[2]} मीटर तक आगे-पीछे रुक सकती है।`;
     if ((m = /^The trains differ in length, so this could be about (\d+) coach(?:es)? off\.$/.exec(key))) return `दोनों ट्रेनों की लंबाई अलग है, इसलिए यह जगह लगभग ${m[1]} कोच आगे-पीछे हो सकती है।`;
     if ((m = /^(\d+) days left$/.exec(key))) return `${m[1]} दिन बाकी`;
     if ((m = /^(\d+) h (\d+) min left$/.exec(key))) return `${m[1]} घंटे ${m[2]} मिनट बाकी`;
