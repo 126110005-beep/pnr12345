@@ -20,6 +20,12 @@
       "function": "api/check-alerts"
     }
   },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/index"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

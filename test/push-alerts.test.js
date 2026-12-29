@@ -123,6 +123,8 @@ test('the timed check is private, and only its schedule can start it', () => {
   assert.deepEqual(config.schedules, { 'check-alerts': { schedule: '*/15 * * * *', function: 'api/check-alerts' } });
   assert.deepEqual(config.functions['api/check-alerts.js'].experimentalTriggers, [{ type: 'schedule/v1beta' }]);
   assert.equal(typeof require('../api/check-alerts').POST, 'function');
+  // With an api folder Vercel answers every /api address itself, so they are sent back to server.js.
+  assert.deepEqual(config.rewrites, [{ source: '/api/(.*)', destination: '/index' }]);
 });
 
 // Vercel cannot require() modules that are ESM-only, although Node itself can. One such require
