@@ -21,6 +21,8 @@
   "Walk": "चलें",
   "GPS cannot guide you on this platform.": "इस प्लेटफ़ॉर्म पर GPS रास्ता नहीं दिखा सकता।",
   "Finding where you are...": "आपकी जगह खोजी जा रही है...",
+  "Only a rough location is coming through. If this stays, allow the precise location for this site in your phone settings.": "सिर्फ़ अनुमानित लोकेशन मिल रही है। यदि ऐसा ही रहे, तो फ़ोन की सेटिंग में इस साइट के लिए सटीक (Precise) लोकेशन की अनुमति दें।",
+  "Getting an exact position. This takes a few seconds...": "सटीक जगह पता की जा रही है। इसमें कुछ सेकंड लगते हैं...",
   "The GPS signal is weak. Move into the open.": "GPS सिग्नल कमज़ोर है। खुली जगह पर आएँ।",
   "You are not at the station yet. Distance to your platform:": "आप अभी स्टेशन पर नहीं हैं। आपके प्लेटफ़ॉर्म की दूरी:",
   "First go to platform": "पहले इस प्लेटफ़ॉर्म पर जाएँ:",

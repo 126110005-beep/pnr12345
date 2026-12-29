@@ -136,9 +136,21 @@
     };
   }
 
+  // With "Approximate" chosen in the permission box the phone gives only its neighbourhood, and
+  // moving into the open does not help.
+  const isRough = accuracy => accuracy >= 1000;
+
+  // The walk is measured from the reading at the tap. A phone starts at 15 m or so and gets to a few
+  // metres within seconds, so wait for that, but not for ever. `waited` is the time since the
+  // signal became usable.
+  const SETTLE_MS = 15000;
+  const isUsable = accuracy => accuracy <= 35;
+  const isSettled = (accuracy, waited) => isUsable(accuracy) && (accuracy <= 10 || waited >= SETTLE_MS);
+
   // What to tell someone at `here` whose coach stops at `target`. `waiting` is what was said last,
   // so standing still near the edge does not flip between the two answers.
   function advise(plan, target, here, accuracy, waiting) {
+    if (isRough(accuracy)) return { state: 'rough' };
     if (accuracy > 60) return { state: 'weak' };
     if (here.away > 400) return { state: 'far', metres: Math.round(here.away) };
     if (here.away > 30 + accuracy) return { state: 'off', metres: Math.round(here.away) };
@@ -158,5 +170,5 @@
     return { front, back };
   }
 
-  return { COACH_M, neighbours, heading, findPlatform, layout, coachAt, locate, landmarks, fromTrain, locateFrom, smooth, advise, endNames };
+  return { COACH_M, neighbours, heading, findPlatform, layout, coachAt, locate, landmarks, fromTrain, locateFrom, isRough, isUsable, isSettled, SETTLE_MS, smooth, advise, endNames };
 });

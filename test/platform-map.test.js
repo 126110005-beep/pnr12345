@@ -63,6 +63,21 @@ test('people away from the platform, or with a weak signal, are not sent anywher
   assert.equal(say(300, 60, 50).state, 'walk'); // could well be on it
 });
 
+test('a phone sharing only its neighbourhood is told apart from a weak signal', () => {
+  const say = accuracy => map.advise(plan, 60, map.locate(plan, at(300)), accuracy, false).state;
+  assert.equal(say(2000), 'rough');
+  assert.equal(say(90), 'weak');
+  assert.equal(map.isRough(2000), true);
+  assert.equal(map.isRough(90), false);
+});
+
+test('a coach can be tapped once the reading is exact, or as good as it will get', () => {
+  assert.equal(map.isSettled(9, 0), true);
+  assert.equal(map.isSettled(14, 3000), false); // still improving, as it does in the first seconds
+  assert.equal(map.isSettled(25, map.SETTLE_MS), true); // under a roof it may never get better
+  assert.equal(map.isSettled(50, 60000), false);
+});
+
 test('jumpy readings are smoothed without lagging behind a walk', () => {
   let state = null;
   const errors = [9, -12, 7, -8, 11, -9, 6, -10];

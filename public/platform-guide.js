@@ -11,6 +11,10 @@ const PlatformGuide = (() => {
     return element;
   }
 
+  const weakText = accuracy => (PlatformMap.isRough(accuracy)
+    ? 'Only a rough location is coming through. If this stays, allow the precise location for this site in your phone settings.'
+    : 'The GPS signal is weak. Move into the open.');
+
   // `journey()` gives what the card knows now: { station, platform, order, coaches, route, near,
   // standing }. `standing` is a train at the platform now: { number, name, order, opposite }.
   function create(box, journey) {
@@ -21,6 +25,8 @@ const PlatformGuide = (() => {
     let said = '';
     let wakeLock = null;
     let ended = false;
+    let usableSince = null; // when the signal became good enough to measure from
+    let settleTimer;
     let anchor = null; // the coach tapped: { point, beside, platform, order, opposite }
     box.className = 'gps';
 
@@ -132,9 +138,14 @@ const PlatformGuide = (() => {
         });
       }
       // The whole walk is measured from this reading, so it has to be a good one.
-      const good = Boolean(position) && position.accuracy <= 35;
+      const usable = Boolean(position) && PlatformMap.isUsable(position.accuracy);
+      const good = usable && PlatformMap.isSettled(position.accuracy, Date.now() - usableSince);
+      if (good) usableSince = 0; // stays ready through small dips in the signal
       picker.querySelectorAll('button').forEach(button => { button.disabled = !good; });
-      if (!good) add(answer, 'span', position ? 'The GPS signal is weak. Move into the open.' : 'Finding where you are...');
+      if (!good) {
+        add(answer, 'span', usable ? 'Getting an exact position. This takes a few seconds...'
+          : position ? weakText(position.accuracy) : 'Finding where you are...');
+      }
       return good;
     }
 
@@ -168,7 +179,7 @@ const PlatformGuide = (() => {
       const here = now.locate(position.point);
       const advice = PlatformMap.advise(now, now.target, here, position.accuracy, said === 'here');
       const platform = journey().platform;
-      if (advice.state === 'weak') add(answer, 'span', 'The GPS signal is weak. Move into the open.');
+      if (['weak', 'rough'].includes(advice.state)) add(answer, 'span', weakText(position.accuracy));
       const strayed = now.measured && ['far', 'off'].includes(advice.state);
       if (strayed) add(answer, 'span', 'You have moved away from the platform. Go back, or choose the coach again.');
       if (advice.state === 'far' && !strayed) {
@@ -220,6 +231,13 @@ const PlatformGuide = (() => {
       position = PlatformMap.smooth(position, {
         point: [coords.latitude, coords.longitude], accuracy: coords.accuracy, time: timestamp,
       });
+      if (!PlatformMap.isUsable(coords.accuracy)) usableSince = null;
+      else if (usableSince === null) {
+        usableSince = Date.now();
+        // Some phones send nothing new while they lie still, so look again when the wait is over.
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(draw, PlatformMap.SETTLE_MS + 100);
+      }
       draw();
     }
 
@@ -232,6 +250,7 @@ const PlatformGuide = (() => {
         return;
       }
       position = null;
+      usableSince = null;
       draw();
       answer.replaceChildren();
       add(answer, 'span', 'Your position could not be found. Turn on location and move into the open.');
@@ -261,6 +280,8 @@ const PlatformGuide = (() => {
       if (watch !== null) navigator.geolocation.clearWatch(watch);
       watch = null;
       position = null;
+      usableSince = null;
+      clearTimeout(settleTimer);
       anchor = null;
       if (wakeLock) wakeLock.release();
       wakeLock = null;
