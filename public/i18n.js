@@ -192,6 +192,7 @@
   "Checking the number against its booking…": "नंबर का बुकिंग से मिलान किया जा रहा है…",
   "Is this the PNR on your picture? Compare every digit, then tap the number.": "क्या आपकी तस्वीर पर यही PNR है? हर अंक मिलाएँ, फिर नंबर पर टैप करें।",
   "This file could not be opened. Take a screenshot of it and share that instead.": "यह फ़ाइल नहीं खुल सकी। इसका स्क्रीनशॉट लेकर वह शेयर करें।",
+  "Online reading has reached its limit for today. Type the PNR from your picture.": "ऑनलाइन पढ़ने की आज की सीमा पूरी हो गई है। अपनी तस्वीर देखकर PNR टाइप करें।",
   "Online reading is busy right now. Try again, or type the PNR from your picture.": "ऑनलाइन रीडर अभी व्यस्त है। फिर कोशिश करें, या अपनी तस्वीर देखकर PNR टाइप करें।",
   "Try again": "फिर कोशिश करें",
   "Turn picture": "तस्वीर घुमाएँ",

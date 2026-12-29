@@ -37,7 +37,9 @@ token must match the value configured in the NTES project.
 The picture-reading keys are optional. The free OCR.space key comes from ocr.space, and the
 Azure ones from a Vision resource on the free F0 tier. With neither reader set up, pictures
 are read only on the device. `AZURE_MONTHLY_PICTURES` changes the monthly limit the site
-keeps Azure within (default 4900, for an allowance of 5,000).
+keeps Azure within (default 4900, for an allowance of 5,000), and `OCR_SPACE_DAILY_PICTURES`
+the daily one for OCR.space (default 450, for an allowance of 500). Both are counted in the
+Turso database, so set that up too: without it, each server instance counts for itself.
 
 ## 2. Deploy the NTES service
 

@@ -56,3 +56,7 @@ test('every message on the deadline and coach cards has a Hindi entry', () => {
   assert.ok(messages.length > 30);
   messages.forEach(text => assert.ok(translateText(text) || dict[`@${text}`], `"${text}" has no Hindi`));
 });
+
+test('the used-up reading message has Hindi', () => {
+  assert.ok(translateText('Online reading has reached its limit for today. Type the PNR from your picture.'));
+});

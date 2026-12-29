@@ -120,7 +120,8 @@
   }
 
   // The free online readers now and then refuse for a second or two, so a failed reading is tried again
-  // after a pause. { stop } means that asking again would not help.
+  // after a pause. { stop } means that asking again would not help, and { usedUp } that it will not
+  // help until tomorrow.
   async function readOnline(source, side, turn, file) {
     for (const pause of [0, 900, 2000]) {
       if (pause) await new Promise(resolve => { setTimeout(resolve, pause); });
@@ -142,7 +143,11 @@
         const { text, readings } = await response.json();
         return { text: text || '', readings: readings || 0 };
       }
-      if (response.status === 503 || response.status === 429) return { text: '', stop: true, busy: response.status === 429 };
+      if (response.status === 429) {
+        const { usedUp } = await response.json().catch(() => ({}));
+        return { text: '', stop: true, busy: !usedUp, usedUp: Boolean(usedUp) };
+      }
+      if (response.status === 503) return { text: '', stop: true };
       return { failed: true };
     } catch (error) {
       console.error('Online reading failed:', error);
@@ -261,10 +266,11 @@
   async function readPicture(canvas, original = canvas, online = true, id = undefined) {
     const file = newCase();
     let busy = false; // the online reader refused, so trying again later can help
+    let limit = false; // the free allowance for today is used up
     const ask = async () => {
       const proven = await file.settle();
       if (proven.length) return asText(proven);
-      unsure.push({ picture: shrunk(original, 1800), suggestions: file.suggestions(), busy });
+      unsure.push({ picture: shrunk(original, 1800), suggestions: file.suggestions(), busy, limit });
       return '';
     };
 
@@ -286,9 +292,10 @@
     for (const [turn, side] of ONLINE_SIDES.entries()) {
       if (turn && turn < known) continue;
       show('Reading online. The picture is sent to OCR.space or Microsoft Azure…');
-      const { text, stop, busy: refused, readings } = await readOnline(original, side, turn, id);
+      const { text, stop, busy: refused, usedUp, readings } = await readOnline(original, side, turn, id);
       if (!turn) known = readings || 0;
       busy = Boolean(refused);
+      limit = Boolean(usedUp);
       sure = await file.add(text);
       if (sure.length) return asText(sure);
       if (stop || file.hopeless()) break;
@@ -456,7 +463,9 @@
       ? 'Is this the PNR on your picture? Compare every digit, then tap the number.'
       : items.some(item => item.busy)
         ? 'Online reading is busy right now. Try again, or type the PNR from your picture.'
-        : 'No PNR could be read. Type it from your picture below.', suggested ? '' : 'bad');
+        : items.some(item => item.limit)
+          ? 'Online reading has reached its limit for today. Type the PNR from your picture.'
+          : 'No PNR could be read. Type it from your picture below.', suggested ? '' : 'bad');
     if (!box) return;
     const button = (text, onClick) => {
       const el = document.createElement('button');

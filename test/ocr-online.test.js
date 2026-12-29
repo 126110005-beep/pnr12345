@@ -129,3 +129,42 @@ test('Azure is left alone once its share for the day is used', async () => {
   assert.ok(sent.every(call => !call.url.includes('azure')));
   delete process.env.AZURE_MONTHLY_PICTURES;
 });
+
+test('OCR.space is left alone once its pictures for the day are used, and Azure steps in', async () => {
+  withAzure();
+  process.env.OCR_SPACE_DAILY_PICTURES = '1'; // the tests above have used more than that
+  sent = [];
+  const { status, body } = await post({ image, turn: 0 }, '10.1.0.10');
+  assert.equal(status, 200);
+  assert.match(body.text, /2101234567/);
+  assert.ok(sent.every(call => call.url.includes('azure')));
+});
+
+test('when both allowances are used up the phone is told so, and nothing is sent', async () => {
+  withAzure();
+  process.env.OCR_SPACE_DAILY_PICTURES = '1';
+  process.env.AZURE_MONTHLY_PICTURES = '1';
+  sent = [];
+  const errors = [];
+  const realError = console.error;
+  console.error = (...parts) => errors.push(parts.join(' '));
+  try {
+    const { status, body } = await post({ image, turn: 0 }, '10.1.0.11');
+    assert.equal(status, 429);
+    assert.equal(body.usedUp, true);
+    assert.equal(sent.length, 0);
+    assert.deepEqual(errors, []); // expected, so not logged as a failure
+  } finally { console.error = realError; }
+});
+
+test('a reader that merely fails is not reported as used up', async () => {
+  withAzure();
+  process.env.OCR_SPACE_DAILY_PICTURES = '1';
+  delete process.env.AZURE_MONTHLY_PICTURES;
+  azure = () => new Response('{}', { status: 500 });
+  const { status, body } = await post({ image, turn: 0 }, '10.1.0.12');
+  assert.equal(status, 502);
+  assert.equal(body.usedUp, undefined);
+  azure = azureText('Train 12046\nPNR 2101234567');
+  delete process.env.OCR_SPACE_DAILY_PICTURES;
+});

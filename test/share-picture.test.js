@@ -248,3 +248,15 @@ test('a picture that was already read three times is not read again', async () =
   assert.deepEqual(sentTurns, [0]);
   assert.equal(pictures.length, 1);
 });
+
+test('when the day\'s allowance is used up the person is asked to type the PNR, not to try again', async () => {
+  let asked = 0;
+  const fetchOnline = async url => {
+    if (url === '/api/ocr') asked += 1;
+    return new Response(JSON.stringify({ usedUp: true }), { status: url === '/api/ocr' ? 429 : 404 });
+  };
+  const { box, buttons } = await share('faint print', fetchOnline, 40);
+  assert.equal(asked, 1);
+  assert.match(box.textContent, /limit for today/);
+  assert.ok(!buttons.some(button => button.textContent === 'Try again'));
+});
