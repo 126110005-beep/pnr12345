@@ -33,6 +33,7 @@ const APP_ASSETS = [
   '/tabbar.js',
   '/theme.css',
   '/theme.js',
+  '/analytics.js',
   '/i18n.js',
   '/requisition-steps.js',
   '/track-extras.js',
