@@ -1,7 +1,27 @@
 # Rail Journey
 
-Rail Journey is an open-source railway enquiry utility. It includes PNR
-status lookup, train tracking (current position, distance covered and upcoming stations) and an emergency quota requisition form.
+Rail Journey is an open-source railway enquiry utility, live at
+[railjourney.app](https://railjourney.app). It works in English and Hindi.
+
+## What it does
+
+**PNR status**
+- Current status, HO quota confirmation and a saved list ordered by journey date, with
+  **Check all upcoming**.
+- **Deadlines:** when cancelling gets dearer, when the chart is usually made and, for South
+  Central Railway trains, the quota cut-off. Figures come from published summaries; confirm on
+  IRCTC before acting on them.
+- **Where to stand:** the coach's place in the train, which end is the front, and which coach of
+  a train already on the platform to wait beside. A GPS guide counts down the distance. The
+  exact stopping point is an estimate.
+- **PNR alerts** that arrive with the app closed (see below).
+
+**Quota form**
+- Fills the NS 871(A) emergency quota requisition from a PNR, ready to sign, share or print.
+
+**Track train**
+- Current position, distance covered and upcoming stations.
+- **Share arrival:** a link for whoever is meeting the train. It has no PNR or name in it.
 
 ## Run locally
 
@@ -27,6 +47,18 @@ are available in `data/station-metadata.json`; missing metadata is omitted.
 WhatsApp journey summaries use the train schedule to distinguish the train's
 originating station from the PNR boarding station and include their scheduled
 dates and times when available.
+
+## PNR alerts
+
+After **Turn on alerts**, each upcoming PNR checked on that phone is watched by the server.
+`api/check-alerts.js` runs every 15 minutes, so on Vercel's free plan an alert can come up to
+about 30 minutes after a change. The PNR, its status and the phone's push address are encrypted
+in the database, without names or mobile numbers. Each PNR is deleted a few hours after its
+journey ends, or at once when it is removed or alerts are turned off. iPhones need the app added
+to the Home Screen first.
+
+Alerts need Turso and `ALERTS_SECRET` (see [VERCEL_DEPLOYMENT.md](./VERCEL_DEPLOYMENT.md)).
+Without them, the site offers alerts only while the page is open.
 
 ## Share from WhatsApp
 

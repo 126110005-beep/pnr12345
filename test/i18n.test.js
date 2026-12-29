@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'i18n.js'), 'utf8')
+  .replace(/\r\n/g, '\n'); // Git on Windows may check files out with these
 const dict = new Function(`${/const DICT = (\{[\s\S]*?\n\});/.exec(source)[1].replace(/^/, 'return ')}`)();
 const translateText = new Function('DICT', 'STEPS', `${/function translateText\(text\) \{[\s\S]*?\n  \}\n/.exec(source)[0]}\nreturn translateText;`)(
   dict, { 'Check the journey': 'यात्रा जाँचें' });
