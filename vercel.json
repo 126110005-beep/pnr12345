@@ -4,6 +4,20 @@
     "server.js": {
       "maxDuration": 300,
       "includeFiles": "service-worker.template.js"
+    },
+    "api/check-alerts.js": {
+      "maxDuration": 300,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "check-alerts": {
+      "schedule": "*/15 * * * *",
+      "function": "api/check-alerts"
     }
   },
   "headers": [

@@ -214,6 +214,7 @@ const PnrHistory = (() => {
       } catch (error) {
         reportStorageError('Could not remove the saved PNR alert setting from this browser.', error);
       }
+      window.dispatchEvent(new CustomEvent('pnr-removed', { detail: { pnrs: [pnr] } }));
       window.dispatchEvent(new Event('pnr-history-updated'));
     },
     clear() {
@@ -224,6 +225,7 @@ const PnrHistory = (() => {
       } catch (error) {
         reportStorageError('Could not remove saved PNR alert settings from this browser.', error);
       }
+      window.dispatchEvent(new CustomEvent('pnr-removed', { detail: { pnrs: entries.map(e => e.pnr) } }));
       window.dispatchEvent(new Event('pnr-history-updated'));
     },
 

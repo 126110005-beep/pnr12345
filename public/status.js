@@ -643,6 +643,69 @@ function statusSignature(d) {
   });
 }
 
+// The card that turns on alerts for this phone. Where the phone or server cannot do that, the
+// older button for alerts while the page is open is offered instead.
+let alertAnswer = null; // what the server said about the PNR on screen
+async function renderAlertCard() {
+  const card = $('alertCard');
+  const available = await PushAlerts.available();
+  const ticket = lastResult;
+  const day = ticket && SavedRules.journeyDay({ api: ticket });
+  const over = !ticket || (day !== null && day < SavedRules.today()) || (alertAnswer && alertAnswer.reason === 'over');
+  const on = PushAlerts.isOn();
+  $('notify').hidden = available;
+  card.hidden = !available || (over && !on);
+  if (card.hidden) return;
+  card.replaceChildren();
+  const add = (tag, text, className) => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    card.append(element);
+    return element;
+  };
+  add('h2', on ? 'Alerts are on' : 'Get an alert when the status changes');
+  if (!on) {
+    add('p', 'It reaches this phone even when the app is closed or the phone is locked, usually within 30 minutes of a change.');
+  } else if (over) {
+    add('p', 'This journey is over, so this PNR is not being watched.');
+  } else if (alertAnswer && alertAnswer.reason === 'full') {
+    add('p', 'This PNR is not being watched, because the alert list is full.');
+  } else {
+    add('p', 'Every upcoming PNR you check on this phone is watched, even when the app is closed.');
+  }
+  add('p', 'The PNR and its status are kept encrypted on our server, without names, and deleted automatically when the journey is over.', 'fine-print');
+  const button = add('button', '', 'spot-again');
+  button.type = 'button';
+  AppIcons.setButton(button, 'bell', on ? 'Turn off alerts' : 'Turn on alerts');
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      if (on) {
+        await PushAlerts.turnOff();
+        setMsg('Alerts are off, and your PNRs are deleted from the server.');
+      } else {
+        const { full } = await PushAlerts.turnOn();
+        alertAnswer = full ? { reason: 'full' } : null;
+        setMsg(full ? 'Alerts are on, but the list is full, so some PNRs are not watched.' : 'Alerts are on for your upcoming PNRs.');
+      }
+    } catch (error) {
+      console.error('Could not change alerts:', error);
+      setMsg(error.message || 'Alerts could not be updated. Please try again.', true);
+    }
+    renderAlertCard();
+  });
+}
+
+async function watchShownPnr(pnr) {
+  alertAnswer = null;
+  renderAlertCard();
+  const answer = await PushAlerts.watch(pnr);
+  if (!answer || !lastResult || lastResult.pnr !== pnr) return;
+  alertAnswer = answer;
+  renderAlertCard();
+}
+
 async function toggleAlerts() {
   if (!('Notification' in window)) {
     setMsg('Browser notifications are not supported here.', true);
@@ -753,6 +816,7 @@ async function check(pnr, force) {
     PnrHistory.saveStatus(pnr, api);
     renderStatusHistory(pnr);
     showHistory();
+    watchShownPnr(pnr);
     const alertKey = 'pnr-alert-' + pnr;
     AppIcons.setLabel($('notify'), localStorage.getItem(alertKey) ? 'Turn off alerts' : 'Alert me while this page is open');
     // Everything above the result has settled now, so bring a new result into view.

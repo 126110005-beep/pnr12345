@@ -142,4 +142,12 @@ async function countUse(name) {
   return localCounts.get(name);
 }
 
-module.exports = { getCached, setCached, countUse };
+// Results past their time are not only ignored but removed, even when nobody is using the site.
+async function clearExpired() {
+  const database = getClient();
+  if (!database) return;
+  await ensureSchema(database);
+  await database.execute({ sql: 'DELETE FROM response_cache WHERE expires_at <= ?', args: [Date.now()] });
+}
+
+module.exports = { getCached, setCached, countUse, clearExpired, getClient };

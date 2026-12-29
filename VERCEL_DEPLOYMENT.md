@@ -30,6 +30,7 @@ Set these Production environment variables in the site project:
 - `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` for shared cache
 - `OCR_SPACE_API_KEY`, `AZURE_VISION_KEY` and `AZURE_VISION_ENDPOINT` to read shared
   pictures that the phone cannot (keep the keys secret)
+- `ALERTS_SECRET=<32 or more random characters>` for PNR alerts with the app closed
 
 The service URL must be the base URL only, with no trailing slash. The shared
 token must match the value configured in the NTES project.
@@ -40,6 +41,12 @@ are read only on the device. `AZURE_MONTHLY_PICTURES` changes the monthly limit 
 keeps Azure within (default 4900, for an allowance of 5,000), and `OCR_SPACE_DAILY_PICTURES`
 the daily one for OCR.space (default 450, for an allowance of 500). Both are counted in the
 Turso database, so set that up too: without it, each server instance counts for itself.
+
+PNR alerts also need the Turso database. `api/check-alerts.js` runs every 15 minutes through
+Vercel Schedules (Observability > Schedules in the dashboard) and deletes each PNR once its
+journey is over. Do not change `ALERTS_SECRET` later: it encrypts the watched PNRs and signs the
+notifications, so every phone would have to turn alerts on again. Without it, the site offers
+only the alerts that work while the page is open.
 
 ## 2. Deploy the NTES service
 

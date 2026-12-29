@@ -6,7 +6,8 @@ require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
-const { getCached, setCached, countUse } = require('./turso-cache');
+const { getCached, setCached, countUse, clearExpired, getClient } = require('./turso-cache');
+const { createAlerts, validSubscription } = require('./pnr-alerts');
 const pictureMemory = require('./picture-memory');
 const railEnquiries = require('./rail-enquiries');
 // Compact station index from the Datameet Indian Railways dataset (CC0).
@@ -526,6 +527,65 @@ app.get('/api/pnr/:pnr', noStore, pnrRateLimit, async (req, res) => {
   }
 });
 
+// ---------- Alerts with the app closed ----------
+const alerts = createAlerts({
+  secret: process.env.ALERTS_SECRET || '',
+  database: () => (USE_MOCK ? null : getClient()), // sample data must never reach the shared database
+  lookup: async pnr => normalize(pnr, await railEnquiries.pnrStatus(pnr)),
+  stopsOf: async trainNo => {
+    const { data } = await railEnquiries.trainSchedule(trainNo);
+    return (data && data.stations) || [];
+  },
+});
+const alertRateLimit = createRateLimiter({ max: 60, message: 'Too many requests. Please wait a minute and try again.' });
+
+function needAlerts(req, res, next) {
+  if (alerts.ready()) return next();
+  return res.status(503).json({ error: 'Alerts are not available right now.' });
+}
+
+const alertRoute = action => async (req, res) => {
+  try {
+    res.json(await action(req.body || {}));
+  } catch (error) {
+    console.error('PNR alerts failed:', error.message);
+    res.status(502).json({ error: 'Alerts could not be updated. Please try again.' });
+  }
+};
+const badAlert = res => res.status(400).json({ error: 'Alerts could not be updated. Please try again.' });
+const checkEndpoint = (req, res, next) => (typeof (req.body || {}).endpoint === 'string' && req.body.endpoint.length <= 1000 ? next() : badAlert(res));
+const checkPnr = (req, res, next) => (/^\d{10}$/.test((req.body || {}).pnr) ? next() : badAlert(res));
+
+app.use('/api/alerts', noStore, alertRateLimit, needAlerts);
+app.get('/api/alerts/key', (req, res) => res.json({ key: alerts.publicKey }));
+app.post('/api/alerts/watch', checkPnr, (req, res, next) => (validSubscription(req.body.subscription) ? next() : badAlert(res)),
+  alertRoute(async ({ subscription, pnr, lang }) => {
+    const { endpoint, keys } = subscription;
+    const hit = cache.get(pnr);
+    const ticket = hit && Date.now() - hit.time < CACHE_MS ? hit.data : await getCached(`pnr:${pnr}`);
+    return alerts.watch({ subscription: { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } }, pnr, lang, ticket });
+  }));
+app.post('/api/alerts/unwatch', checkEndpoint, checkPnr, alertRoute(async ({ endpoint, pnr }) => {
+  await alerts.unwatch(endpoint, pnr);
+  return { ok: true };
+}));
+app.post('/api/alerts/off', checkEndpoint, alertRoute(async ({ endpoint }) => {
+  await alerts.forgetPhone(endpoint);
+  return { ok: true };
+}));
+
+// The timed run, started by api/check-alerts.js. The log has counts only.
+async function checkAlerts() {
+  if (!alerts.ready()) {
+    console.log('PNR alerts are not set up.');
+    return null;
+  }
+  const counts = await alerts.checkAll();
+  await clearExpired();
+  console.log('PNR alerts:', JSON.stringify(counts));
+  return counts;
+}
+
 app.use('/api', (req, res) => {
   res.status(404).json({ error: 'API endpoint not found.' });
 });
@@ -556,4 +616,5 @@ if (require.main === module) {
 
 module.exports = app;
 module.exports.startServer = startServer;
+module.exports.checkAlerts = checkAlerts;
 module.exports.normalizePnrStatus = normalize;

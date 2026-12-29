@@ -21,6 +21,7 @@ const APP_ASSETS = [
   '/platform-guide.js',
   '/journey-cards.js',
   '/requisition.js',
+  '/push-alerts.js',
   '/saved-rules.js',
   '/history.js',
   '/icons.js',
@@ -93,6 +94,20 @@ async function receiveShare(request) {
     return Response.redirect(new URL('/requisition.html?share=failed', self.location.origin).href, 303);
   }
 }
+
+// An alert from the server. Browsers require every push to show something.
+self.addEventListener('push', event => {
+  let alert = {};
+  try { alert = event.data.json(); } catch (error) { /* shown with the general wording below */ }
+  event.waitUntil(self.registration.showNotification(alert.title || 'PNR status changed', {
+    body: alert.body || 'Open the app to see the latest status.',
+    icon: '/app-icon-192.png',
+    tag: alert.tag || 'pnr-alert',
+    renotify: true, // a later change to the same PNR sounds again
+    vibrate: [200, 100, 200],
+    data: { url: alert.url || '/index.html' },
+  }));
+});
 
 // Tapping a status alert opens that PNR, reusing an open window when there is one.
 self.addEventListener('notificationclick', event => {

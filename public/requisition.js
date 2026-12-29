@@ -514,6 +514,7 @@ async function fetchPnr() {
 
     const { cached, ...api } = d;
     PnrHistory.save(pnr, { api, form: snapshot(), filled: snapshot() });
+    if (typeof PushAlerts !== 'undefined') PushAlerts.watch(pnr);
     showHistory();
 
     pnrHint((d.mock
