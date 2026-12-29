@@ -237,6 +237,13 @@ function validTrainNumber(value) {
   return /^\d{4,6}$/.test(String(value || '').trim());
 }
 
+// "Not found" and bad input are ordinary answers. Only real failures are logged as errors, so
+// they stand out in the hosting logs.
+function logFailure(label, error) {
+  const log = [400, 404].includes(error.statusCode) ? console.log : console.error;
+  log(label, error.message);
+}
+
 async function sendRailResult(res, operation, cacheSeconds) {
   try {
     const result = await operation();
@@ -244,7 +251,7 @@ async function sendRailResult(res, operation, cacheSeconds) {
     return res.json(result);
   } catch (error) {
     const status = Number.isInteger(error.statusCode) ? error.statusCode : 502;
-    console.error('Rail enquiry failed:', error.message);
+    logFailure('Rail enquiry failed:', error);
     return res.status(status).json({ error: error.message || 'Train enquiry failed.' });
   }
 }
@@ -467,7 +474,7 @@ app.get('/api/pnr/:pnr', noStore, pnrRateLimit, async (req, res) => {
     const data = await pending;
     res.json(data);
   } catch (err) {
-    console.error('Error:', err.message);
+    logFailure('Error:', err);
     if (err.statusCode === 404) {
       return res.status(404).json({ error: err.message });
     }

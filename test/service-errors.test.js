@@ -3,10 +3,12 @@ process.env.TURSO_DATABASE_URL = '';
 process.env.TURSO_AUTH_TOKEN = '';
 process.env.NTES_SERVICE_URL = 'http://service.test';
 delete process.env.VERCEL;
+process.env.USE_MOCK = 'false';
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const rail = require('../rail-enquiries');
+const app = require('../server');
 
 async function failure(answer) {
   const original = { fetch: globalThis.fetch, error: console.error };
@@ -45,4 +47,29 @@ test('messages written for visitors are passed on', async () => {
     await failure(reply(404, { error: 'No train with the number 99999 was found.' })).then(r => [r.status, r.message]),
     [404, 'No train with the number 99999 was found.']);
   assert.equal((await failure(reply(503, { error: 'Many PNRs are being checked right now.' }))).status, 503);
+});
+
+test('a PNR or train that is not found is not logged as an error', async () => {
+  const original = { fetch: globalThis.fetch, error: console.error };
+  const errors = [];
+  const server = app.listen(0);
+  await new Promise(resolve => server.once('listening', resolve));
+  const get = path => original.fetch(`http://127.0.0.1:${server.address().port}${path}`);
+  let answer = reply(404, { error: 'Not found.' });
+  globalThis.fetch = (...args) => answer(...args);
+  console.error = (...args) => errors.push(args.join(' '));
+  try {
+    assert.equal((await get('/api/pnr/1234567890')).status, 404);
+    assert.equal((await get('/api/train/99999/schedule')).status, 404);
+    assert.deepEqual(errors, []);
+
+    answer = reply(500, {});
+    assert.equal((await get('/api/pnr/1234567891')).status, 502);
+    assert.equal((await get('/api/train/99998/schedule')).status, 502);
+    assert.match(errors.join('\n'), /Error: [\s\S]*Rail enquiry failed:/); // real failures still are
+  } finally {
+    globalThis.fetch = original.fetch;
+    console.error = original.error;
+    server.close();
+  }
 });

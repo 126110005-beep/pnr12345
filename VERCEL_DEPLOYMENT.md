@@ -28,9 +28,16 @@ Set these Production environment variables in the site project:
 - `NTES_SERVICE_URL=https://<your-ntes-project>.vercel.app`
 - `NTES_SERVICE_TOKEN=<a long random secret>`
 - `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` for shared cache
+- `OCR_SPACE_API_KEY`, `AZURE_VISION_KEY` and `AZURE_VISION_ENDPOINT` to read shared
+  pictures that the phone cannot (keep the keys secret)
 
 The service URL must be the base URL only, with no trailing slash. The shared
 token must match the value configured in the NTES project.
+
+The picture-reading keys are optional. The free OCR.space key comes from ocr.space, and the
+Azure ones from a Vision resource on the free F0 tier. With neither reader set up, pictures
+are read only on the device. `AZURE_MONTHLY_PICTURES` changes the monthly limit the site
+keeps Azure within (default 4900, for an allowance of 5,000).
 
 ## 2. Deploy the NTES service
 
