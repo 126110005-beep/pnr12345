@@ -38,3 +38,18 @@ test('a released passenger is not left out of the summary', () => {
   const text = plainSummary([p('WL/36'), p('RELD/0')], { cnf: 0, rac: 0, wl: 1, can: 0, rel: 1 }, 'Chart Not Prepared');
   assert.match(text, /^1 is waitlisted \(best position 36\); 1 is no longer on this PNR\./);
 });
+
+test('the new PNR, berth and class are filled in beside a released passenger', () => {
+  const from = source.indexOf('function fillMovedRows(');
+  const element = () => ({ children: [], append(child) { this.children.push(child); }, replaceChildren() { this.children = []; } });
+  const box = element();
+  const asked = [];
+  const fill = new Function('document', 'statusTone', `${source.slice(from, source.indexOf('\n}', from) + 2)}\nreturn fillMovedRows;`)(
+    { querySelectorAll: query => { asked.push(query); return [box]; }, createElement: element }, () => 'cnf');
+  const text = () => box.children.map(child => child.textContent);
+  fill('2345678901', null);
+  assert.deepEqual(text(), ['New PNR 2345678901']);
+  fill('2345678901', { travelClass: 'SL', journeyDate: '30-12-2026', passengers: [{ currentStatus: 'CNF/S2/16/SU' }] });
+  assert.deepEqual(text(), ['New PNR 2345678901', 'CNF/S2/16/SU', 'Class SL']);
+  assert.match(asked[0], /data-pnr="2345678901"/);
+});

@@ -565,6 +565,27 @@ function plainSummary(passengers, counts, chartStatus) {
   return parts.filter(Boolean).join(' ');
 }
 
+// Beside RELD in the passenger table: the new PNR and, once loaded, the berth and class on it.
+// With several people on the new PNR all their statuses are listed, as nothing says who is who.
+function fillMovedRows(pnr, ticket) {
+  document.querySelectorAll(`#rRows .moved-here[data-pnr="${pnr}"]`).forEach(box => {
+    box.replaceChildren();
+    const add = (tag, text, className) => {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      if (className) element.className = className;
+      box.append(element);
+    };
+    add('strong', `New PNR ${pnr}`);
+    if (!ticket) return;
+    (ticket.passengers || []).forEach(p => {
+      const tone = statusTone(p.currentStatus);
+      add('span', p.currentStatus || '-', 'status-pill' + (tone ? ' tone-' + tone : ''));
+    });
+    if (ticket.travelClass) add('span', `Class ${ticket.travelClass}`, 'moved-trip');
+  });
+}
+
 // Passengers the railway has moved to a new PNR: shows where they are now, on this page.
 function renderMoved(d) {
   const card = $('movedCard');
@@ -604,6 +625,7 @@ function renderMoved(d) {
     }
     if (!box.isConnected) return; // another PNR is on screen now
     details.replaceChildren();
+    fillMovedRows(pnr, ticket);
     if (!ticket) return void add(details, 'p', 'Its status could not be loaded now. Open it to try again.');
     (ticket.passengers || []).forEach(p => {
       const line = add(details, 'p', '');
@@ -675,10 +697,19 @@ function show(d) {
       current.appendChild(line);
     }
     renderStatusCell(current, p.currentStatus, true);
+    if (SavedRules.isReleased(p)) {
+      (d.newPnrs || []).forEach(pnr => {
+        const box = document.createElement('div');
+        box.className = 'moved-here';
+        box.dataset.pnr = pnr;
+        current.appendChild(box);
+      });
+    }
     tr.appendChild(current);
     body.appendChild(tr);
   });
 
+  (d.newPnrs || []).forEach(pnr => fillMovedRows(pnr, null)); // the number at once, the rest when it loads
   $('compartmentNote').hidden = !(d.passengers || []).some(p => compartmentText(d, p));
   $('rNote').textContent = d.mock
     ? 'Sample data: the server is in mock mode (USE_MOCK=true).'

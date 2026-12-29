@@ -194,6 +194,7 @@
   "Its status could not be loaded now. Open it to try again.": "इसकी स्थिति अभी लोड नहीं हो सकी। दोबारा कोशिश के लिए इसे खोलें।",
   "The railway does not give names here, so make sure it is the right passenger. They travel on the new PNR.": "रेलवे यहाँ नाम नहीं देता, इसलिए देख लें कि यात्री सही है। उन्हें नए PNR पर यात्रा करनी है।",
   "Confirmed": "कन्फ़र्म",
+  "Waitlisted. The ticket is not yet confirmed; check its current status before travel.": "प्रतीक्षा सूची। टिकट अभी कन्फ़र्म नहीं है; यात्रा से पहले वर्तमान स्थिति देखें।",
   "Turn off alerts": "सूचना बंद करें",
   "Get an alert when the status changes": "स्थिति बदलने पर सूचना पाएँ",
   "It reaches this phone even when the app is closed or the phone is locked, usually within 30 minutes of a change.": "ऐप बंद या फ़ोन लॉक होने पर भी सूचना इस फ़ोन पर आएगी, आमतौर पर बदलाव के 30 मिनट के अंदर।",
@@ -366,6 +367,8 @@
       const mins = m[3] ? `${m[3]} मिनट ` : '';
       return `${hours}${mins}${m[1] === 'Arrived' ? 'देरी से पहुँची' : 'देरी से चल रही है'}`;
     }
+    if ((m = /^New PNR (\d{10})$/.exec(key))) return `नया PNR ${m[1]}`;
+    if ((m = /^Class ([A-Z0-9]{2,3})$/.exec(key))) return `श्रेणी ${m[1]}`;
     if ((m = /^(\d+) passengers were (moved to a new|released from this) PNR$/.exec(key))) return m[2].startsWith('moved') ? `${m[1]} यात्रियों को नए PNR में भेजा गया` : `${m[1]} यात्रियों को इस PNR से हटाया गया`;
     if ((m = /^(\d+) (moved to a new|released from this) PNR$/.exec(key))) return m[2].startsWith('moved') ? `${m[1]} नए PNR में` : `${m[1]} इस PNR से हटाए गए`;
     if ((m = /^Passenger (\d+): (moved to a new|released from this) PNR$/.exec(key))) return m[2].startsWith('moved') ? `यात्री ${m[1]}: नए PNR में भेजा गया` : `यात्री ${m[1]}: इस PNR से हटाया गया`;

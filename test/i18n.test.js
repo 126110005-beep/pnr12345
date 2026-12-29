@@ -80,4 +80,6 @@ test('notes about a new PNR are translated', () => {
   assert.equal(translateText('Class: SL (was 3A)'), 'श्रेणी: SL (पहले 3A)');
   assert.equal(translateText('Passenger 2: moved to a new PNR'), 'यात्री 2: नए PNR में भेजा गया');
   assert.equal(translateText('1 moved to a new PNR'), '1 नए PNR में');
+  assert.equal(translateText('New PNR 2345678901'), 'नया PNR 2345678901');
+  assert.equal(translateText('Class SL'), 'श्रेणी SL');
 });
