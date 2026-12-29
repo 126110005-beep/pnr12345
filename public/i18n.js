@@ -4,6 +4,28 @@
   const KEY = 'rail-lang';
   const lang = (() => { try { return localStorage.getItem(KEY) || 'en'; } catch (e) { return 'en'; } })();
   const DICT = {
+  "Deadlines": "समय-सीमाएँ",
+  "Flat charge only, if cancelled before": "सिर्फ़ तय शुल्क कटेगा, यदि इससे पहले रद्द करें",
+  "25% of the fare deducted, if cancelled before": "किराए का 25% कटेगा, यदि इससे पहले रद्द करें",
+  "50% of the fare deducted, if cancelled before": "किराए का 50% कटेगा, यदि इससे पहले रद्द करें",
+  "After the last time above, there is no refund.": "ऊपर दिए आखिरी समय के बाद कोई रिफ़ंड नहीं मिलेगा।",
+  "Less than 8 hours to departure: cancelling now gives no refund.": "रवानगी में 8 घंटे से कम बचे हैं: अब रद्द करने पर कोई रिफ़ंड नहीं मिलेगा।",
+  "Chart usually made between": "चार्ट आम तौर पर इस बीच बनता है",
+  "Send the emergency quota request by (South Central Railway)": "आपातकालीन कोटा अनुरोध इस समय तक भेजें (दक्षिण मध्य रेलवे)",
+  "If that day is a Sunday or holiday, send it earlier.": "यदि उस दिन रविवार या छुट्टी हो, तो पहले भेजें।",
+  "The emergency quota cut-off time has passed.": "आपातकालीन कोटा भेजने का समय निकल चुका है।",
+  "Emergency quota: ask the quota office for its cut-off time.": "आपातकालीन कोटा: आखिरी समय कोटा कार्यालय से पूछें।",
+  "Times come from the timetable and can change. Tatkal tickets have different refund rules.": "समय टाइम-टेबल से लिए गए हैं और बदल सकते हैं। तत्काल टिकट के रिफ़ंड नियम अलग हैं।",
+  "Official summary of refund rules": "रिफ़ंड नियमों का आधिकारिक सार",
+  "Open the quota form": "कोटा फ़ॉर्म खोलें",
+  "Where to stand": "कहाँ खड़े हों",
+  "Coach": "कोच",
+  "Position from the engine": "इंजन से क्रम",
+  "Coach order at your station. It can change, so check the platform display.": "आपके स्टेशन पर कोच का क्रम। यह बदल सकता है, इसलिए प्लेटफ़ॉर्म का डिस्प्ले देखें।",
+  "Coach order is not available for this station.": "इस स्टेशन के लिए कोच का क्रम उपलब्ध नहीं है।",
+  "Your coach is shown once a seat is confirmed or RAC.": "सीट कन्फ़र्म या RAC होने पर आपका कोच दिखेगा।",
+  "Coach order appears on the day of travel.": "कोच का क्रम यात्रा के दिन दिखता है।",
+  "Loading coach order...": "कोच का क्रम आ रहा है...",
   "Waiting status": "प्रतीक्षा स्थिति",
   "On iPhone: open in Safari, tap Share, then Add to Home Screen.": "iPhone पर: Safari में खोलें, Share दबाएँ, फिर Add to Home Screen चुनें।",
   "PNR status help": "PNR स्थिति सहायता",
@@ -235,6 +257,10 @@
     if ((m = /^Passenger (\d+): confirmed in HO quota$/.exec(key))) return `यात्री ${m[1]}: HO कोटा में कन्फ़र्म`;
     if ((m = /^Passenger (\d+): HO quota; current status (.+) \(not confirmed\)$/.exec(key))) return `यात्री ${m[1]}: HO कोटा; वर्तमान स्थिति ${m[2]} (कन्फ़र्म नहीं)`;
     if ((m = /^Passenger (\d+): HO quota; current status unavailable$/.exec(key))) return `यात्री ${m[1]}: HO कोटा; वर्तमान स्थिति उपलब्ध नहीं`;
+    if ((m = /^(\d+) days left$/.exec(key))) return `${m[1]} दिन बाकी`;
+    if ((m = /^(\d+) h (\d+) min left$/.exec(key))) return `${m[1]} घंटे ${m[2]} मिनट बाकी`;
+    if ((m = /^(\d+) min left$/.exec(key))) return `${m[1]} मिनट बाकी`;
+    if ((m = /^Coach ([A-Z0-9, ]+\d)$/.exec(key))) return `कोच ${m[1]}`;
     if ((m = /^Platform (\S+)$/.exec(key))) return `प्लेटफ़ॉर्म ${m[1]}`;
     return null;
   }

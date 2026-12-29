@@ -411,7 +411,9 @@ function normalize(pnr, raw) {
     chartStatus,
     passengers: list.map((p, i) => ({
       number: p.Number || p.PassengerNumber || p.passengerSerialNumber || p.number || i + 1,
-      quota: p.PassengerQuota || p.passengerQuota || p.Quota || p.quota || '',
+      // indianrail.gov.in gives one quota for the whole ticket.
+      quota: p.PassengerQuota || p.passengerQuota || p.Quota || p.quota || d.quota || d.Quota || '',
+      coach: p.CurrentCoachId || p.currentCoachId || '',
       bookingStatus: p.BookingStatus || p.bookingStatusDetails || p.bookingStatus || '',
       currentStatus: p.CurrentStatus || p.currentStatusDetails || p.currentStatus || '',
     })),

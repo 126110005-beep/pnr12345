@@ -551,6 +551,7 @@ function show(d) {
   renderQuotaStatus(d.passengers || []);
   renderStatusSummary(d.passengers || []);
   renderStatusHistory(d.pnr);
+  if (typeof JourneyCards !== 'undefined') JourneyCards.show(d);
 
   const body = $('rRows');
   body.innerHTML = '';

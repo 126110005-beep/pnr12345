@@ -75,6 +75,15 @@ test('PNR normalization ignores malformed passenger lists', () => {
   assert.deepEqual(normalized.passengers, []);
 });
 
+test('PNR normalization keeps each coach and applies a ticket-wide quota', () => {
+  const [passenger] = app.normalizePnrStatus('8156780890', {
+    quota: 'TQ',
+    passengerList: [{ currentStatusDetails: 'CNF', currentCoachId: 'B3' }],
+  }).passengers;
+  assert.equal(passenger.coach, 'B3');
+  assert.equal(passenger.quota, 'TQ');
+});
+
 test('PNR normalization exposes originating and boarding dates', () => {
   const normalized = app.normalizePnrStatus('8156780890', {
     Doj: 'Nov 28, 2026 12:15:00 AM',
