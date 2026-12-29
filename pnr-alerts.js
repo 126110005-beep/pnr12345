@@ -4,7 +4,6 @@
 // encrypted, and a row is deleted when its journey ends, so nothing outlives the trip. Names and
 // mobile numbers are never stored. One secret (ALERTS_SECRET) gives all the keys.
 const crypto = require('crypto');
-const webPush = require('web-push');
 const JourneyRules = require('./public/journey-rules');
 const StationMatch = require('./public/station-match');
 
@@ -136,8 +135,10 @@ function journeyTimes(ticket, stops) {
 // `stopsOf(train)` gives its timetable.
 function createAlerts({ secret, database, lookup, stopsOf, send, now = Date.now }) {
   const keys = secret && secret.length >= 32 ? createKeys(secret) : null;
-  const deliver = send || ((subscription, payload, options) =>
-    webPush.sendNotification(subscription, payload, { ...options, vapidDetails: keys.vapid }));
+  const deliver = send || (async (subscription, payload, options) => {
+    const webPush = await import('web-push'); // ESM-only, which Vercel cannot require()
+    return webPush.sendNotification(subscription, payload, { ...options, vapidDetails: keys.vapid });
+  });
   let schema;
 
   async function run(sql, args = []) {

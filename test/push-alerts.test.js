@@ -124,3 +124,13 @@ test('the timed check is private, and only its schedule can start it', () => {
   assert.deepEqual(config.functions['api/check-alerts.js'].experimentalTriggers, [{ type: 'schedule/v1beta' }]);
   assert.equal(typeof require('../api/check-alerts').POST, 'function');
 });
+
+// Vercel cannot require() modules that are ESM-only, although Node itself can. One such require
+// would stop the whole site from starting.
+test('the server and the timed check start where ESM packages cannot be required', async () => {
+  const { execFileSync } = require('node:child_process');
+  const root = path.join(__dirname, '..');
+  execFileSync(process.execPath, ['--no-experimental-require-module', '-e',
+    "require('./server'); require('./api/check-alerts'); import('web-push').then(push => { if (typeof push.sendNotification !== 'function') process.exit(1); });"],
+  { cwd: root, stdio: 'pipe', env: { ...process.env, TURSO_DATABASE_URL: '', TURSO_AUTH_TOKEN: '' } });
+});
