@@ -218,3 +218,20 @@ test('the platform map gives the station, its platforms and the way the line run
     server.close();
   }
 });
+
+// Once the chart is prepared the railway gives "H1 , 13" as the details and CNF in another field.
+test('a confirmed berth is still read as confirmed after the chart is prepared', () => {
+  const { coachOf, isConfirmed } = require('../public/journey-rules');
+  const read = passenger => app.normalizePnrStatus('1234567890', {
+    chartStatus: 'Chart Prepared', passengerList: [{ passengerSerialNumber: 1, passengerQuota: 'HO', bookingStatusDetails: 'PQWL/9', ...passenger }],
+  }).passengers[0];
+  const berth = read({ currentStatus: 'CNF', currentCoachId: 'E', currentBerthNo: 13, currentBerthCode: 'LB', currentStatusDetails: 'H1 , 13' });
+  assert.equal(berth.currentStatus, 'CNF/H1/13/LB');
+  assert.equal(isConfirmed(berth), true);
+  assert.equal(coachOf(berth), 'H1'); // not the "E" in the coach field
+  assert.equal(read({ currentStatus: 'RAC', currentStatusDetails: 'B2, 31' }).currentStatus, 'RAC/B2/31');
+  // Everything else stays as the railway wrote it.
+  assert.equal(read({ currentStatus: 'CNF', currentStatusDetails: 'CNF/B1/16/SU' }).currentStatus, 'CNF/B1/16/SU');
+  assert.equal(read({ currentStatus: 'PQWL', currentStatusDetails: 'PQWL/4' }).currentStatus, 'PQWL/4');
+  assert.equal(read({ currentStatus: 'CAN', currentStatusDetails: '' }).currentStatus, 'CAN');
+});

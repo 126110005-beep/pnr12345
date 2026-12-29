@@ -384,6 +384,16 @@ function formatJourneyTime(value) {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
+// After the chart is prepared the details hold only the berth, such as "H1 , 13", and the word
+// CNF or RAC is in another field. Written as before charting, every page reads it the same way.
+function currentStatusOf(p) {
+  const details = String(p.CurrentStatus || p.currentStatusDetails || p.currentStatus || '');
+  const berth = /^\s*([A-Z]{1,3}\d{0,2})\s*,\s*(\d{1,3})\s*$/i.exec(details);
+  const status = String(p.currentStatus || '').trim().toUpperCase();
+  if (!berth || !/^(CNF|RAC)$/.test(status)) return details;
+  return [status, berth[1].toUpperCase(), berth[2], String(p.currentBerthCode || '').trim()].filter(Boolean).join('/');
+}
+
 // ---------- Convert the API's answer into OUR format ----------
 // Every API names its fields differently. When you switch to the real API,
 // look at the response printed in your terminal and fix the field names here.
@@ -453,7 +463,7 @@ function normalize(pnr, raw) {
       quota: p.PassengerQuota || p.passengerQuota || p.Quota || p.quota || d.quota || d.Quota || '',
       coach: p.CurrentCoachId || p.currentCoachId || '',
       bookingStatus: p.BookingStatus || p.bookingStatusDetails || p.bookingStatus || '',
-      currentStatus: p.CurrentStatus || p.currentStatusDetails || p.currentStatus || '',
+      currentStatus: currentStatusOf(p),
     })),
   };
 }
