@@ -69,3 +69,8 @@ test('the saved PNR list has Hindi', () => {
 test('the used-up reading message has Hindi', () => {
   assert.ok(translateText('Online reading has reached its limit for today. Type the PNR from your picture.'));
 });
+
+test('First AC compartments are translated', () => {
+  assert.equal(translateText('Coupe E (2 berths)'), 'कूपे E (2 बर्थ)');
+  assert.match(translateText('Compartment B: coupe (2 berths) in newer coaches, cabin (4 berths) in older ones'), /नए कोच में कूपे \(2 बर्थ\), पुराने कोच में केबिन \(4 बर्थ\)/);
+});

@@ -86,6 +86,37 @@
     return inStatus(current) || (/^[A-Z]{1,3}\d{1,2}$/.test(given) ? given : '') || booked || '';
   }
 
+  // First AC compartments: the last berth of each, and its size. The railway sends the letter with
+  // the berth once the chart is prepared. Two designs run: LHB coaches (24 berths, 10 in the
+  // half coach) and older ICF ones (22 and 10). Source: the seat maps on etrain.info, checked on
+  // 29 December 2026 against a charted ticket (berths 13 and 14 came with the letter E).
+  const FIRST_AC = {
+    H: {
+      newer: { A: [4, 4], B: [6, 2], C: [10, 4], D: [12, 2], E: [14, 2], F: [18, 4], G: [20, 2], H: [24, 4] },
+      older: { A: [4, 4], B: [8, 4], C: [10, 2], D: [12, 2], E: [14, 2], F: [18, 4], G: [22, 4] },
+    },
+    HA: { newer: { A: [4, 4], B: [6, 2], C: [10, 4] }, older: { A: [4, 4], B: [8, 4], C: [10, 2] } },
+    HB: { older: { A: [4, 4], B: [8, 4], C: [10, 2] } },
+  };
+
+  // The compartment of a First AC berth: { letter, berths } or, where the two designs disagree,
+  // { letter, newer, older }. Null unless the letter and the berth fit a known design.
+  function firstAcCompartment(booking, passenger) {
+    if (code(booking.travelClass) !== '1A' || /VANDE BHARAT|\bVB\b/.test(code(booking.trainName))) return null;
+    const berth = /^CNF\/(H|HA|HB)\d{1,2}\/(\d{1,2})\b/.exec(code(passenger.currentStatus));
+    const letter = code(passenger.coach);
+    if (!berth || !/^[A-H]$/.test(letter)) return null;
+    const sizes = {};
+    for (const [design, map] of Object.entries(FIRST_AC[berth[1]])) {
+      if (!map[letter]) continue;
+      const [last, size] = map[letter];
+      if (+berth[2] <= last && +berth[2] > last - size) sizes[design] = size;
+    }
+    const found = [...new Set(Object.values(sizes))];
+    if (!found.length) return null;
+    return found.length === 1 ? { letter, berths: found[0] } : { letter, newer: sizes.newer, older: sizes.older };
+  }
+
   // Where a coach stands in an order such as "ENG-LPR-B1-B2", counted from the front of the train.
   // The engine itself is not counted.
   function coachPlace(order, coach) {
@@ -233,7 +264,7 @@
   }
 
   return {
-    orderAt, hasLeft, reverses, fromFront, HOUR, instant, addDays, tripTimes, passengersOf, isConfirmed, refundSteps, quotaDeadline, chartWindow, coachOf, coachPlace,
+    orderAt, hasLeft, reverses, fromFront, HOUR, instant, addDays, tripTimes, passengersOf, isConfirmed, refundSteps, quotaDeadline, chartWindow, coachOf, coachPlace, firstAcCompartment,
     boardTime, atPlatform, trainAhead, alignCoach, sameDirection, frontEnd, trainPart,
   };
 });

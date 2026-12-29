@@ -302,6 +302,8 @@ dialog { overscroll-behavior: contain; }
   .status-page th:first-child, .status-page td:first-child { width: 28px; padding-left: 10px; }
   .status-page th:nth-child(3), .status-page td:nth-child(3) { width: 58px; }
   .status-page td .status-pill { max-width: 100%; padding-left: 7px; padding-right: 7px; }
+  /* Room for a full berth such as CNF/H1/13/LB on one line. */
+  .status-page td .status-pill::before { display: none; }
 }
 
 /* ---------- Form on phones ---------- */

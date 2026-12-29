@@ -220,3 +220,22 @@ test('a train counts as gone only once the railway marks it departed', () => {
   assert.equal(rules.hasLeft(stops, 'DDR'), false);
   assert.equal(rules.hasLeft(undefined, 'BRC'), false);
 });
+
+test('a First AC berth is told as a coupe or a cabin, and only where that is certain', () => {
+  const place = (coach, berth, letter, booking = {}) => rules.firstAcCompartment(
+    { travelClass: '1A', trainName: 'KUTCH EXPRESS', ...booking }, { currentStatus: `CNF/${coach}/${berth}/LB`, coach: letter });
+  assert.deepEqual(place('H1', 13, 'E'), { letter: 'E', berths: 2 });
+  assert.deepEqual(place('H1', 3, 'A'), { letter: 'A', berths: 4 });
+  assert.deepEqual(place('H1', 24, 'H'), { letter: 'H', berths: 4 });
+  assert.deepEqual(place('H1', 8, 'B'), { letter: 'B', berths: 4 }); // only the older design has this
+  assert.deepEqual(place('H1', 8, 'C'), { letter: 'C', berths: 4 }); // and only the newer one this
+  assert.deepEqual(place('H1', 5, 'B'), { letter: 'B', newer: 2, older: 4 });
+  assert.deepEqual(place('HA1', 9, 'C'), { letter: 'C', newer: 4, older: 2 });
+  assert.deepEqual(place('HB1', 10, 'C'), { letter: 'C', berths: 2 });
+  assert.equal(place('H1', 13, 'D'), null); // letter and berth do not fit any known coach
+  assert.equal(place('H1', 13, 'H1'), null); // no letter yet, before the chart
+  assert.equal(place('HA1', 13, 'E'), null);
+  assert.equal(place('H1', 13, 'E', { travelClass: '2A' }), null);
+  assert.equal(place('H1', 13, 'E', { trainName: 'VANDE BHARAT SLEEPER' }), null);
+  assert.equal(rules.firstAcCompartment({ travelClass: '1A' }, { currentStatus: 'PQWL/9', coach: '' }), null);
+});

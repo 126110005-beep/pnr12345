@@ -384,8 +384,9 @@ function formatJourneyTime(value) {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
-// After the chart is prepared the details hold only the berth, such as "H1 , 13", and the word
-// CNF or RAC is in another field. Written as before charting, every page reads it the same way.
+// First AC is written differently: the details hold only the coach and berth ("H1 , 13"), CNF is
+// in another field, and the coach field has the compartment letter ("E"). Other classes give
+// "CNF/B1/16/SU" before and after charting. Written that way, every page reads First AC too.
 function currentStatusOf(p) {
   const details = String(p.CurrentStatus || p.currentStatusDetails || p.currentStatus || '');
   const berth = /^\s*([A-Z]{1,3}\d{0,2})\s*,\s*(\d{1,3})\s*$/i.exec(details);

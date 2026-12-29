@@ -219,8 +219,8 @@ test('the platform map gives the station, its platforms and the way the line run
   }
 });
 
-// Once the chart is prepared the railway gives "H1 , 13" as the details and CNF in another field.
-test('a confirmed berth is still read as confirmed after the chart is prepared', () => {
+// For First AC the railway gives "H1 , 13" as the details and CNF in another field.
+test('a confirmed First AC berth is read as confirmed', () => {
   const { coachOf, isConfirmed } = require('../public/journey-rules');
   const read = passenger => app.normalizePnrStatus('1234567890', {
     chartStatus: 'Chart Prepared', passengerList: [{ passengerSerialNumber: 1, passengerQuota: 'HO', bookingStatusDetails: 'PQWL/9', ...passenger }],

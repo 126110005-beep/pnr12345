@@ -183,6 +183,7 @@
   "Mobile number": "मोबाइल नंबर",
   "Refresh status": "स्थिति ताज़ा करें",
   "Alert me while this page is open": "यह पेज खुला रहने तक सूचना दें",
+  "Cabin or coupe is worked out from published First AC layouts. Check the letter on the compartment door.": "केबिन या कूपे की जानकारी फ़र्स्ट AC के प्रकाशित नक्शों से निकाली गई है। कम्पार्टमेंट के दरवाज़े पर लिखा अक्षर देख लें।",
   "Turn off alerts": "सूचना बंद करें",
   "Get an alert when the status changes": "स्थिति बदलने पर सूचना पाएँ",
   "It reaches this phone even when the app is closed or the phone is locked, usually within 30 minutes of a change.": "ऐप बंद या फ़ोन लॉक होने पर भी सूचना इस फ़ोन पर आएगी, आमतौर पर बदलाव के 30 मिनट के अंदर।",
@@ -354,6 +355,11 @@
       const hours = m[2] ? `${m[2]} घंटे ` : '';
       const mins = m[3] ? `${m[3]} मिनट ` : '';
       return `${hours}${mins}${m[1] === 'Arrived' ? 'देरी से पहुँची' : 'देरी से चल रही है'}`;
+    }
+    const KIND = { cabin: 'केबिन', coupe: 'कूपे' };
+    if ((m = /^(Coupe|Cabin) ([A-H]) \((\d) berths\)$/.exec(key))) return `${KIND[m[1].toLowerCase()]} ${m[2]} (${m[3]} बर्थ)`;
+    if ((m = /^Compartment ([A-H]): (cabin|coupe) \((\d) berths\) in newer coaches, (cabin|coupe) \((\d) berths\) in older ones$/.exec(key))) {
+      return `कम्पार्टमेंट ${m[1]}: नए कोच में ${KIND[m[2]]} (${m[3]} बर्थ), पुराने कोच में ${KIND[m[4]]} (${m[5]} बर्थ)`;
     }
     if ((m = /^PNR (\d+) was read, but its details could not be fetched\./.exec(key))) return `PNR ${m[1]} पढ़ लिया गया, पर विवरण नहीं मिल सका। PNR बॉक्स के नीचे का संदेश देखें।`;
     if ((m = /^Updated (.+)$/.exec(key))) return `अपडेट: ${m[1]}`;

@@ -106,6 +106,15 @@ function renderStatusCell(cell, value, pill) {
   }
 }
 
+// "Coupe E (2 berths)" under a First AC berth, once the railway has given the compartment letter.
+function compartmentText(d, passenger) {
+  const place = JourneyRules.firstAcCompartment(d, passenger);
+  if (!place) return '';
+  const kind = berths => (berths === 2 ? 'Coupe' : 'Cabin');
+  if (place.berths) return `${kind(place.berths)} ${place.letter} (${place.berths} berths)`;
+  return `Compartment ${place.letter}: ${kind(place.newer).toLowerCase()} (${place.newer} berths) in newer coaches, ${kind(place.older).toLowerCase()} (${place.older} berths) in older ones`;
+}
+
 function shareText(d, passengerName, mobileNumber) {
   const display = value => String(value || '').trim();
   const stationCodesLine = details => {
@@ -596,11 +605,19 @@ function show(d) {
     renderStatusCell(quota, p.quota);
     tr.appendChild(quota);
     const current = document.createElement('td');
+    const compartment = compartmentText(d, p);
+    if (compartment) {
+      const line = document.createElement('strong');
+      line.className = 'compartment';
+      line.textContent = compartment;
+      current.appendChild(line);
+    }
     renderStatusCell(current, p.currentStatus, true);
     tr.appendChild(current);
     body.appendChild(tr);
   });
 
+  $('compartmentNote').hidden = !(d.passengers || []).some(p => compartmentText(d, p));
   $('rNote').textContent = d.mock
     ? 'Sample data: the server is in mock mode (USE_MOCK=true).'
     : d.cached ? 'Shown from a recent check (updates every 10 minutes).' : '';
