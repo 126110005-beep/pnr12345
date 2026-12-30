@@ -179,7 +179,10 @@ const PnrHistory = (() => {
         if (!source || typeof source !== 'object' || typeof source.pnr !== 'string' || !/^\d{10}$/.test(source.pnr)) return;
         const old = merged.get(source.pnr) || {};
         const item = { ...old, pnr: source.pnr, savedAt: Number(source.savedAt) || Date.now() };
-        if (source.api && typeof source.api === 'object' && !Array.isArray(source.api)) item.api = source.api;
+        if (source.api && typeof source.api === 'object' && Array.isArray(source.api.passengers)) {
+          item.api = { ...source.api, passengers: source.api.passengers.filter(p => p && typeof p === 'object') };
+          if ('newPnrs' in item.api && !Array.isArray(item.api.newPnrs)) item.api.newPnrs = [];
+        }
         if (source.form && typeof source.form === 'object' && !Array.isArray(source.form)) item.form = source.form;
         if (Number(source.formMadeAt) > 0) item.formMadeAt = Number(source.formMadeAt);
         const snapshots = Array.isArray(source.statusHistory) ? source.statusHistory.filter(s =>

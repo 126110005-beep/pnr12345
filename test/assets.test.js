@@ -94,3 +94,14 @@ test('no page has inline scripts, styles or event handlers, which the security p
     assert.doesNotMatch(html, /<style|<script(?![^>]*\bsrc=)(?! type="application\/ld\+json">)|\sstyle="|\son[a-z]+="/i, name);
   });
 });
+
+test('the favourite trains label can be read in both themes', () => {
+  const css = name => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', name), 'utf8');
+  const light = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255)
+    .map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+  const dark = /^\.fav-trains > span \{ color: (#[0-9a-f]{6})/m.exec(css('ui-polish.css'));
+  const day = /data-theme="light"\] \.fav-trains > span \{ color: (#[0-9a-f]{6})/.exec(css('theme.css'));
+  assert.ok(dark && contrast(dark[1], '#091426') >= 4.5, 'dark theme');
+  assert.ok(day && contrast(day[1], '#f4efe3') >= 4.5, 'light theme');
+});

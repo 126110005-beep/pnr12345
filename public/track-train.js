@@ -318,6 +318,16 @@
 
 
 
+  // The railway writes a delay as "00:08", which reads like a time of day.
+  function delayBadge(status) {
+    const written = /^(\d{1,3}):(\d{2})$/.exec(status);
+    if (!written) return { text: status, tone: /on\s*time/i.test(status) ? 'ok' : /delay|late/i.test(status) ? 'late' : '' };
+    const minutes = Number(written[1]) * 60 + Number(written[2]);
+    if (!minutes) return { text: 'On Time', tone: 'ok' };
+    const length = [minutes >= 60 ? `${Math.floor(minutes / 60)} h` : '', minutes % 60 ? `${minutes % 60} min` : ''].filter(Boolean).join(' ');
+    return { text: `${length} late`, tone: minutes <= 5 ? 'ok' : 'late' };
+  }
+
   function createRunningStopRow(item, index, currentCode, currentIndex) {
     const stop = item.station;
     const code = valueFor(stop, ['SC', 'stationCode', 'code']);
@@ -393,8 +403,9 @@
       const status = displayValue(valueFor(stop, statusKeys));
       if (status) {
         const badge = document.createElement('small');
-        badge.className = 'run-time-status ' + (/on\s*time/i.test(status) ? 'ok' : /delay|late/i.test(status) ? 'late' : '');
-        badge.textContent = status;
+        const { text, tone } = delayBadge(status);
+        badge.className = 'run-time-status ' + tone;
+        badge.textContent = text;
         block.appendChild(badge);
       }
       timing.appendChild(block);
@@ -749,8 +760,9 @@
       const status = displayValue(valueFor(stop, ['DARR'])) || displayValue(valueFor(stop, ['DDEP']));
       if (status) {
         const badge = document.createElement('small');
-        badge.className = 'run-time-status ' + (/on\s*time/i.test(status) ? 'ok' : /delay|late/i.test(status) ? 'late' : '');
-        badge.textContent = status;
+        const { text, tone } = delayBadge(status);
+        badge.className = 'run-time-status ' + tone;
+        badge.textContent = text;
         item.appendChild(badge);
       }
       list.appendChild(item);

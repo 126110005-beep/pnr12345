@@ -159,3 +159,15 @@ test('finished, cancelled and missing runs are not refreshed', () => {
   assert.equal(due({}), false);
   assert.equal(shouldRefresh(null, 999999, true, true), false);
 });
+
+test('a delay is written in words, and coloured late only past five minutes', () => {
+  const from = source.indexOf('  function delayBadge(');
+  assert.ok(from >= 0, 'delayBadge must be present');
+  const { delayBadge } = new Function(`${source.slice(from, source.indexOf('\n  }', from) + 4)}\nreturn { delayBadge };`)();
+  assert.deepEqual(delayBadge('00:08'), { text: '8 min late', tone: 'late' });
+  assert.deepEqual(delayBadge('01:05'), { text: '1 h 5 min late', tone: 'late' });
+  assert.deepEqual(delayBadge('02:00'), { text: '2 h late', tone: 'late' });
+  assert.deepEqual(delayBadge('00:03'), { text: '3 min late', tone: 'ok' });
+  assert.deepEqual(delayBadge('00:00'), { text: 'On Time', tone: 'ok' });
+  assert.deepEqual(delayBadge('On Time'), { text: 'On Time', tone: 'ok' });
+});

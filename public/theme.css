@@ -98,6 +98,7 @@ html[data-theme="light"] .hist-menu-panel, html[data-theme="light"] .hist-menu >
 }
 
 html[data-theme="light"] .hist-head, html[data-theme="light"] .hist-head > span { color: #8a641f; }
+html[data-theme="light"] .fav-trains > span { color: #8a641f; }
 html[data-theme="light"] .hist-menu summary { color: #14284b; background: #fff; border-color: rgba(20, 40, 75, 0.25); }
 html[data-theme="light"] .status-page .history, html[data-theme="light"] body .history { background: transparent; border-color: transparent; box-shadow: none; }
 

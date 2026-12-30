@@ -419,7 +419,8 @@ function formatStation(code, name) {
   const c = String(code || '').trim().toUpperCase();
   const n = String(name || '').trim().toUpperCase();
   if (!c) return n;
-  if (!n || n === c || n.includes(c)) return c;
+  if (!n || n === c) return c;
+  if (n.startsWith(`${c} -`)) return n; // the name already carries its code
   return `${c} - ${n}`;
 }
 // The passenger may board after the station the ticket starts from, so the boarding point wins.
@@ -450,13 +451,27 @@ function applyApi(d) {
 // arrives after a newer one started is dropped, so one PNR's details never land on another's form.
 let fillRun = 0;
 
+// The form holds one ticket at a time. When another PNR is entered, the last ticket's details go,
+// the passenger's name and mobile number too: they must never be sent with someone else's PNR.
+// A form typed by hand, with no ticket behind it, stays, so correcting a wrong digit loses nothing.
+let formPnr = '';
+function startPnr(pnr) {
+  const last = formPnr;
+  formPnr = pnr;
+  if (!last || last === pnr || !(PnrHistory.get(last) || {}).api) return;
+  PER_PNR.forEach(id => { if (id !== 'pnr' && id !== 'requestOf') $(id).value = ''; });
+  form.querySelectorAll('.row').forEach(row => row.classList.remove('good', 'bad'));
+  refreshPairedFields();
+}
+
 async function fillOriginDateFromSchedule(d, isCurrent = () => true) {
   const existingDate = $('originDate').value;
   if (!d.trainNumber) return !!existingDate;
   const boardingDate = d.boardingDate || d.journeyDate;
   const boardingCode = String(d.boarding || d.from || '').trim().toUpperCase();
 
-  const response = await fetch(`/api/train/${encodeURIComponent(d.trainNumber)}/schedule`);
+  const response = await fetch(`/api/train/${encodeURIComponent(d.trainNumber)}/schedule`)
+    .catch(() => { throw new Error('Could not connect. Check your internet and try again.'); });
   const schedule = await response.json();
   if (!isCurrent()) return false;
   if (!response.ok) throw new Error(schedule.error || 'Could not load the train schedule.');
@@ -530,12 +545,13 @@ function showMoved(d) {
 async function fetchPnr() {
   const pnr = $('pnr').value.trim();
   if (!check('pnr') || !pnr) return false;
+  startPnr(pnr);
   const run = ++fillRun;
   const isCurrent = () => run === fillRun;
   const btn = $('fetchPnr');
   btn.disabled = true; AppIcons.setLabel(btn, 'Fetching...');
   try {
-    const res = await fetch('/api/pnr/' + pnr);
+    const res = await fetch('/api/pnr/' + pnr).catch(() => { throw new Error('Could not connect. Check your internet and try again.'); });
     const d = await res.json().catch(() => null);
     if (!isCurrent()) return;
     if (!res.ok || !d) throw new Error((d && d.error) || 'Could not fetch this PNR. The service may be busy, so please try again.');
@@ -606,6 +622,7 @@ async function loadPnr(pnr) {
   const hasSavedForm = !!(e && e.form);
   $('pnr').value = pnr;
   lastPnr = pnr;
+  formPnr = pnr;
   // Restore saved form details, or keep the current requestor for status-only entries.
   PER_PNR.forEach(id => { if (id !== 'pnr') $(id).value = (hasSavedForm && e.form[id]) || ''; });
   if (!hasSavedForm) $('requestOf').value = requestOf;
@@ -1031,6 +1048,7 @@ $('reset').addEventListener('click', () => {
   refreshPairedFields();
   fitAllInputText();
   lastPnr = '';
+  formPnr = '';
   say('Form cleared. Signer settings and signature kept.');
 });
 
@@ -1093,7 +1111,7 @@ $('pnr').addEventListener('input', e => {
   if (v === lastPnr) return;
   lastPnr = v;
   if (PnrHistory.get(v)) loadPnr(v);
-  else { PnrHistory.save(v, { form: snapshot() }); showHistory(); }
+  else { startPnr(v); PnrHistory.save(v, { form: snapshot() }); showHistory(); }
 });
 ['originFrom', 'from', 'to'].forEach(id => $(id).addEventListener('input', e => {
   e.target.value = e.target.value.toUpperCase();

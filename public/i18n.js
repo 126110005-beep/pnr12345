@@ -4,6 +4,12 @@
   const KEY = 'rail-lang';
   const lang = (() => { try { return localStorage.getItem(KEY) || 'en'; } catch (e) { return 'en'; } })();
   const DICT = {
+  "Confirmed.": "कन्फ़र्म।",
+  "Could not connect. Check your internet and try again.": "कनेक्ट नहीं हो सका। इंटरनेट जाँचें और फिर कोशिश करें।",
+  "Shown from a recent check (updates every 10 minutes).": "हाल की जाँच से दिखाया गया (हर 10 मिनट में अपडेट होता है)।",
+  "Search a train by number or name and see where it is right now.": "ट्रेन का नंबर या नाम खोजें और देखें कि वह अभी कहाँ है।",
+  "Booking, quota, and current status for each passenger": "हर यात्री की बुकिंग, कोटा और वर्तमान स्थिति",
+  "Coach position": "कोच की स्थिति",
   "Cancelled at this station": "इस स्टेशन के लिए रद्द",
   "Station": "स्टेशन",
   "Train arrival": "ट्रेन के पहुँचने का समय",
@@ -367,6 +373,39 @@
     if (DICT[key]) return DICT[key];
     let m;
     if ((m = /^Step (\d) of 5: (.+)$/.exec(key))) return `चरण ${m[1]}/5: ${STEPS[m[2]] || m[2]}`;
+    const SUMMARY = [
+      [/^Your ticket is confirmed\.$/, () => 'आपका टिकट कन्फ़र्म है।'],
+      [/^All (\d+) passengers are confirmed\.$/, x => `सभी ${x[1]} यात्री कन्फ़र्म हैं।`],
+      [/^The chart is not prepared yet, so status can still change\.$/, () => 'चार्ट अभी नहीं बना है, इसलिए स्थिति बदल सकती है।'],
+      [/^The chart is prepared, so changes are unlikely\.$/, () => 'चार्ट बन चुका है, इसलिए बदलाव की संभावना कम है।'],
+      [/^Check again before you board\.$/, () => 'ट्रेन में चढ़ने से पहले फिर जाँच लें।'],
+      [/^(\d+) of (\d+) passengers confirmed$/, x => `${x[2]} में से ${x[1]} यात्री कन्फ़र्म`],
+      [/^(\d+) (?:is|are) RAC \(you may travel, berth not yet assigned\)$/, x => `${x[1]} RAC में (यात्रा कर सकते हैं, बर्थ अभी नहीं मिली)`],
+      [/^(\d+) (?:is|are) waitlisted(?: \(best position (\d+)\))?$/, x => `${x[1]} प्रतीक्षा सूची में${x[2] ? ` (सबसे आगे ${x[2]} नंबर)` : ''}`],
+      [/^(\d+) (?:is|are) cancelled$/, x => `${x[1]} रद्द`],
+      [/^(\d+) (?:is|are) no longer on this PNR$/, x => `${x[1]} अब इस PNR पर नहीं`],
+    ];
+    const say = part => { for (const [pattern, words] of SUMMARY) { const x = pattern.exec(part); if (x) return words(x); } return null; };
+    if (/^(?:Your ticket is|All \d+ passengers are|\d+ (?:of \d+ passengers confirmed|is|are)\b)/.test(key)) {
+      const said = key.split(/(?<=\.) (?=[A-Z])/).map(sentence => {
+        if (say(sentence)) return say(sentence);
+        const bits = sentence.replace(/\.$/, '').split('; ').map(say);
+        return bits.every(Boolean) ? `${bits.join('; ')}।` : null;
+      });
+      if (said.every(Boolean)) return said.join(' ');
+    }
+    if ((m = /^Passenger (\d+): ([A-Z0-9]+) quota \(not HO\)$/.exec(key))) return `यात्री ${m[1]}: ${m[2]} कोटा (HO नहीं)`;
+    if (/(?:^| · )Passenger \d+: \S+(?: \(released from this PNR\))?(?: · |$)/.test(key)) {
+      return key.replace(/^Chart Not Prepared/i, 'चार्ट नहीं बना').replace(/^Chart Prepared/i, 'चार्ट बन गया')
+        .replace(/Passenger (\d+):/g, 'यात्री $1:').replace(/\(released from this PNR\)/g, '(इस PNR से हटाया गया)');
+    }
+    if ((m = /^PNR status loaded(?: for (.+))?\.$/.exec(key))) return `PNR की स्थिति आ गई${m[1] ? `: ${m[1]}` : ''}।`;
+    if ((m = /^(\d+) km covered · (\d+) km to go · (\d+) km total$/.exec(key))) return `${m[1]} किमी तय · ${m[2]} किमी बाकी · कुल ${m[3]} किमी`;
+    if ((m = /^Journey complete · (\d+) km$/.exec(key))) return `यात्रा पूरी · ${m[1]} किमी`;
+    if ((m = /^Live: (.+)$/.exec(key))) return `लाइव: ${m[1]}`;
+    if ((m = /^Coach classes: (.+)$/.exec(key))) return `कोच की श्रेणियाँ: ${m[1]}`;
+    if ((m = /^(\d+) non-stopping stations? · current position here$/.exec(key))) return `${m[1]} बिना रुके निकलने वाले स्टेशन · ट्रेन अभी यहाँ है`;
+    if ((m = /^(?:(\d+) h)? ?(?:(\d+) min)? ?late$/.exec(key)) && (m[1] || m[2])) return `${m[1] ? `${m[1]} घंटे ` : ''}${m[2] ? `${m[2]} मिनट ` : ''}देरी`;
     if ((m = /^(\d+) passengers?$/i.exec(key))) return `${m[1]} यात्री`;
     if ((m = /^(\d+) (confirmed|waitlisted|RAC|cancelled|released)$/i.exec(key))) {
       const word = { confirmed: 'कन्फ़र्म', waitlisted: 'प्रतीक्षा सूची में', rac: 'RAC', cancelled: 'रद्द', released: 'हटाए गए' }[m[2].toLowerCase()];

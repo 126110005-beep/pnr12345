@@ -125,3 +125,27 @@ test('a moved passenger is followed to the new PNR wherever a status is written 
   assert.equal(rules.currentText({ ...ticket, newTickets: { 2345678901: { passengers: [{ currentStatus: 'CNF/S2/16/SU' }] } } }, { currentStatus: 'RELD/0' }), 'RELD/0 → CNF/S2/16/SU');
   assert.equal(rules.currentText({}, { currentStatus: 'RELD/0' }), 'RELD/0');
 });
+
+test('a damaged saved entry does not stop the list from being drawn', () => {
+  const broken = { pnr: '2101234567', api: { passengers: 'x', newPnrs: 5 } };
+  assert.equal(rules.movedText(broken), '');
+  assert.equal(rules.hoStatus(broken), '');
+});
+
+test('importing a backup leaves out damaged ticket details', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const store = new Map();
+  const localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) };
+  const element = { addEventListener() {} };
+  const history = new Function('window', 'document', 'localStorage', 'SavedRules', 'CustomEvent',
+    `${fs.readFileSync(path.join(__dirname, '..', 'public', 'history.js'), 'utf8')}\nreturn PnrHistory;`)(
+    { addEventListener() {}, dispatchEvent() {} }, { addEventListener() {}, createElement: () => element, body: { appendChild() {} } }, localStorage, rules, class {});
+  assert.equal(history.importEntries([
+    { pnr: '2101234567', api: { passengers: 'x' }, form: { passenger: 'A' } },
+    { pnr: '2101234568', api: { passengers: [{ currentStatus: 'CNF/S1/2' }, null], newPnrs: 'x' } },
+  ]), 2);
+  assert.equal(history.get('2101234567').api, undefined);
+  assert.equal(history.get('2101234567').form.passenger, 'A');
+  assert.deepEqual(history.get('2101234568').api, { passengers: [{ currentStatus: 'CNF/S1/2' }], newPnrs: [] });
+});

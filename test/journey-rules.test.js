@@ -239,3 +239,10 @@ test('a First AC berth is told as a coupe or a cabin, and only where that is cer
   assert.equal(place('H1', 13, 'E', { trainName: 'VANDE BHARAT SLEEPER' }), null);
   assert.equal(rules.firstAcCompartment({ travelClass: '1A' }, { currentStatus: 'PQWL/9', coach: '' }), null);
 });
+
+test('a train has left an unmarked station once it was seen at a later one', () => {
+  const stops = [{ SC: 'BHUJ', ISD: true }, { SC: 'AI', ISA: false, ISD: false }, { SC: 'GIMB', ISA: true, ISD: false }, { SC: 'VG', ISA: false, ISD: false }];
+  assert.equal(rules.hasLeft(stops, 'AI'), true);
+  assert.equal(rules.hasLeft(stops, 'GIMB'), false);
+  assert.equal(rules.hasLeft(stops, 'VG'), false);
+});

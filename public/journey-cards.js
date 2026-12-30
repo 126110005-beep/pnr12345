@@ -76,6 +76,7 @@ const JourneyCards = (() => {
       } else notes.push('Emergency quota: ask the quota office for its cut-off time.');
     }
 
+    if (!list.children.length && !notes.length) return void box.replaceChildren(); // nothing left to decide
     if (!list.children.length) list.remove();
     notes.forEach(note => add(box, 'p', note));
     add(box, 'p', 'Times come from the timetable and can change. Tatkal tickets have different refund rules.', 'fine-print');

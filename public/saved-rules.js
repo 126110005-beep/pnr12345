@@ -64,17 +64,19 @@
     return places.length ? `${status} \u2192 ${places.join(', ')}` : status;
   }
 
+  // A backup file can hold anything, so a damaged entry counts as having no passengers.
+  const passengersOf = entry => (entry.api && Array.isArray(entry.api.passengers) ? entry.api.passengers : []);
+
   // "1 moved to a new PNR" for a saved ticket, or ''.
   function movedText(entry) {
-    const { passengers = [], newPnrs = [] } = entry.api || {};
-    const count = passengers.filter(isReleased).length;
+    const count = passengersOf(entry).filter(isReleased).length;
     if (!count) return '';
-    return newPnrs.length ? `${count} moved to a new PNR` : `${count} released from this PNR`;
+    return (entry.api.newPnrs || []).length ? `${count} moved to a new PNR` : `${count} released from this PNR`;
   }
 
   // Whether the berths came through HO quota. '' when the ticket is not in it.
   function hoStatus(entry) {
-    const passengers = ((entry.api && entry.api.passengers) || [])
+    const passengers = passengersOf(entry)
       .filter(p => !/\bCAN|\bMOD\b/i.test(p.currentStatus || '') && !isReleased(p));
     const inHo = passengers.filter(p => String(p.quota || '').trim().toUpperCase() === 'HO');
     if (!inHo.length) return '';

@@ -64,6 +64,7 @@ function renderStatusHistory(pnr) {
 
 function statusExplanation(value) {
   const status = String(value || '').toUpperCase();
+  if (/^\s*(?:CNF|CONFIRMED)\/[A-Z]+\d*\/\d+/.test(status)) return 'Confirmed.'; // the coach and berth are already shown
   const explanations = [
     [/\bCNF\b|\bCONFIRMED\b/, 'Confirmed. Coach and berth details may appear after chart preparation.'],
     [/\bRAC\b/, 'Reservation Against Cancellation. Travel is permitted; berth allocation may change.'],
@@ -353,6 +354,7 @@ async function downloadStatusImage(shareInstead = false) {
       return;
     }
     if (shareInstead === true) {
+      setMsg('');
       const file = new File([blob], `PNR_${d.pnr}_status.png`, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
@@ -408,6 +410,7 @@ async function copyJourneySummary(preparedText) {
 
 async function shareJourneySummary() {
   if (!lastResult) return;
+  setMsg(''); // an older message must not look like the answer to this tap
   let text;
   try {
     text = await shareTextForJourney(lastResult, $('sharePassengerName').value, $('shareMobileNumber').value);
@@ -933,7 +936,8 @@ async function check(pnr, force) {
     $('emptyState').hidden = true;
   }
   try {
-    const res = await fetch('/api/pnr/' + pnr + (force ? '?refresh=1' : ''));
+    const res = await fetch('/api/pnr/' + pnr + (force ? '?refresh=1' : ''))
+      .catch(() => { throw new Error('Could not connect. Check your internet and try again.'); });
     const d = await res.json().catch(() => null);
     if (run !== checkRun) return;
     if (!res.ok || !d) throw new Error((d && d.error) || 'Could not fetch this PNR. The service may be busy, so please try again.');
@@ -1021,7 +1025,7 @@ $('pnrForm').addEventListener('submit', e => {
 });
 $('refresh').addEventListener('click', refreshStatus);
 $('notify').addEventListener('click', toggleAlerts);
-$('copySummary').addEventListener('click', copyJourneySummary);
+$('copySummary').addEventListener('click', () => copyJourneySummary());
 $('shareSummary').addEventListener('click', shareJourneySummary);
 $('copyPnrLink').addEventListener('click', copyPnrLink);
 $('shareArrival').addEventListener('click', shareArrival);

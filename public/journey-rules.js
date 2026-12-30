@@ -257,14 +257,20 @@
     return (stop && (stop.arrivalCoachPosition || stop.departureCoachPosition)) || '';
   }
 
+  // The last stop a live run has reached, or -1. The railway sometimes forgets to mark a stop, so
+  // every stop before this one counts as passed whatever its own marks say.
+  function lastReached(stops) {
+    return (stops || []).reduce((last, stop, index) => (stop.ISA === true || stop.ISD === true ? index : last), -1);
+  }
+
   // Whether a live run has already departed from a station.
   function hasLeft(stops, station) {
-    const stop = (stops || []).find(item => code(item.SC) === code(station));
-    return Boolean(stop && stop.ISD === true);
+    const at = (stops || []).findIndex(item => code(item.SC) === code(station));
+    return at >= 0 && (stops[at].ISD === true || at < lastReached(stops));
   }
 
   return {
-    orderAt, hasLeft, reverses, fromFront, HOUR, instant, addDays, tripTimes, passengersOf, isConfirmed, refundSteps, quotaDeadline, chartWindow, coachOf, coachPlace, firstAcCompartment,
+    orderAt, hasLeft, lastReached, reverses, fromFront, HOUR, instant, addDays, tripTimes, passengersOf, isConfirmed, refundSteps, quotaDeadline, chartWindow, coachOf, coachPlace, firstAcCompartment,
     boardTime, atPlatform, trainAhead, alignCoach, sameDirection, frontEnd, trainPart,
   };
 });

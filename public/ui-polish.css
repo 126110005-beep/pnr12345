@@ -209,7 +209,7 @@ button:active:not(:disabled), .btn:active, .button:active { transform: scale(0.9
 .run-time-status.ok, .run-time-status.late { padding: 1px 7px; border-radius: 999px; font-weight: 800; }
 .fav-trains { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .fav-trains[hidden] { display: none; }
-.fav-trains > span { color: #8a641f; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+.fav-trains > span { color: #d9b66a; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
 
 /* ---------- Requisition: live preview, source cues, signature library ---------- */
 .live-preview { margin-top: 14px; padding: 14px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(224, 189, 121, 0.28); border-radius: 14px; }

@@ -53,3 +53,21 @@ test('the new PNR, berth and class are filled in beside a released passenger', (
   assert.deepEqual(text(), ['New PNR 2345678901', 'CNF/S2/16/SU', 'Class SL']);
   assert.match(asked[0], /data-pnr="2345678901"/);
 });
+
+test('the copy button copies the summary, not its own click', async () => {
+  const from = source.indexOf('async function copyJourneySummary(');
+  const listener = /\$\('copySummary'\)\.addEventListener\('click', (.+)\);/.exec(source)[1];
+  const copied = [];
+  const click = new Function('$', 'lastResult', 'shareTextForJourney', 'setMsg', 'navigator',
+    `${source.slice(from, source.indexOf('\n}', from) + 2)}\nreturn ${listener};`)(
+    () => ({ value: '' }), { pnr: '2101234567' }, async () => 'the summary', () => {}, { clipboard: { writeText: async text => { copied.push(text); } } });
+  await click({ type: 'click' });
+  assert.deepEqual(copied, ['the summary']);
+});
+
+test('a berth that is already given is not said to be coming later', () => {
+  const from = source.indexOf('function statusExplanation(');
+  const explain = new Function(`${source.slice(from, source.indexOf('\n}', from) + 2)}\nreturn statusExplanation;`)();
+  assert.equal(explain('CNF/S3/28/LB'), 'Confirmed.');
+  assert.match(explain('CNF'), /may appear after chart preparation/);
+});

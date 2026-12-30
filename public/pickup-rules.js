@@ -35,7 +35,7 @@
 
   // Stations a train can still be met at: not its first one, and not those it has reached.
   function meetingStops(stops) {
-    return (stops || []).slice(1).filter(stop => stop.SC && stop.ISA !== true && stop.ISD !== true && !isCancelled(stop))
+    return (stops || []).slice(Math.max(0, JourneyRules.lastReached(stops)) + 1).filter(stop => stop.SC && !isCancelled(stop))
       .map(stop => ({ code: code(stop.SC), name: String(stop.SN || stop.SC) }));
   }
 
@@ -62,10 +62,11 @@
     const at = stops.findIndex(stop => code(stop.SC) === link.station);
     if (at < 1) return null; // unknown here, or the train starts here
     const stop = stops[at];
+    const gone = JourneyRules.hasLeft(stops, link.station);
     const position = String(run.CPOS || '');
     const late = lateBy(stop.DARR);
     const state = Number(run.ISCANCEL) > 0 || isCancelled(stop) ? 'cancelled'
-      : stop.ISA === true || stop.ISD === true ? 'arrived'
+      : stop.ISA === true || gone ? 'arrived'
         : /yet to start/i.test(position) ? 'waiting' : 'coming';
     // "**UA**": the railway is waiting for news, so go by the timetable and the last delay.
     const awaited = /UA/.test(String(stop.ETA || ''));
@@ -76,7 +77,7 @@
       state,
       late,
       headline: isCancelled(stop) ? 'Cancelled at this station' : headline(state, late),
-      gone: stop.ISD === true,
+      gone,
       station: String(stop.SN || stop.SC),
       time,
       overdue: (state === 'coming' || state === 'waiting') && time !== null && time < now - 5 * 60000,

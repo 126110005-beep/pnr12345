@@ -89,3 +89,18 @@ test('what happened to a shared ticket is told in Hindi', () => {
   assert.match(translateText('PNR 2101234567 selected and the form is filled below. Check every field.'), /^PNR 2101234567 चुना गया और फ़ॉर्म/);
   assert.equal(translateText('3 files received'), '3 फ़ाइलें मिलीं');
 });
+
+test('the ticket summary and the tracking page have Hindi', () => {
+  for (const text of ['Your ticket is confirmed. The chart is not prepared yet, so status can still change.',
+    'All 2 passengers are confirmed. The chart is prepared, so changes are unlikely. Check again before you board.',
+    '1 of 4 passengers confirmed; 1 is RAC (you may travel, berth not yet assigned); 2 are waitlisted (best position 4); 1 is cancelled; 1 is no longer on this PNR.',
+    'Passenger 1: GN quota (not HO)', 'Chart Prepared · Passenger 1: WL/33 · Passenger 2: RELD/0 (released from this PNR)',
+    'Shown from a recent check (updates every 10 minutes).', 'Search a train by number or name and see where it is right now.',
+    'Booking, quota, and current status for each passenger', 'PNR status loaded for BHUJ EXPRESS.', 'Confirmed.',
+    '1163 km covered · 362 km to go · 1525 km total', 'Journey complete · 520 km', 'Live: 16:16 29-Dec', 'Coach position', 'Coach classes: ENG · SL',
+    '7 non-stopping stations · current position here', '8 min late', '1 h 5 min late', '2 h late', 'Could not connect. Check your internet and try again.',
+    'Released from this PNR, usually because the passenger was moved to a new one.']) {
+    assert.match(translateText(text) || '', /[\u0900-\u097f]/, `"${text}" has no Hindi`);
+  }
+  assert.match(translateText('1 of 4 passengers confirmed; 2 are waitlisted (best position 4).'), /4 .*1 .*2 .*4/);
+});

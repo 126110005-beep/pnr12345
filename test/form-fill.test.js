@@ -43,11 +43,12 @@ function openForm({ saved = {}, fetch = noSchedule } = {}) {
   const form = { querySelectorAll: () => [], dispatchEvent() {} };
   const api = new Function('$', 'form', 'fetch', 'PnrHistory', 'AppIcons', 'window', 'Event', 'StationMatch', 'SavedRules', 'document',
     `${definitions}
-    const rowOf = () => ({ querySelector: () => ({ textContent: '', classList: { toggle() {} } }), classList: { add() {}, contains: () => false } });
+    const hints = []; const hint = { set textContent(text) { hints.push(text); }, classList: { toggle() {} } };
+    const rowOf = () => ({ querySelector: () => hint, classList: { add() {}, contains: () => false } });
     const check = () => true, refreshPairedFields = () => {}, fitAllInputText = () => {}, fitInputText = () => {};
     const loadStations = async () => {}, loadStationSuggestionsIfPresent = () => {}, say = () => {};
     ${filling}
-    return { applyApi, fetchPnr, loadPnr, snapshot };`)(
+    return { applyApi, fetchPnr, loadPnr, snapshot, hints, startPnr: typeof startPnr === 'function' ? startPnr : () => {} };`)(
     $, form, fetch, PnrHistory, { setLabel() {} }, { addEventListener() {} }, class {}, require('../public/station-match'), require('../public/saved-rules'), { createElement: element });
   return { ...api, $, store };
 }
@@ -182,4 +183,41 @@ test('berths leave out a passenger who was moved to a new PNR', () => {
   assert.equal(page.$('movedNote').hidden, false); // said on every step, not only beside the PNR box
   page.applyApi(ticket);
   assert.equal(page.$('movedNote').hidden, true);
+});
+
+test('one ticket\'s passenger never lands on the form of the next PNR', () => {
+  const page = openForm({ saved: { 2101234567: { api: ticket } } });
+  page.$('pnr').value = '2101234567';
+  page.startPnr('2101234567');
+  page.applyApi(ticket);
+  Object.entries({ passenger: 'A TRAVELLER', mobile: '9876501234', requestOf: 'OFFICE' }).forEach(([id, value]) => { page.$(id).value = value; });
+  page.startPnr('2101234567'); // the same PNR again changes nothing
+  assert.equal(page.$('passenger').value, 'A TRAVELLER');
+  page.startPnr('2222222222');
+  assert.deepEqual(['passenger', 'mobile', 'train', 'from'].map(id => page.$(id).value), ['', '', '', '']);
+  assert.equal(page.$('requestOf').value, 'OFFICE'); // the same office asks for the next one
+});
+
+test('correcting a mistyped PNR keeps a form that was filled by hand', () => {
+  const page = openForm({ saved: { 2101234567: { form: {} } } });
+  page.startPnr('2101234567');
+  page.$('passenger').value = 'A TRAVELLER';
+  page.startPnr('2101234568');
+  assert.equal(page.$('passenger').value, 'A TRAVELLER');
+});
+
+test('a station keeps its name when the name happens to contain the code', () => {
+  const page = openForm();
+  page.applyApi({ ...ticket, to: 'BH', toName: 'BHARUCH JN', boarding: 'R', boardingName: 'RAIPUR JN' });
+  assert.equal(page.$('to').value, 'BH - BHARUCH JN');
+  assert.equal(page.$('from').value, 'R - RAIPUR JN');
+  page.applyApi({ ...ticket, to: 'BH', toName: 'BH - BHARUCH JN' });
+  assert.equal(page.$('to').value, 'BH - BHARUCH JN');
+});
+
+test('without a connection the form says so in plain words', async () => {
+  const page = openForm({ fetch: async () => { throw new TypeError('Failed to fetch'); } });
+  page.$('pnr').value = '2101234567';
+  assert.equal(await page.fetchPnr(), false);
+  assert.match(page.hints.at(-1), /^Could not connect\./);
 });

@@ -113,3 +113,14 @@ test('the page asks the server only about the train and its date', () => {
   assert.deepEqual([...script.matchAll(/fetch\(([^\n]*)/g)].length, 1);
   assert.match(script, /fetch\(`\/api\/train\/\$\{link\.train\}\/live\?date=\$\{link\.date\}`/);
 });
+
+test('a station the railway forgot to mark is not offered once the train is past it', () => {
+  // As on 14312: ADIPUR stayed unmarked although the train was hundreds of kilometres further.
+  const data = run();
+  data.STNS.splice(1, 0, { SC: 'AI', SN: 'ADIPUR', STA: '16:54 29-Dec', ETA: '**UA**', DARR: '00:08', PF: '2', ISA: false, ISD: false });
+  assert.deepEqual(rules.meetingStops(data.STNS).map(stop => stop.code), ['ST', 'DDR']);
+  const said = rules.arrival(data, { ...link, station: 'AI', coach: '' }, now);
+  assert.equal(said.state, 'arrived');
+  assert.equal(said.gone, true);
+  assert.equal(said.overdue, false);
+});
