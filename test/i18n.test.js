@@ -66,8 +66,8 @@ test('the saved PNR list has Hindi', () => {
   }
 });
 
-test('the used-up reading message has Hindi', () => {
-  assert.ok(translateText('Online reading has reached its limit for today. Type the PNR from your picture.'));
+test('the ticket picker has Hindi', () => {
+  assert.ok(translateText('Read ticket image or PDF'));
 });
 
 test('First AC compartments are translated', () => {

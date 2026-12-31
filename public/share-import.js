@@ -1,6 +1,5 @@
 // Receives content shared to the installed app (for example from WhatsApp), finds the PNR
-// in it, and hands it to the page that was chosen: PNR status or the quota form. Files are read in the browser. Only a picture
-// the first reader cannot read is sent (through this site) to OCR.space; see the privacy page.
+// in it, and hands it to the selected page. Images stay on this device.
 (() => {
   const INBOX_CACHE = 'pnr-share-inbox';
   const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -15,7 +14,10 @@
         const el = document.createElement('script');
         el.src = src;
         el.onload = resolve;
-        el.onerror = () => reject(new Error('Could not load ' + src));
+        el.onerror = () => {
+          delete scriptCache[src];
+          reject(new Error('Could not load ' + src));
+        };
         document.head.appendChild(el);
       });
     }
@@ -42,7 +44,7 @@
 
   /* ---------- Per-type text extraction ---------- */
   let ocrWorkerPromise;
-  async function ocrWorker() {
+  function ocrWorker() {
     if (!ocrWorkerPromise) {
       ocrWorkerPromise = (async () => {
         await loadScript('/vendor/tesseract/tesseract.min.js');
@@ -53,7 +55,8 @@
           gzip: true,
         });
       })();
-      ocrWorkerPromise.catch(() => { ocrWorkerPromise = null; });
+      const pending = ocrWorkerPromise;
+      pending.catch(() => { if (ocrWorkerPromise === pending) ocrWorkerPromise = null; });
     }
     return ocrWorkerPromise;
   }
@@ -64,18 +67,25 @@
     return { text: data.text || '', confidence: data.confidence || 0 };
   }
 
-  const ocr = async source => (await recognize(source)).text;
-
   // A clear document takes a second or two; a photo of a screen can keep a phone busy for
   // much longer without a result, so the first look is stopped after `limit` milliseconds.
   async function glance(source, limit) {
-    await ocrWorker(); // loading does not count
+    // The worker can stall during initialization if a first offline load is incomplete.
+    const loading = ocrWorker();
+    let startup;
+    try {
+      await Promise.race([loading, new Promise((_, reject) => {
+        startup = setTimeout(() => reject(new Error('Reader startup timed out')), 15000);
+      })]);
+    } catch (error) {
+      ocrWorkerPromise = null;
+      loading.then(worker => worker.terminate()).catch(() => {});
+      throw error;
+    } finally { clearTimeout(startup); }
     let timer;
     const late = new Promise(resolve => { timer = setTimeout(resolve, limit, null); });
     const reading = recognize(source);
-    reading.catch(() => {});
-    const result = await Promise.race([reading, late]);
-    clearTimeout(timer);
+    const result = await Promise.race([reading, late]).finally(() => clearTimeout(timer));
     if (result) return result;
     const worker = await ocrWorker();
     ocrWorkerPromise = null; // a stopped worker cannot be used again
@@ -108,56 +118,10 @@
     return canvas;
   }
 
-  // The online readers take about a second. A JPEG small enough for the server goes through /api/ocr.
-  function asJpeg(source, side) {
-    const canvas = shrunk(source, side);
-    let data = '';
-    for (const quality of [0.9, 0.8, 0.7, 0.55, 0.4]) {
-      data = canvas.toDataURL('image/jpeg', quality);
-      if (data.length <= 450000) break;
-    }
-    return data;
-  }
-
-  // The free online readers now and then refuse for a second or two, so a failed reading is tried again
-  // after a pause. { stop } means that asking again would not help, and { usedUp } that it will not
-  // help until tomorrow.
-  async function readOnline(source, side, turn, file) {
-    for (const pause of [0, 900, 2000]) {
-      if (pause) await new Promise(resolve => { setTimeout(resolve, pause); });
-      const result = await askOnline(source, side, turn, file);
-      if (!result.failed) return result;
-    }
-    return { text: '', stop: true, busy: true };
-  }
-
-  async function askOnline(source, side, turn, file) {
-    try {
-      const response = await fetch('/api/ocr', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ image: asJpeg(source, side), second: turn === 1, turn, file }),
-        signal: AbortSignal.timeout(20000),
-      });
-      if (response.ok) {
-        const { text, readings } = await response.json();
-        return { text: text || '', readings: readings || 0 };
-      }
-      if (response.status === 429) {
-        const { usedUp } = await response.json().catch(() => ({}));
-        return { text: '', stop: true, busy: !usedUp, usedUp: Boolean(usedUp) };
-      }
-      if (response.status === 503) return { text: '', stop: true };
-      return { failed: true };
-    } catch (error) {
-      console.error('Online reading failed:', error);
-      return { text: '', stop: true };
-    }
-  }
-
   // The booking for a PNR: its details, null when there is none, undefined when unknown.
   const bookings = new Map();
   function bookingOf(pnr) {
+    if (window.navigator?.onLine === false) return undefined;
     if (!bookings.has(pnr)) {
       bookings.set(pnr, (async () => {
         try {
@@ -171,10 +135,6 @@
     }
     return bookings.get(pnr);
   }
-
-  // Up to three readings: the reader with the larger allowance, the most accurate one, and the
-  // first again at another size, which often reads what it misread before.
-  const ONLINE_SIDES = [1800, 1800, 1000];
 
   // The same file always has the same fingerprint, so a picture shared again is recognised.
   async function fingerprint(file) {
@@ -246,6 +206,7 @@
         if (!best) return false;
         return checked.get(best) === undefined && checked.has(best) || (votes.get(best) >= 2 && !showsTrain(all()));
       },
+      alreadyRead(pnr) { return votes.has(pnr); },
       // The likeliest unproven PNRs. One whose booking is on another train is left out, and so is
       // a bare number without any booking: on a payment slip that is a phone or reference number.
       suggestions() {
@@ -260,51 +221,78 @@
 
   const asText = pnrs => pnrs.map(pnr => 'PNR ' + pnr).join('\n');
 
-  // Reads one picture and returns only PNRs proven by their booking. The reader on the device
-  // goes first, then an online one. What stays unproven is never used by itself: the picture is
-  // kept in `unsure`, with the likeliest number, for the person to confirm.
-  async function readPicture(canvas, original = canvas, online = true, id = undefined) {
-    const file = newCase();
-    let busy = false; // the online reader refused, so trying again later can help
-    let limit = false; // the free allowance for today is used up
-    const ask = async () => {
-      const proven = await file.settle();
-      if (proven.length) return asText(proven);
-      unsure.push({ picture: shrunk(original, 1800), suggestions: file.suggestions(), busy, limit });
-      return '';
-    };
+  // Keep only verified numbers for duplicate files in this page, never ticket images or text.
+  const verified = new Map();
 
-    const look = await glance(shrunk(canvas, FIRST_LOOK_SIDE), FIRST_LOOK_MS);
-    let sure = await file.add(look.text, true);
-    if (sure.length) return asText(sure);
-    if (look.confidence >= CLEAR_DOCUMENT) {
-      // Small print can be misread in the first look, so a clear document is read again.
-      const full = await ocr(canvas);
-      sure = await file.add(full, true);
-      if (sure.length) return asText(sure);
-      // Clear and labelled, but nothing on it to prove the number with: no need to send it.
-      if (PnrExtract.extractPnrs(full).some(found => found.keyword)) return ask();
-      if (!PnrExtract.isAboutTrain(full)) return ask();
+  function enhanced(source) {
+    const copy = shrunk(source, 1600);
+    const ctx = copy.getContext('2d');
+    const pixels = ctx.getImageData(0, 0, copy.width, copy.height);
+    const data = pixels.data;
+    // Stretch the contrast of faint print and remove colour noise.
+    for (let i = 0; i < data.length; i += 4) {
+      const grey = (data[i] + 2 * data[i + 1] + data[i + 2]) / 4;
+      data[i] = data[i + 1] = data[i + 2] = (grey - 160) * 1.7 + 160;
     }
-    if (!online) return PnrExtract.extractPnrs(look.text).length ? ask() : '';
-
-    let known = 0; // readings already made of this very picture
-    for (const [turn, side] of ONLINE_SIDES.entries()) {
-      if (turn && turn < known) continue;
-      show('Reading online. The picture is sent to OCR.space or Microsoft Azure…');
-      const { text, stop, busy: refused, usedUp, readings } = await readOnline(original, side, turn, id);
-      if (!turn) known = readings || 0;
-      busy = Boolean(refused);
-      limit = Boolean(usedUp);
-      sure = await file.add(text);
-      if (sure.length) return asText(sure);
-      if (stop || file.hopeless()) break;
-    }
-    return ask();
+    ctx.putImageData(pixels, 0, 0);
+    return copy;
   }
 
-  async function imageText(file, online) {
+  async function readPicture(canvas, original, thorough, id) {
+    if (id && verified.has(id)) return verified.get(id);
+    const file = newCase();
+    const keep = numbers => {
+      const text = asText(numbers);
+      if (id) {
+        if (verified.size >= 25) verified.delete(verified.keys().next().value);
+        verified.set(id, text);
+      }
+      return text;
+    };
+    let filtered;
+    let train = false;
+    try {
+      const look = await glance(shrunk(canvas, FIRST_LOOK_SIDE), FIRST_LOOK_MS);
+      let sure = await file.add(look.text, true);
+      if (sure.length) return keep(sure);
+      train = PnrExtract.isAboutTrain(look.text);
+      if (thorough && ocrWorkerPromise && !file.hopeless()) {
+        // Clear documents benefit from small print at full resolution. Faint photos
+        // benefit from contrast first. Bound the time even on noisy phone photos.
+        const clear = look.confidence >= CLEAR_DOCUMENT;
+        for (const enhance of [!clear, clear]) {
+          if (enhance) filtered = enhanced(canvas);
+          const source = enhance ? filtered : canvas;
+          const { text } = await glance(source, FIRST_LOOK_MS);
+          train ||= PnrExtract.isAboutTrain(text);
+          sure = await file.add(text, false);
+          if (sure.length) return keep(sure);
+          if (!ocrWorkerPromise || file.hopeless() || (clear && !train)) break;
+        }
+      }
+    } catch (error) {
+      // Missing OCR assets on the first offline visit must still leave the photo usable.
+      console.warn('Local text recognition unavailable', error.name);
+    }
+    const proven = await file.settle();
+    if (proven.length) return keep(proven);
+    const suggestions = file.suggestions();
+    if (thorough && !suggestions.length && window.TicketDigits && (train || canvas.width >= canvas.height * 3)) {
+      try {
+        const digits = await window.TicketDigits.suggest(filtered || enhanced(canvas));
+        if (digits && !file.alreadyRead(digits)) suggestions.push(digits);
+      } catch { /* Offline without the model: keep manual entry available. */ }
+    }
+    if ((thorough || suggestions.length) && unsure.length < 6) {
+      unsure.push({ picture: shrunk(original, 1800), suggestions });
+    }
+    return '';
+  }
+
+  async function imageText(file, thorough) {
     // Phone screenshots are large; shrinking keeps OCR fast without hurting ticket text.
+    const id = thorough ? await fingerprint(file) : undefined;
+    if (id && verified.has(id)) return verified.get(id);
     const bitmap = await createImageBitmap(file);
     // Small photos (WhatsApp compresses them) are enlarged, which reads printed text better.
     const scale = Math.min(2, 2200 / Math.max(bitmap.width, bitmap.height));
@@ -315,14 +303,23 @@
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    // The online reader gets the photo as it was taken: enlarging it first caused misread digits.
-    try { return await readPicture(canvas, bitmap, online, online ? await fingerprint(file) : undefined); } finally { if (bitmap.close) bitmap.close(); }
+    try {
+      return await readPicture(canvas, bitmap, thorough, id);
+    } finally { if (bitmap.close) bitmap.close(); }
   }
 
   async function pdfText(file) {
     const pdfjs = await import('/vendor/pdfjs/pdf.min.mjs');
     pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
-    const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
+    try {
+      return await readPages(await task.promise, file);
+    } finally {
+      await task.destroy();
+    }
+  }
+
+  async function readPages(pdf, file) {
     let out = '';
     const pages = Math.min(pdf.numPages, MAX_PDF_PAGES);
     for (let n = 1; n <= pages; n += 1) {
@@ -336,7 +333,8 @@
     // Scanned PDF, or a text layer without the PNR: render the pages and read them with OCR.
     for (let n = 1; n <= pages; n += 1) {
       const page = await pdf.getPage(n);
-      const viewport = page.getViewport({ scale: 2 });
+      const size = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(2, 2200 / Math.max(size.width, size.height)) });
       const canvas = document.createElement('canvas');
       canvas.width = viewport.width;
       canvas.height = viewport.height;
@@ -392,7 +390,7 @@
     const type = file.type || '';
     if (type.startsWith('text/') || /\.txt$/i.test(name)) return file.text();
     if (type === 'application/pdf' || /\.pdf$/i.test(name)) return pdfText(file);
-    // Pictures inside a chat export are only read on the device, to keep a large export quick.
+    // Limit chat export pictures to the quick pass.
     if (type.startsWith('image/') || IMAGE_EXT.test(name)) return imageText(file, depth === 0);
     if (depth === 0 && (/zip/.test(type) || /\.zip$/i.test(name))) {
       let out = '';
@@ -464,11 +462,7 @@
     const suggested = items.some(item => item.suggestions.length);
     const box = show(suggested
       ? 'Is this the PNR on your picture? Compare every digit, then tap the number.'
-      : items.some(item => item.busy)
-        ? 'Online reading is busy right now. Try again, or type the PNR from your picture.'
-        : items.some(item => item.limit)
-          ? 'Online reading has reached its limit for today. Type the PNR from your picture.'
-          : 'No PNR could be read. Type it from your picture below.', suggested ? '' : 'bad');
+      : 'No PNR could be read. Type it from your picture below.', suggested ? '' : 'bad');
     if (!box) return;
     const button = (text, onClick) => {
       const el = document.createElement('button');
@@ -499,24 +493,30 @@
       };
       draw();
       box.append(canvas, button('Turn picture', () => { degrees = (degrees + 90) % 360; draw(); }));
-      if (item.busy) {
-        box.append(button('Try again', async () => {
-          unsure = [];
-          const text = await readPicture(item.picture);
-          if (text) await analyze(text, useCandidate);
-          else showUnsure(unsure, useCandidate);
-        }));
-      }
     }
   }
 
-  async function run(useCandidate, done) {
+  function bindPicker(useCandidate, done) {
+    const button = document.getElementById('scanTicket');
+    const input = document.getElementById('ticketFile');
+    button.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => {
+      const file = input.files[0];
+      input.value = '';
+      if (file) run(useCandidate, done, file);
+    });
+  }
+
+  async function run(useCandidate, done, selectedFile) {
+    const picker = document.getElementById('scanTicket');
+    if (picker) picker.disabled = true;
     if (done) outcome = done;
     show('Reading the shared content for a PNR…');
     unsure = [];
+    bookings.clear();
     let unopened = 0;
     try {
-      const inbox = await readInbox();
+      const inbox = selectedFile ? { text: '', files: [selectedFile] } : await readInbox();
       if (!inbox) {
         show('Nothing was received. Share a message, screenshot, PDF or chat export from WhatsApp to this app.', 'bad');
         return;
@@ -544,8 +544,10 @@
     } catch (error) {
       console.error('Share import failed:', error);
       show('The shared content could not be read. Type the PNR manually below.', 'bad');
+    } finally {
+      if (picker) picker.disabled = false;
     }
   }
 
-  window.ShareImport = { run, analyze, show, fileText, glance };
+  window.ShareImport = { bindPicker, run, analyze, show, fileText, glance };
 })();

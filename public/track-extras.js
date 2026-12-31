@@ -5,12 +5,6 @@
   const MAX_RECENT = 4;
 
   /* ---------- Date shortcuts ---------- */
-  function localDate(offset) {
-    const d = new Date();
-    d.setDate(d.getDate() + offset);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
   [['runningDate', [['Yesterday', -1], ['Today', 0], ['Tomorrow', 1]]]].forEach(([id, options]) => {
     const input = $(id);
     if (!input) return;
@@ -24,7 +18,7 @@
       chip.className = 'chip-btn';
       chip.textContent = label;
       chip.addEventListener('click', () => {
-        input.value = localDate(offset);
+        input.value = JourneyRules.indiaDate(offset);
         input.dispatchEvent(new Event('change', { bubbles: true }));
       });
       group.appendChild(chip);

@@ -80,7 +80,7 @@ async function callService(path, { cacheKey, ttl, timeoutMs = 90000 } = {}) {
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  let response;
+  let response, body;
   try {
     response = await fetch(`${SERVICE_URL}${path}`, {
       headers: {
@@ -89,6 +89,12 @@ async function callService(path, { cacheKey, ttl, timeoutMs = 90000 } = {}) {
       },
       signal: controller.signal,
     });
+    try {
+      body = await response.json();
+    } catch (error) {
+      if (error.name === 'AbortError') throw error;
+      // A proxy may return an HTML error page.
+    }
   } catch (error) {
     if (error.name === 'AbortError') {
       throw new RailApiError('The train data service took too long to respond.', 504);
@@ -98,8 +104,9 @@ async function callService(path, { cacheKey, ttl, timeoutMs = 90000 } = {}) {
     clearTimeout(timer);
   }
 
-  let body = {};
-  try { body = await response.json(); } catch { /* non-JSON error page */ }
+  if (!body || typeof body !== 'object' || (response.ok && body.data == null)) {
+    throw unavailable(`Invalid train service response (HTTP ${response.status})`, 502);
+  }
   if (!response.ok) {
     // These carry a message written for visitors: bad input, nothing found, or busy.
     if ([400, 404, 503].includes(response.status) && body.error) throw new RailApiError(body.error, response.status);
@@ -126,8 +133,8 @@ async function liveTrainStatus({ trainNo, date }) {
 }
 
 // "Stations" mode used the same data as status; NTES returns both together.
-async function liveTrainStations(trainNo) {
-  return liveTrainStatus({ trainNo });
+async function liveTrainStations(trainNo, date) {
+  return liveTrainStatus({ trainNo, date });
 }
 
 // The live board of a station, cut down to what matching platforms and coaches needs.
@@ -143,7 +150,8 @@ async function stationBoard(code) {
     std: t.STD || '',
     delayArr: t.DelayArr || '',
     delayDep: t.DelayDep || '',
-    cancelled: Boolean(t.Cancel || t.ArrCancelFlag || t.DepCancelFlag),
+    cancelled: [t.Cancel, t.ArrCancelFlag, t.DepCancelFlag]
+      .some(flag => Number(flag) > 0 || /^(true|y|yes)$/i.test(String(flag).trim())),
     arrived: String(t.ArrFlag) === '1',
     startDate: t.StartDate || '',
     local: /^(SUB|EMU|MEMU)$/.test(t.TrainType || ''),

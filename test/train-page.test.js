@@ -171,3 +171,23 @@ test('a delay is written in words, and coloured late only past five minutes', ()
   assert.deepEqual(delayBadge('00:00'), { text: 'On Time', tone: 'ok' });
   assert.deepEqual(delayBadge('On Time'), { text: 'On Time', tone: 'ok' });
 });
+
+test('refresh follows a changed date even after an explicit date lookup', () => {
+  const needsLookup = new Function(source.slice(source.indexOf('  function needsLookup('), keepEnd) + 'return needsLookup;')();
+  const run = { requestedDate: '2026-12-30' };
+  assert.equal(needsLookup(run, '12046', '12046', '2026-12-31'), true);
+  assert.equal(needsLookup(run, '12046', '12046', '2026-12-30'), false);
+  assert.equal(needsLookup({ requestedDate: null }, '12046', '12046', null), false);
+});
+
+test('railway dates roll over in India and prefer the explicit year of a run', () => {
+  const dates = new Function('PickupRules',
+    source.slice(source.indexOf('  function startDateFromRun('), source.indexOf('  // Arriving from')) +
+    'return { startDateFromRun };')(require('../public/pickup-rules'));
+  const { indiaDate } = require('../public/journey-rules');
+  const midnight = Date.parse('2026-12-31T18:30:00Z');
+  assert.equal(indiaDate(0, midnight), '2027-01-01');
+  assert.equal(indiaDate(-1, midnight), '2026-12-31');
+  assert.equal(indiaDate(1, midnight), '2027-01-02');
+  assert.equal(dates.startDateFromRun({ STD: '31-Dec-2026' }), '2026-12-31');
+});

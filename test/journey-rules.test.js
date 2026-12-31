@@ -246,3 +246,10 @@ test('a train has left an unmarked station once it was seen at a later one', () 
   assert.equal(rules.hasLeft(stops, 'GIMB'), false);
   assert.equal(rules.hasLeft(stops, 'VG'), false);
 });
+
+test('invalid departure times cannot create a quota deadline', () => {
+  for (const time of ['', '24:15', '12:60']) {
+    assert.equal(at('10-01-2027', time), null);
+    assert.equal(rules.quotaDeadline('10-01-2027', time), null);
+  }
+});

@@ -38,6 +38,8 @@ const APP_ASSETS = [
   '/requisition-steps.js',
   '/track-extras.js',
   '/pnr-extract.js',
+  '/digits.js',
+  '/vendor/digits/model.json',
   '/share-import.js',
   '/share.html',
   '/share.css',
@@ -132,6 +134,21 @@ self.addEventListener('fetch', event => {
     return;
   }
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+
+  // Large reader files are versioned by deployment. Fetch only the engine this device uses.
+  if (url.pathname.startsWith('/vendor/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      const response = await fetch(request);
+      if (response.ok) {
+        try { await cache.put(request, response.clone()); } catch { /* storage full */ }
+      }
+      return response;
+    })());
+    return;
+  }
 
   if (request.mode === 'navigate') {
     // One copy per page: ?pnr= and ?train= only change what the page's script looks up.

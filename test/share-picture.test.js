@@ -9,20 +9,28 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'share-impor
 // Shares one "picture" whose reading gives `words`, and returns what ends up in the panel.
 const offline = async () => { throw new Error('offline'); };
 
-async function share(words, fetchOnline = offline, confidence = 90, opens = true) {
+async function share(words, fetchBooking = offline, confidence = 90, opens = true, digitReader) {
   const added = [];
   const box = { hidden: true, className: '', textContent: '', append: (...items) => added.push(...items), appendChild: item => added.push(item) };
-  const element = tag => ({ tag, toDataURL: () => 'data:image/jpeg;base64,eA==', getContext: () => ({ fillRect() {}, drawImage() {}, translate() {}, rotate() {} }), addEventListener(type, run) { this.click = run; } });
+  const element = tag => ({
+    tag,
+    getContext: () => ({
+      getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+      putImageData() {}, fillRect() {}, drawImage() {}, translate() {}, rotate() {},
+    }),
+    addEventListener(type, run) { this.click = run; },
+  });
   const meta = { files: [{ name: 'ticket.jpg', type: 'image/jpeg' }] };
   const cache = { match: async key => ({ json: async () => meta, blob: async () => new Blob(['x'], { type: 'image/jpeg' }), key }) };
-  const window = { caches: {} };
+  const window = { caches: {}, TicketDigits: digitReader };
   const document = { getElementById: () => box, createElement: element, head: { appendChild: script => script.onload() } };
   let readings = 0;
-  const Tesseract = { createWorker: async () => ({ recognize: async () => { readings += 1; return { data: { text: words, confidence } }; }, terminate() {} }) };
+  const passes = fetchBooking.passes || [];
+  const Tesseract = { createWorker: async () => ({ recognize: async () => { readings += 1; return { data: { text: readings === 1 ? words : (passes[readings - 2] ?? words), confidence } }; }, terminate() {} }) };
   new Function('window', 'document', 'PnrExtract', 'caches', 'createImageBitmap', 'Tesseract', 'fetch', source)(
     window, document, extract,
     { open: async () => cache, delete: async () => {} },
-    async () => { if (!opens) throw new Error('unsupported'); return { width: 100, height: 60 }; }, Tesseract, fetchOnline);
+    async () => { if (!opens) throw new Error('unsupported'); return { width: 100, height: 60 }; }, Tesseract, fetchBooking);
   const used = [];
   await window.ShareImport.run(async pnr => { used.push(pnr); return true; });
   return { box, pictures: added.filter(item => item.tag === 'canvas'), buttons: added.filter(item => item.tag === 'button'), readings, used };
@@ -53,11 +61,11 @@ test('a clear document that proves nothing is read twice, then asked about, not 
   assert.deepEqual(used, ['2101234567']);
 });
 
-test('a photo gets one quick look on the device, then the online reader', async () => {
+test('a photo gets one quick look on the device, then local contrast enhancement', async () => {
   const web = site([ticket('210-1234567')], { 2101234567: mine });
   const { readings } = await share('smudge', web.fetch, 40);
-  assert.equal(readings, 1);
-  assert.equal(web.calls.ocr, 1);
+  assert.equal(readings, 2);
+  assert.equal(web.calls.ocr, 0);
 });
 
 test('a number from a blurred photo is not trusted on the first look', async () => {
@@ -66,50 +74,50 @@ test('a number from a blurred photo is not trusted on the first look', async () 
   assert.match(box.textContent, /2101234567/);
 });
 
-test('without a connection the picture is shown at once, to type from', async () => {
+test('without a connection the picture is available, to type from', async () => {
   const { readings, pictures, buttons } = await share('only handwriting', offline, 40);
-  assert.equal(readings, 1);
+  assert.equal(readings, 3);
   assert.equal(pictures.length, 1);
   assert.deepEqual(buttons.map(button => button.textContent), ['Turn picture']);
 });
 
-// A stand-in for this site: `texts` are the online readings in order, `bookings` the known PNRs.
+// A stand-in for this site: `texts` are the local retries in order, `bookings` the known PNRs.
 const site = (texts, bookings = {}) => {
   const calls = { ocr: 0, pnr: [] };
-  return { calls, fetch: async (url, options) => {
+  const fetch = async url => {
     if (url === '/api/ocr') {
-      assert.match(JSON.parse(options.body).image, /^data:image\/jpeg/);
-      const text = texts[calls.ocr];
       calls.ocr += 1;
-      return text === undefined ? new Response('{}', { status: 502 }) : new Response(JSON.stringify({ text }));
+      throw new Error('unexpected upload');
     }
     const pnr = url.split('/').pop();
     calls.pnr.push(pnr);
     if (bookings === 'down') return new Response('{}', { status: 503 });
     return bookings[pnr] ? new Response(JSON.stringify(bookings[pnr])) : new Response('{}', { status: 404 });
-  } };
+  };
+  fetch.passes = texts;
+  return { calls, fetch };
 };
 const mine = { trainNumber: '12046', journeyDate: '29-12-2026', from: 'CDG', to: 'NDLS' };
 const other = { trainNumber: '19019', journeyDate: '02-01-2027', from: 'BDTS', to: 'HW' };
 const ticket = (number, train = '12046') => `JOURNEY CUM RESERVATION TICKET\n${number} ${train} 29-12-2026`;
 
-test('a clearly labelled PNR is never sent online', async () => {
+test('a labelled ticket image is never uploaded', async () => {
   const web = site([]);
   await share('PNR 2101234567', web.fetch);
   assert.equal(web.calls.ocr, 0);
 });
 
-test('one online reading is enough when the booking is for the train on the ticket', async () => {
+test('one enhanced reading is enough when the booking is for the train on the ticket', async () => {
   const web = site([ticket('210-1234567')], { 2101234567: mine });
   const { box } = await share('faint print', web.fetch, 40);
-  assert.equal(web.calls.ocr, 1);
+  assert.equal(web.calls.ocr, 0);
   assert.match(box.textContent, /2101234567/);
 });
 
 test('a misread digit that leads to a booking on another train is rejected and read again', async () => {
   const web = site([ticket('210-1234587'), ticket('210-1234567')], { 2101234587: other, 2101234567: mine });
   const { box } = await share('faint print', web.fetch, 40);
-  assert.equal(web.calls.ocr, 2);
+  assert.equal(web.calls.ocr, 0);
   assert.match(box.textContent, /2101234567/);
 });
 
@@ -141,7 +149,7 @@ test('a labelled PNR that fits needs no lookup of the mobile number beside it', 
 test('when bookings cannot be looked up, the number is asked about after one reading', async () => {
   const web = site(['P.N.R. No. 2101234567'], 'down');
   const { used, buttons } = await share('handwriting', web.fetch, 40);
-  assert.equal(web.calls.ocr, 1);
+  assert.equal(web.calls.ocr, 0);
   assert.deepEqual(used, []);
   assert.equal(buttons[0].textContent, '210 123 4567');
 });
@@ -181,15 +189,16 @@ const boxedForm = pnr => `Requisition for Emergency quota\n12046\n29.12.26\nPNR 
 test('a form with boxed digits is filled once its booking fits', async () => {
   const web = site([boxedForm('210 1234567')], { 2101234567: mine });
   const { box } = await share('handwriting', web.fetch, 40);
-  assert.equal(web.calls.ocr, 1);
+  assert.equal(web.calls.ocr, 0);
   assert.match(box.textContent, /2101234567/);
 });
 
 test('slow lookups of the mobile numbers on a form hold nothing up', async () => {
   const web = site([boxedForm('0 0 40'), boxedForm('210 1234567')], { 2101234567: mine });
   const slow = (url, options) => /98765432/.test(url) ? new Promise(() => {}) : web.fetch(url, options);
+  slow.passes = web.fetch.passes;
   const { box } = await share('handwriting', slow, 40);
-  assert.equal(web.calls.ocr, 2);
+  assert.equal(web.calls.ocr, 0);
   assert.match(box.textContent, /2101234567/);
 });
 
@@ -208,7 +217,7 @@ test('a clear picture that has nothing to do with trains is not sent online', as
   assert.ok(buttons.every(button => !/\d/.test(button.textContent)), 'phone and reference numbers are not offered');
 });
 
-test('a clear form with a handwritten PNR is still read online', async () => {
+test('a clear form with a handwritten PNR is retried on this device', async () => {
   const web = site(['Train No 12046\n29.12.26\nPNR No 2101234567'], { 2101234567: mine });
   const { used } = await share('PNR No.\nTrain No.\nMobile No.', web.fetch);
   assert.deepEqual(used, ['2101234567']);
@@ -219,44 +228,27 @@ test('a file that cannot be opened says so', async () => {
   assert.match(box.textContent, /Take a screenshot/);
 });
 
-test('a brief refusal by the online reader is waited out', async () => {
-  const web = site([undefined, ticket('210-1234567')], { 2101234567: mine });
-  const { used } = await share('faint print', web.fetch, 40);
-  assert.equal(web.calls.ocr, 2);
-  assert.deepEqual(used, ['2101234567']);
-});
-
-test('when the online reader stays busy the person is told, and can try again', async () => {
-  const web = site([undefined, undefined, undefined, ticket('210-1234567')], { 2101234567: mine });
-  const { used, buttons, box } = await share('faint print', web.fetch, 40);
+test('a handwritten suggestion requires confirmation before any booking request', async () => {
+  const web = site([]);
+  const reader = { suggest: async () => '0000000001' };
+  const { buttons, used } = await share('Train 12046 PNR', web.fetch, 42, true, reader);
+  assert.deepEqual(web.calls, { pnr: [], ocr: 0 });
   assert.deepEqual(used, []);
-  assert.match(box.textContent, /busy right now/);
-  await buttons.find(button => button.textContent === 'Try again').click();
-  assert.deepEqual(used, ['2101234567']);
+  assert.equal(buttons[0].textContent, '000 000 0001');
+  await buttons[0].click();
+  assert.deepEqual(used, ['0000000001']);
 });
 
-test('a picture that was already read three times is not read again', async () => {
-  const sentTurns = [];
-  const fetchOnline = async (url, options) => {
-    if (url !== '/api/ocr') return new Response('{}', { status: 404 });
-    const body = JSON.parse(options.body);
-    assert.match(body.file, /^[0-9a-f]{64}$/);
-    sentTurns.push(body.turn);
-    return new Response(JSON.stringify({ text: 'smudge', readings: 3 }));
-  };
-  const { pictures } = await share('faint print', fetchOnline, 40);
-  assert.deepEqual(sentTurns, [0]);
+test('the picture is still usable without the optional digit model', async () => {
+  const { pictures, used } = await share('Train 12046 PNR', offline, 42, true, { suggest: offline });
   assert.equal(pictures.length, 1);
+  assert.deepEqual(used, []);
 });
 
-test('when the day\'s allowance is used up the person is asked to type the PNR, not to try again', async () => {
-  let asked = 0;
-  const fetchOnline = async url => {
-    if (url === '/api/ocr') asked += 1;
-    return new Response(JSON.stringify({ usedUp: true }), { status: url === '/api/ocr' ? 429 : 404 });
-  };
-  const { box, buttons } = await share('faint print', fetchOnline, 40);
-  assert.equal(asked, 1);
-  assert.match(box.textContent, /limit for today/);
-  assert.ok(!buttons.some(button => button.textContent === 'Try again'));
+test('the digit reader cannot restore a number rejected by the booking check', async () => {
+  const web = site([], { 2101234587: other });
+  const reader = { suggest: async () => '2101234587' };
+  const { buttons, used } = await share(ticket('210-1234587'), web.fetch, 42, true, reader);
+  assert.deepEqual(used, []);
+  assert.deepEqual(buttons.map(button => button.textContent), ['Turn picture']);
 });

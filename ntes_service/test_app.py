@@ -225,6 +225,10 @@ class CurrentRunTests(unittest.TestCase):
         self.assertEqual(self.pick(self.WAITING, self.RUNNING), {"data": self.RUNNING})
         self.assertEqual(self.pick(self.RUNNING, self.FINISHED), {"data": self.RUNNING})
 
+    def test_missing_station_codes_do_not_prove_a_run_finished(self):
+        stopped = {"STNS": self.STOPS, "CPOS": "Arrived at UMB"}
+        self.assertEqual(self.pick(self.WAITING, stopped), {"data": stopped})
+
     def test_an_upcoming_run_beats_one_that_already_finished(self):
         self.assertEqual(self.pick(self.WAITING, self.FINISHED), {"data": self.WAITING})
 

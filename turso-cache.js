@@ -65,14 +65,17 @@ async function getCached(key) {
       sql: 'SELECT payload, expires_at FROM response_cache WHERE cache_key = ?',
       args: [storageKey(key)],
     });
+    // A refresh may have completed while the database read was pending.
+    const fresh = memoryCache.get(key);
+    if (fresh && fresh.expiresAt > Date.now()) return fresh.value;
     const row = result.rows[0];
     if (!row) return undefined;
 
     const expiresAt = Number(row.expires_at);
-    if (expiresAt <= now) {
+    if (expiresAt <= Date.now()) {
       await database.execute({
-        sql: 'DELETE FROM response_cache WHERE cache_key = ?',
-        args: [storageKey(key)],
+        sql: 'DELETE FROM response_cache WHERE cache_key = ? AND expires_at <= ?',
+        args: [storageKey(key), Date.now()],
       });
       return undefined;
     }

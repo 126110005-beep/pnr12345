@@ -186,8 +186,9 @@ def _not_started(data):
 
 
 def _finished(data):
-    return (str(data.get("CPOS", "")).lower().startswith("arrived")
-            and str(data.get("LSTN", "")).upper() == str(data.get("DSTN", "")).upper())
+    destination = str(data.get("DSTN") or "").strip().upper()
+    return (bool(destination) and str(data.get("CPOS", "")).lower().startswith("arrived")
+            and str(data.get("LSTN") or "").strip().upper() == destination)
 
 
 def live_for(train_no, date_arg):

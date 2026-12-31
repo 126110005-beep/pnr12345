@@ -6,9 +6,9 @@ require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
-const { getCached, setCached, countUse, clearExpired, getClient } = require('./turso-cache');
+const { getCached, setCached, clearExpired, getClient } = require('./turso-cache');
 const { createAlerts, validSubscription } = require('./pnr-alerts');
-const pictureMemory = require('./picture-memory');
+
 const railEnquiries = require('./rail-enquiries');
 // Compact station index from the Datameet Indian Railways dataset (CC0).
 const { stationNames, getStationMetadata } = railEnquiries;
@@ -113,102 +113,6 @@ app.get('/service-worker.js', (req, res, next) => {
   });
 });
 
-// Pictures the first reader in the browser cannot read are passed on to an online reader. The
-// keys stay on this server, and neither the picture nor its text is logged or stored.
-const ocrRateLimit = createRateLimiter({ max: 20, message: 'Too many pictures. Please wait a minute and try again.' });
-const PICTURE_DATA = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
-
-// Thrown when a reader's free allowance is used up: expected, and trying again soon cannot help.
-class UsedUp extends Error {}
-
-// OCR.space's free plan allows 500 pictures a day and 25,000 a month (checked 29 Dec 2026). The
-// days are counted in UTC, as it does not say when its own day starts.
-async function countOcrSpace() {
-  const daily = Number(process.env.OCR_SPACE_DAILY_PICTURES) || 450;
-  const used = await countUse(`ocrspace-${new Date().toISOString().slice(0, 10)}`);
-  if (used > daily) throw new UsedUp('OCR.space limit for today is used up');
-}
-
-// Azure's free tier allows 5,000 pictures a month. The share for each day becomes available that
-// day and what is not used carries over, so a busy week cannot use up the whole month.
-function azureShareSoFar(now = new Date()) {
-  const monthly = Number(process.env.AZURE_MONTHLY_PICTURES) || 4900;
-  const days = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
-  return Math.ceil(monthly * now.getUTCDate() / days);
-}
-
-// Azure is the most accurate reader: it read every test document at the first try.
-async function readWithAzure(image) {
-  const used = await countUse(`azure-${new Date().toISOString().slice(0, 7)}`);
-  if (used > azureShareSoFar()) throw new UsedUp('Azure share for today is used up');
-  const url = `${process.env.AZURE_VISION_ENDPOINT.trim().replace(/\/+$/, '')}/computervision/imageanalysis:analyze?features=read&api-version=2024-02-01`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Ocp-Apim-Subscription-Key': process.env.AZURE_VISION_KEY.trim(), 'Content-Type': 'application/octet-stream' },
-    body: Buffer.from(image.slice(image.indexOf(',') + 1), 'base64'),
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error(`Azure status ${response.status}`);
-  const data = await response.json();
-  return ((data.readResult && data.readResult.blocks) || []).flatMap(block => block.lines.map(line => line.text)).join('\n');
-}
-
-// OCR.space allows five times as many pictures, but misreads a digit now and then and its free
-// servers refuse at times.
-async function readWithOcrSpace(image) {
-  await countOcrSpace();
-  const form = new FormData();
-  form.set('base64Image', image);
-  // Engine 2 answers in about a second and stays on OCR.space's own servers. Engine 3 took up to
-  // 20 seconds, failed often and uses outside cloud partners.
-  form.set('OCREngine', '2');
-  form.set('detectOrientation', 'true');
-  form.set('scale', 'true');
-  const response = await fetch('https://api.ocr.space/parse/image', {
-    method: 'POST', headers: { apikey: process.env.OCR_SPACE_API_KEY.trim() }, body: form, signal: AbortSignal.timeout(8000),
-  });
-  const data = await response.json();
-  if (!response.ok || data.IsErroredOnProcessing) throw new Error(`OCR.space status ${response.status}`);
-  return (data.ParsedResults || []).map(page => page.ParsedText || '').join('\n');
-}
-
-app.post('/api/ocr', ocrRateLimit, async (req, res) => {
-  res.set('Cache-Control', 'no-store');
-  // OCR.space goes first because it allows far more. Its mistakes are caught by the booking check
-  // on the phone, which then asks for a second reading: that one is Azure's.
-  const readers = [];
-  if (process.env.OCR_SPACE_API_KEY) readers.push(readWithOcrSpace);
-  if (process.env.AZURE_VISION_KEY && process.env.AZURE_VISION_ENDPOINT) readers.push(readWithAzure);
-  if (!readers.length) return res.status(503).json({ error: 'Online reading is not set up.' });
-  const { image, second, file, turn } = req.body || {};
-  if (typeof image !== 'string' || !PICTURE_DATA.test(image)) {
-    return res.status(400).json({ error: 'A JPEG picture is required.' });
-  }
-  const known = pictureMemory.isFingerprint(file);
-  const earlier = known ? await pictureMemory.recall(file) : [];
-  // The first request for a picture that was read before is answered from memory.
-  if (earlier.length && turn === 0) return res.json({ text: earlier.join('\n'), readings: earlier.length });
-
-  if (second === true) readers.reverse();
-  let usedUp = 0;
-  for (const read of readers) {
-    try {
-      const text = await read(image);
-      if (known) await pictureMemory.keep(file, [...earlier, text].slice(-3));
-      return res.json({ text });
-    } catch (error) {
-      if (error instanceof UsedUp) {
-        usedUp += 1;
-        console.log(error.message);
-      } else console.error('Online reading failed:', error.message);
-    }
-  }
-  if (usedUp === readers.length) {
-    return res.status(429).json({ error: 'Online reading has reached its limit for today.', usedUp: true });
-  }
-  return res.status(502).json({ error: 'The online reader could not read the picture.' });
-});
-
 // Shares only reach the service worker when the app is installed and active. If a share
 // arrives here instead, send the user to the form with a hint rather than a 404/405.
 app.post('/share-target', (req, res) => {
@@ -306,29 +210,14 @@ app.get('/api/train/:trainNo/live', trainRateLimit, (req, res) => {
   const mode = String(req.query.mode || 'status');
   if (!['status', 'stations'].includes(mode)) return res.status(400).json({ error: 'Mode must be status or stations.' });
   const date = String(req.query.date || '');
-  if (mode === 'stations') return sendRailResult(res, () => railEnquiries.liveTrainStations(trainNo));
+  if (mode === 'stations') return sendRailResult(res, () => railEnquiries.liveTrainStations(trainNo, date));
   return sendRailResult(res, () => railEnquiries.liveTrainStatus({ trainNo, date }));
 });
 
-// Simple in-memory cache: the same PNR checked again within 10 minutes
-// is answered from memory instead of calling the API again.
-const cache = new Map();
+// The shared cache already includes an in-process layer with the original expiry.
 const CACHE_MS = 10 * 60 * 1000;
-const MAX_PNR_CACHE_ENTRIES = 500;
+const mockCache = new Map();
 
-function rememberPnr(pnr, data) {
-  const now = Date.now();
-  for (const [key, entry] of cache) {
-    if (now - entry.time >= CACHE_MS) cache.delete(key);
-  }
-  cache.delete(pnr);
-  while (cache.size >= MAX_PNR_CACHE_ENTRIES) {
-    cache.delete(cache.keys().next().value);
-  }
-  cache.set(pnr, { data, time: now });
-}
-
-// ---------- Fake data for development ----------
 function mockPnr(pnr) {
   return {
     mock: true, // lets the pages say "sample data" when mock mode is on
@@ -490,7 +379,11 @@ async function fetchPnr(pnr) {
     const raw = await railEnquiries.pnrStatus(pnr);
     data = normalize(pnr, raw);
   }
-  rememberPnr(pnr, data);
+  if (USE_MOCK) {
+    mockCache.delete(pnr);
+    if (mockCache.size >= 500) mockCache.delete(mockCache.keys().next().value);
+    mockCache.set(pnr, { data, expiresAt: Date.now() + CACHE_MS });
+  }
   // Sample data must never reach the shared database: production may read from the same one.
   if (!USE_MOCK) await setCached(`pnr:${pnr}`, data, CACHE_MS);
   return data;
@@ -507,21 +400,12 @@ app.get('/api/pnr/:pnr', noStore, pnrRateLimit, async (req, res) => {
   if (!/^\d{10}$/.test(pnr)) {
     return res.status(400).json({ error: 'PNR must be exactly 10 digits.' });
   }
-  if (req.query.refresh === '1') cache.delete(pnr);
-
-  // 2. Check the cache first
-  const hit = cache.get(pnr);
-  if (hit && Date.now() - hit.time < CACHE_MS) {
-    return res.json({ ...hit.data, cached: true });
-  }
-  if (hit) cache.delete(pnr);
-
-  if (!USE_MOCK && req.query.refresh !== '1') {
-    const tursoHit = await getCached(`pnr:${pnr}`);
-    if (tursoHit) {
-      rememberPnr(pnr, tursoHit);
-      return res.json({ ...tursoHit, cached: true });
-    }
+  if (req.query.refresh !== '1') {
+    const hit = mockCache.get(pnr);
+    const cached = USE_MOCK
+      ? (hit && hit.expiresAt > Date.now() ? hit.data : undefined)
+      : await getCached(`pnr:${pnr}`);
+    if (cached) return res.json({ ...cached, cached: true });
   }
 
   try {
@@ -581,8 +465,7 @@ app.get('/api/alerts/key', (req, res) => res.json({ key: alerts.publicKey }));
 app.post('/api/alerts/watch', checkPnr, (req, res, next) => (validSubscription(req.body.subscription) ? next() : badAlert(res)),
   alertRoute(async ({ subscription, pnr, lang }) => {
     const { endpoint, keys } = subscription;
-    const hit = cache.get(pnr);
-    const ticket = hit && Date.now() - hit.time < CACHE_MS ? hit.data : await getCached(`pnr:${pnr}`);
+    const ticket = await getCached(`pnr:${pnr}`);
     return alerts.watch({ subscription: { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } }, pnr, lang, ticket });
   }));
 app.post('/api/alerts/unwatch', checkEndpoint, checkPnr, alertRoute(async ({ endpoint, pnr }) => {

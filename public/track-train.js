@@ -9,7 +9,7 @@
   function localDateValue(date) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
-  dateIds.forEach(id => { $(id).value = localDateValue(new Date()); });
+  dateIds.forEach(id => { $(id).value = JourneyRules.indiaDate(); });
 
 
   function trainNumber(value) {
@@ -58,14 +58,13 @@
     const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     card.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   }
-  let autoRunPending = false;
 
   // One short sentence for screen readers, instead of reading the whole result out again.
   function announce(text) { $('resultAnnouncement').textContent = text; }
 
   // ---- Keeping the position current while the page is open ----
   const LIVE_REFRESH_MS = 2 * 60 * 1000; // the server keeps a position for two minutes
-  let liveRun = null; // the result on screen: { url, auto, data, checkedAt }
+  let liveRun = null; // the result on screen: { url, requestedDate, selectedDate, data, checkedAt }
   let liveRefreshing = false;
 
   // Only a run that can still change is refreshed: not a finished, cancelled or missing one.
@@ -91,7 +90,10 @@
       const before = runState(run.data).headline;
       run.data = payload.data;
       run.checkedAt = Date.now();
-      if (run.auto && !dateChosen) startDateFromRun(run.data);
+      if (!run.requestedDate) {
+        run.selectedDate = startDateFromRun(run.data) || run.selectedDate;
+        if (!dateChosen) fields.runningDate.value = run.selectedDate;
+      }
       redrawInPlace(result, run.data);
       showMessage('');
       const state = runState(run.data);
@@ -115,7 +117,7 @@
     const opened = sections().map(section => section.open);
     const tabs = result.querySelector('.run-date-tabs');
     const tabScroll = tabs ? tabs.scrollLeft : 0;
-    renderData(result, data, 'running');
+    renderData(result, data, 'running', liveRun.selectedDate);
     if (sections().length === opened.length) sections().forEach((section, index) => { section.open = opened[index]; });
     if (focused >= 0 && controls().length === controlCount) controls()[focused].focus({ preventScroll: true });
     const newTabs = result.querySelector('.run-date-tabs');
@@ -146,7 +148,7 @@
     const result = $(resultId);
     liveRun = null;
     syncShareArrival(null);
-    const auto = autoRunPending;
+    const requestedDate = new URL(url, window.location.href).searchParams.get('date');
     result.replaceChildren();
     const loading = document.createElement('p');
     loading.className = 'loading';
@@ -160,16 +162,16 @@
       const payload = await response.json().catch(() => null);
       if (!response.ok || !payload) throw new Error((payload && payload.error) || `Could not load ${label}. The service may be busy, so please try again.`);
       if (sequence !== requestCounters[resultId]) return; // a newer lookup replaced this one
-      if (view === 'running' && autoRunPending) { autoRunPending = false; startDateFromRun(payload.data); }
-      renderData(result, payload.data, view);
+      const selectedDate = requestedDate || startDateFromRun(payload.data) || JourneyRules.indiaDate();
+      if (!dateChosen) fields.runningDate.value = selectedDate;
+      renderData(result, payload.data, view, selectedDate);
       if (view === 'running' && payload.data) {
-        liveRun = { url, auto, data: payload.data, checkedAt: Date.now() };
+        liveRun = { url, requestedDate, selectedDate, data: payload.data, checkedAt: Date.now() };
         announce([trainTitle(payload.data, ''), runState(payload.data).headline].filter(Boolean).join(': '));
         revealResults();
       }
     } catch (error) {
       if (sequence !== requestCounters[resultId]) return;
-      autoRunPending = false;
       const errorText = error instanceof TypeError
         ? failed
         : error instanceof Error && error.message
@@ -771,9 +773,8 @@
     container.appendChild(card);
   }
 
-  function appendRunningResult(container, data) {
+  function appendRunningResult(container, data, selectedDate) {
     syncShareArrival(data);
-    const selectedDate = fields.runningDate.value || localDateValue(new Date());
     const header = document.createElement('section');
     header.className = 'run-result-head';
     appendRunDateTabs(header, selectedDate);
@@ -854,7 +855,7 @@
     container.appendChild(empty);
   }
 
-  function renderData(container, data, view) {
+  function renderData(container, data, view, selectedDate) {
     container.replaceChildren();
     if (data === null || data === undefined || (Array.isArray(data) && data.length === 0)) {
       appendEmpty(container, view);
@@ -862,7 +863,7 @@
     }
 
     if (view === 'running') {
-      if (!appendRunningResult(container, data)) appendEmpty(container, view);
+      if (!appendRunningResult(container, data, selectedDate)) appendEmpty(container, view);
       return;
     }
 
@@ -896,6 +897,10 @@
   function keepsPickedDay(previousTrain, nextTrain) {
     return !previousTrain || previousTrain === nextTrain;
   }
+  function needsLookup(run, typed, tracked, chosenDate) {
+    return !run || typed !== tracked || run.requestedDate !== chosenDate;
+  }
+
   let dateChosen = false;
   let trackedTrain = '';
   ['input', 'change'].forEach(type => fields.runningDate.addEventListener(type, () => { dateChosen = true; }));
@@ -904,12 +909,11 @@
     if (!trainNo) throw new Error('Enter a valid train number of 4 to 6 digits, or search by name.');
     if (dateChosen && !keepsPickedDay(trackedTrain, trainNo)) {
       dateChosen = false;
-      fields.runningDate.value = localDateValue(new Date());
+      fields.runningDate.value = JourneyRules.indiaDate();
     }
     trackedTrain = trainNo;
     const query = new URLSearchParams({ mode: 'status' });
     if (dateChosen && fields.runningDate.value) query.set('date', fields.runningDate.value);
-    else autoRunPending = true;
     return `/api/train/${encodeURIComponent(trainNo)}/live?${query}`;
   }, 'running');
 
@@ -924,7 +928,7 @@
     if (event.target.closest('button[data-running-refresh]')) {
       // A different train or a newly picked day needs a full lookup; otherwise update in place.
       const typed = trainNumber(fields.runningTrain.value);
-      if (!liveRun || (typed && typed !== trackedTrain) || (liveRun.auto && dateChosen)) $('runningForm').requestSubmit();
+      if (needsLookup(liveRun, typed, trackedTrain, dateChosen ? fields.runningDate.value : null)) $('runningForm').requestSubmit();
       else refreshLive();
     }
   });
@@ -1041,18 +1045,20 @@
 
   // The start date of the run NTES found, so the date and date tabs match it.
   function startDateFromRun(data) {
+    const full = PickupRules.runDate(data && data.STD);
+    if (full) return full.split('-').reverse().join('-');
     const first = rowsFor(data, ['STNS'])[0];
     const match = first && /(\d{1,2})-([A-Za-z]{3})/.exec(String(first.STD || first.ETD || ''));
     if (!match) return;
     const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
     const month = months.indexOf(match[2].toLowerCase());
     if (month < 0) return;
-    const today = new Date();
+    const today = new Date(JourneyRules.indiaDate() + 'T12:00:00');
     let year = today.getFullYear();
     // A run that started in late December can be read in early January (and the reverse).
     if (month - today.getMonth() > 6) year -= 1;
     else if (today.getMonth() - month > 6) year += 1;
-    fields.runningDate.value = localDateValue(new Date(year, month, Number(match[1])));
+    return localDateValue(new Date(year, month, Number(match[1])));
   }
   // Arriving from the home box with ?train=12046 checks that train straight away.
   const requestedTrain = trainNumber(new URLSearchParams(window.location.search).get('train') || '');

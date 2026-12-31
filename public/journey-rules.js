@@ -14,11 +14,16 @@
   const IST = 5.5 * HOUR;
   const code = value => String(value || '').trim().toUpperCase();
 
+  // Calendar day for the tracker and its quick date buttons.
+  function indiaDate(offset = 0, now = Date.now()) {
+    return new Date(now + IST + offset * 24 * HOUR).toISOString().slice(0, 10);
+  }
+
   // DD-MM-YYYY and HH:MM in Indian time, whatever the phone is set to.
   function instant(date, time) {
     const d = /^(\d{2})-(\d{2})-(\d{4})$/.exec(String(date || ''));
     const t = /^(\d{1,2}):(\d{2})/.exec(String(time || ''));
-    if (!d || !t) return null;
+    if (!d || !t || +t[1] > 23 || +t[2] > 59) return null;
     const day = new Date(Date.UTC(+d[3], +d[2] - 1, +d[1]));
     if (day.getUTCDate() !== +d[1] || day.getUTCMonth() !== +d[2] - 1) return null;
     return day.getTime() + +t[1] * HOUR + +t[2] * 60000 - IST;
@@ -68,7 +73,9 @@
 
   // South Central Railway: the latest time to hand in an emergency quota request.
   function quotaDeadline(originDate, originTime) {
-    const minutes = (instant(originDate, originTime) - instant(originDate, '00:00')) / 60000;
+    const departure = instant(originDate, originTime);
+    if (departure === null) return null;
+    const minutes = (departure - instant(originDate, '00:00')) / 60000;
     if (minutes <= 14 * 60) return instant(addDays(originDate, -1), '14:00');
     if (minutes < 19 * 60) return instant(addDays(originDate, -1), '16:00');
     return instant(originDate, '09:00');
@@ -270,7 +277,7 @@
   }
 
   return {
-    orderAt, hasLeft, lastReached, reverses, fromFront, HOUR, instant, addDays, tripTimes, passengersOf, isConfirmed, refundSteps, quotaDeadline, chartWindow, coachOf, coachPlace, firstAcCompartment,
+    orderAt, hasLeft, lastReached, reverses, fromFront, HOUR, indiaDate, instant, addDays, tripTimes, passengersOf, isConfirmed, refundSteps, quotaDeadline, chartWindow, coachOf, coachPlace, firstAcCompartment,
     boardTime, atPlatform, trainAhead, alignCoach, sameDirection, frontEnd, trainPart,
   };
 });

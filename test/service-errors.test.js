@@ -91,3 +91,46 @@ test('the station board is cut down to platforms, times and coach order', async 
     globalThis.fetch = original;
   }
 });
+
+test('malformed successful replies fail without poisoning the schedule cache', async t => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => new Response('not JSON'));
+  await assert.rejects(rail.trainSchedule('00001'), { statusCode: 502 });
+  fetchMock.mock.mockImplementation(reply(200, { data: { stations: [] } }));
+  assert.deepEqual((await rail.trainSchedule('00001')).data, { stations: [] });
+});
+
+test('station cancellation flags distinguish string zero from one', async t => {
+  t.mock.method(globalThis, 'fetch', reply(200, { data: { TrainsAtStation: [
+    { Cancel: '0', ArrCancelFlag: '0', DepCancelFlag: '0' },
+    { Cancel: '0', ArrCancelFlag: '1' },
+  ] } }));
+  assert.deepEqual((await rail.stationBoard('NDLS')).map(row => row.cancelled), [false, true]);
+});
+
+test('stations mode requests the selected run', async t => {
+  const request = globalThis.fetch;
+  const server = app.listen(0);
+  t.after(() => server.close());
+  await new Promise(resolve => server.once('listening', resolve));
+  const upstream = t.mock.method(globalThis, 'fetch', reply(200, { data: {} }));
+  const response = await request(`http://127.0.0.1:${server.address().port}/api/train/00002/live?mode=stations&date=2026-12-30`);
+  assert.equal(response.status, 200);
+  assert.match(upstream.mock.calls[0].arguments[0], /live\/00002\?date=30-12-2026$/);
+});
+
+test('reading a shared ticket near expiry does not restart its lifetime', async t => {
+  const { setCached } = require('../turso-cache');
+  const request = globalThis.fetch;
+  const server = app.listen(0);
+  t.after(() => server.close());
+  await new Promise(resolve => server.once('listening', resolve));
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const pnr = '0000000001';
+  await setCached('pnr:' + pnr, { trainName: 'Old' }, 100);
+  t.mock.method(globalThis, 'fetch', reply(200, { data: { TrainName: 'Updated' } }));
+  const lookup = async () => (await request(`http://127.0.0.1:${server.address().port}/api/pnr/${pnr}`)).json();
+  assert.equal((await lookup()).trainName, 'Old');
+  now += 101;
+  assert.equal((await lookup()).trainName, 'Updated');
+});
