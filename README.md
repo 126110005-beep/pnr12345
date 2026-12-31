@@ -60,24 +60,17 @@ to the Home Screen first.
 Alerts need Turso and `ALERTS_SECRET` (see [VERCEL_DEPLOYMENT.md](./VERCEL_DEPLOYMENT.md)).
 Without them, the site offers alerts only while the page is open.
 
-## Scan a ticket or share from WhatsApp
-
-Choose **Read ticket image or PDF** on the status page or the PNR step of the quota form.
-This works without installing the app. Files are limited to 25 MiB and PDFs to five pages.
-For handwriting, crop to one row of ten digits with clear gaps and check every digit.
+## Share from WhatsApp
 
 Once the app is installed (Chrome menu, Install app), it appears in the Android
 share sheet. Share a WhatsApp message, screenshot, PDF, or chat export
 (`.txt` or `.zip`) to Rail Journey and choose **PNR status** or **Quota form**. The PNR
 is found on the device, and that page opens with its details. Screenshots and scanned PDFs
 are read with Tesseract OCR and PDFs with pdf.js, both bundled in
-`public/vendor` (Apache-2.0) and run in the browser.
-Low-confidence images get contrast enhancement and another local reading. An isolated row
-of ten separated handwritten digits can be suggested for confirmation. The model in
-`public/vendor/digits` was trained on MNIST (LeCun, Cortes and Burges), packaged by
-Juan Cazala in mnist@1.1.0. See `scripts/train-digits.py` for the optional rebuild.
-The browser caches reader assets after use. Images and OCR text stay on the device.
-Booking verification needs a connection and sends candidate PNRs to the site's PNR API.
+`public/vendor` (Apache-2.0) and run in the browser. A picture with no
+readable PNR is sent through `/api/ocr` to OCR.space, with Azure Vision for
+second readings and as backup, within its free monthly allowance (set `AZURE_VISION_KEY`, `AZURE_VISION_ENDPOINT` and `OCR_SPACE_API_KEY`
+on the server).
 A number read from a picture fills the form by itself only when
 its booking matches the document; otherwise the person confirms it. If more than one number is found, you choose the PNR. Installed
 apps pick up the share option after Chrome refreshes the app manifest, which

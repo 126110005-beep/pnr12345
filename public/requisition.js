@@ -1144,8 +1144,6 @@ FIELDS.forEach(id => {
 $('fetchPnr').addEventListener('click', fetchPnr);
 
 // WhatsApp cannot share message text to other apps, so text arrives by pasting it.
-ShareImport.bindPicker(useSharedPnr);
-
 async function useSharedPnr(pnr) {
   $('pnr').value = pnr;
   $('pnr').dispatchEvent(new Event('input', { bubbles: true }));

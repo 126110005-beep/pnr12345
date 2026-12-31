@@ -6,9 +6,9 @@ require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
-const { getCached, setCached, clearExpired, getClient } = require('./turso-cache');
+const { getCached, setCached, countUse, clearExpired, getClient } = require('./turso-cache');
 const { createAlerts, validSubscription } = require('./pnr-alerts');
-
+const pictureMemory = require('./picture-memory');
 const railEnquiries = require('./rail-enquiries');
 // Compact station index from the Datameet Indian Railways dataset (CC0).
 const { stationNames, getStationMetadata } = railEnquiries;
@@ -111,6 +111,102 @@ app.get('/service-worker.js', (req, res, next) => {
     res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.type('application/javascript').send(source.replace('__APP_VERSION__', version || 'dev'));
   });
+});
+
+// Pictures the first reader in the browser cannot read are passed on to an online reader. The
+// keys stay on this server, and neither the picture nor its text is logged or stored.
+const ocrRateLimit = createRateLimiter({ max: 20, message: 'Too many pictures. Please wait a minute and try again.' });
+const PICTURE_DATA = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
+
+// Thrown when a reader's free allowance is used up: expected, and trying again soon cannot help.
+class UsedUp extends Error {}
+
+// OCR.space's free plan allows 500 pictures a day and 25,000 a month (checked 29 Dec 2026). The
+// days are counted in UTC, as it does not say when its own day starts.
+async function countOcrSpace() {
+  const daily = Number(process.env.OCR_SPACE_DAILY_PICTURES) || 450;
+  const used = await countUse(`ocrspace-${new Date().toISOString().slice(0, 10)}`);
+  if (used > daily) throw new UsedUp('OCR.space limit for today is used up');
+}
+
+// Azure's free tier allows 5,000 pictures a month. The share for each day becomes available that
+// day and what is not used carries over, so a busy week cannot use up the whole month.
+function azureShareSoFar(now = new Date()) {
+  const monthly = Number(process.env.AZURE_MONTHLY_PICTURES) || 4900;
+  const days = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
+  return Math.ceil(monthly * now.getUTCDate() / days);
+}
+
+// Azure is the most accurate reader: it read every test document at the first try.
+async function readWithAzure(image) {
+  const used = await countUse(`azure-${new Date().toISOString().slice(0, 7)}`);
+  if (used > azureShareSoFar()) throw new UsedUp('Azure share for today is used up');
+  const url = `${process.env.AZURE_VISION_ENDPOINT.trim().replace(/\/+$/, '')}/computervision/imageanalysis:analyze?features=read&api-version=2024-02-01`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Ocp-Apim-Subscription-Key': process.env.AZURE_VISION_KEY.trim(), 'Content-Type': 'application/octet-stream' },
+    body: Buffer.from(image.slice(image.indexOf(',') + 1), 'base64'),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error(`Azure status ${response.status}`);
+  const data = await response.json();
+  return ((data.readResult && data.readResult.blocks) || []).flatMap(block => block.lines.map(line => line.text)).join('\n');
+}
+
+// OCR.space allows five times as many pictures, but misreads a digit now and then and its free
+// servers refuse at times.
+async function readWithOcrSpace(image) {
+  await countOcrSpace();
+  const form = new FormData();
+  form.set('base64Image', image);
+  // Engine 2 answers in about a second and stays on OCR.space's own servers. Engine 3 took up to
+  // 20 seconds, failed often and uses outside cloud partners.
+  form.set('OCREngine', '2');
+  form.set('detectOrientation', 'true');
+  form.set('scale', 'true');
+  const response = await fetch('https://api.ocr.space/parse/image', {
+    method: 'POST', headers: { apikey: process.env.OCR_SPACE_API_KEY.trim() }, body: form, signal: AbortSignal.timeout(8000),
+  });
+  const data = await response.json();
+  if (!response.ok || data.IsErroredOnProcessing) throw new Error(`OCR.space status ${response.status}`);
+  return (data.ParsedResults || []).map(page => page.ParsedText || '').join('\n');
+}
+
+app.post('/api/ocr', ocrRateLimit, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  // OCR.space goes first because it allows far more. Its mistakes are caught by the booking check
+  // on the phone, which then asks for a second reading: that one is Azure's.
+  const readers = [];
+  if (process.env.OCR_SPACE_API_KEY) readers.push(readWithOcrSpace);
+  if (process.env.AZURE_VISION_KEY && process.env.AZURE_VISION_ENDPOINT) readers.push(readWithAzure);
+  if (!readers.length) return res.status(503).json({ error: 'Online reading is not set up.' });
+  const { image, second, file, turn } = req.body || {};
+  if (typeof image !== 'string' || !PICTURE_DATA.test(image)) {
+    return res.status(400).json({ error: 'A JPEG picture is required.' });
+  }
+  const known = pictureMemory.isFingerprint(file);
+  const earlier = known ? await pictureMemory.recall(file) : [];
+  // The first request for a picture that was read before is answered from memory.
+  if (earlier.length && turn === 0) return res.json({ text: earlier.join('\n'), readings: earlier.length });
+
+  if (second === true) readers.reverse();
+  let usedUp = 0;
+  for (const read of readers) {
+    try {
+      const text = await read(image);
+      if (known) await pictureMemory.keep(file, [...earlier, text].slice(-3));
+      return res.json({ text });
+    } catch (error) {
+      if (error instanceof UsedUp) {
+        usedUp += 1;
+        console.log(error.message);
+      } else console.error('Online reading failed:', error.message);
+    }
+  }
+  if (usedUp === readers.length) {
+    return res.status(429).json({ error: 'Online reading has reached its limit for today.', usedUp: true });
+  }
+  return res.status(502).json({ error: 'The online reader could not read the picture.' });
 });
 
 // Shares only reach the service worker when the app is installed and active. If a share

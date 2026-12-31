@@ -1056,19 +1056,16 @@ if (initialPnr && /^\d{10}$/.test(initialPnr)) {
   check(initialPnr);
 }
 
-async function useTicketPnr(pnr) {
-  $('pnr').value = pnr;
-  await check(pnr);
-  return Boolean(lastResult && lastResult.pnr === pnr && !$('result').hidden);
-}
-ShareImport.bindPicker(useTicketPnr, 'and its status is below.');
-
 // "PNR status" was chosen for something shared to the app (see share.html).
 if (new URLSearchParams(window.location.search).get('share') === '1') {
   history.replaceState(null, '', window.location.pathname);
   // An app update must not reload the page now: the shared content can be read only once.
   document.dispatchEvent(new Event('input'));
-  ShareImport.run(useTicketPnr, 'and its status is below.');
+  ShareImport.run(async pnr => {
+    $('pnr').value = pnr;
+    await check(pnr);
+    return Boolean(lastResult && lastResult.pnr === pnr && !$('result').hidden);
+  }, 'and its status is below.');
 }
 
 // Favourite trains saved on the Track train page: one tap tracks them.

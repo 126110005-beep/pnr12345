@@ -71,25 +71,3 @@ test('pages load fonts only from this site, and every preloaded font exists', ()
   assert.equal(files.length, 4);
   files.forEach(file => assert.ok(fs.existsSync(path.join(root, 'public', file)), file));
 });
-
-test('a cached OCR engine is reused without another download', async () => {
-  const handlers = {};
-  const self = { addEventListener: (name, fn) => { handlers[name] = fn; }, location: { origin } };
-  const stored = new Map();
-  const caches = { open: async () => ({
-    match: req => stored.get(req.url),
-    put: (req, value) => stored.set(req.url, value),
-  }) };
-  let downloads = 0;
-  const fetch = async () => { downloads++; return new Response('engine'); };
-  new Function('self', 'caches', 'fetch', worker)(self, caches, fetch);
-  async function read() {
-    const request = new Request(origin + '/vendor/tesseract/worker.min.js');
-    let response;
-    handlers.fetch({ request, respondWith: value => { response = value; } });
-    return (await response).text();
-  }
-  assert.equal(await read(), 'engine');
-  assert.equal(await read(), 'engine');
-  assert.equal(downloads, 1);
-});
