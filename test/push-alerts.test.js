@@ -11,7 +11,8 @@ const { once } = require('node:events');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 // Runs the real push-alerts.js against stand-ins for the browser.
-function openPhone({ permission = 'granted', answer = () => ({ watching: true }), pnrs = ['2101234567'], endpoint = 'https://push/one' } = {}) {
+function openPhone({ permission = 'granted', answer = () => ({ watching: true }), pnrs = ['2101234567'], endpoint = 'https://push/one',
+  keyResponse = () => ({ ok: true, json: async () => ({ key: 'AAAA' }) }) } = {}) {
   const storage = new Map();
   const posts = [];
   const state = { permission, endpoint, unsubscribed: 0, subscription: null };
@@ -28,7 +29,7 @@ function openPhone({ permission = 'granted', answer = () => ({ watching: true })
   const registration = { pushManager };
   const window = { Notification, PushManager: class {}, addEventListener: (type, listener) => { listeners[type] = listener; } };
   const fetch = async (url, options) => {
-    if (url.endsWith('/key')) return { ok: true, json: async () => ({ key: 'AAAA' }) };
+    if (url.endsWith('/key')) return keyResponse();
     const body = JSON.parse(options.body);
     posts.push([url.split('/').pop(), body]);
     const reply = answer(url.split('/').pop(), body);
@@ -42,6 +43,15 @@ function openPhone({ permission = 'granted', answer = () => ({ watching: true })
     { list: () => pnrs.map(pnr => ({ pnr })) }, { today: () => 1, arrange: list => ({ upcoming: list, past: [] }) }, { error() {} });
   return { alerts, posts, state, storage, listeners };
 }
+
+test('an unavailable alert key is retried after a temporary server failure', async () => {
+  let requests = 0;
+  const { alerts } = openPhone({ keyResponse: () => ++requests === 1
+    ? { ok: false } : { ok: true, json: async () => ({ key: 'AAAA' }) } });
+  assert.equal(await alerts.available(), false);
+  assert.equal(await alerts.available(), true);
+  assert.equal(requests, 2);
+});
 
 test('turning alerts on watches the upcoming PNRs, and later checks are added by themselves', async () => {
   const { alerts, posts, storage } = openPhone();

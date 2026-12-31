@@ -913,16 +913,21 @@ async function pollSavedPnrs() {
 }
 
 async function check(pnr, force) {
+  // Even an invalid submission supersedes a lookup still in flight.
+  const run = ++checkRun;
   if (!/^\d{10}$/.test(pnr)) {
     $('pnr').setAttribute('aria-invalid', 'true');
     $('pnr').focus();
     setMsg('PNR must be exactly 10 digits.', true);
     $('result').hidden = true;
     $('resultActions').hidden = true;
+    $('skeleton').hidden = true;
+    $('go').disabled = false;
+    AppIcons.setLabel($('go'), 'Check status');
+    syncEmptyState();
     return;
   }
   $('pnr').removeAttribute('aria-invalid');
-  const run = ++checkRun;
   // Checking the PNR already on screen keeps it there, so a failed refresh loses nothing.
   const refreshing = !!lastResult && lastResult.pnr === pnr && !$('result').hidden;
   const btn = $('go');

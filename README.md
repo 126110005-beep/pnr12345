@@ -37,10 +37,23 @@ npm run dev
 
 Open the website URL printed by `npm run dev`. The command starts the Express
 website and, when `NTES_SERVICE_URL` is local, the Flask NTES adapter. Set
-Turso credentials in `.env` to enable shared response caching (keys are
-hashed; PNR results expire after 10 minutes). Set `USE_MOCK=true` only for
+Turso credentials in `.env` to enable shared response caching. PNR results
+expire after 10 minutes. Set `PNR_CACHE_SECRET` to at least 32 random
+characters to encrypt shared PNR entries. `ALERTS_SECRET` is used as a fallback.
+Without either secret, PNR results are cached in memory only. Set `USE_MOCK=true` only for
 sample data. Do not commit
 `.env`, service credentials, or signing keys.
+
+### Local browser testing without the railway service
+
+With the existing Node dependencies, start the app in PowerShell using
+`$env:USE_MOCK='true'; $env:PORT='3187'; npm start`.
+Open `http://localhost:3187/track-train.html` and track train **12046**.
+The page identifies the result as sample data. The fixture also supports
+train search, the schedule and station boards for CDG, UMB and NDLS.
+Other trains and stations have no local sample. Use PNR **2101234567**
+to exercise the requisition flow. Mock mode requires no Python service.
+Stop the server before restarting without `USE_MOCK` for real data.
 
 Station fields and PNR share text display zone and division details when they
 are available in `data/station-metadata.json`; missing metadata is omitted.

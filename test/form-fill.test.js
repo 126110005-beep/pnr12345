@@ -119,6 +119,22 @@ test('a slow PNR lookup cannot fill the form after another PNR was opened', asyn
   assert.equal(page.$('fetchPnr').disabled, false);
 });
 
+test('an older form lookup cannot re-enable the button during a newer lookup', async () => {
+  const answers = {};
+  const page = openForm({ fetch: url => String(url).includes('/api/pnr/')
+    ? new Promise(resolve => { answers[String(url).slice(-10)] = resolve; }) : noSchedule() });
+  page.$('pnr').value = '1111111111';
+  const first = page.fetchPnr();
+  page.$('pnr').value = '2222222222';
+  const second = page.fetchPnr();
+  answers['1111111111'](reply(ticket));
+  await first;
+  assert.equal(page.$('fetchPnr').disabled, true);
+  answers['2222222222'](reply(ticket));
+  await second;
+  assert.equal(page.$('fetchPnr').disabled, false);
+});
+
 test('details typed while the schedule is loading are not overwritten', async () => {
   let schedule;
   const page = openForm({

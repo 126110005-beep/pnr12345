@@ -28,6 +28,8 @@ Set these Production environment variables in the site project:
 - `NTES_SERVICE_URL=https://<your-ntes-project>.vercel.app`
 - `NTES_SERVICE_TOKEN=<a long random secret>`
 - `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` for shared cache
+- `PNR_CACHE_SECRET=<32 or more random characters>` for encrypted shared PNR caching.
+  If omitted, `ALERTS_SECRET` is used when available. Otherwise PNRs stay in memory.
 - `OCR_SPACE_API_KEY`, `AZURE_VISION_KEY` and `AZURE_VISION_ENDPOINT` to read shared
   pictures that the phone cannot (keep the keys secret)
 - `ALERTS_SECRET=<32 or more random characters>` for PNR alerts with the app closed

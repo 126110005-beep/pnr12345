@@ -4,6 +4,9 @@
   const KEY = 'rail-lang';
   const lang = (() => { try { return localStorage.getItem(KEY) || 'en'; } catch (e) { return 'en'; } })();
   const DICT = {
+  "Sample train data for local testing. This is not a live railway position.": "स्थानीय परीक्षण के लिए नमूना ट्रेन डेटा। यह वास्तविक लाइव स्थिति नहीं है।",
+  "PNR (Passenger Name Record)": "PNR (यात्री नाम रिकॉर्ड)",
+  "No saved PNRs yet. You can import a backup here.": "अभी कोई PNR सहेजा नहीं गया है। यहाँ बैकअप आयात कर सकते हैं।",
   "Confirmed.": "कन्फ़र्म।",
   "Could not connect. Check your internet and try again.": "कनेक्ट नहीं हो सका। इंटरनेट जाँचें और फिर कोशिश करें।",
   "Shown from a recent check (updates every 10 minutes).": "हाल की जाँच से दिखाया गया (हर 10 मिनट में अपडेट होता है)।",
@@ -463,12 +466,13 @@
   function translateNode(node) {
     if (node.nodeType === 3) {
       const parent = node.parentElement;
-      if (!parent || parent.closest(SKIP)) return;
+      if (!parent || (parent.closest(SKIP) && !parent.closest('[data-i18n-ui]'))) return;
       const result = translateText(node.textContent);
       if (result) node.textContent = node.textContent.replace(node.textContent.trim(), result);
       return;
     }
-    if (node.nodeType !== 1 || node.matches(SKIP) || node.closest(SKIP)) return;
+    if (node.nodeType !== 1 || node.matches(SKIP)
+      || (node.closest(SKIP) && !node.closest('[data-i18n-ui]'))) return;
     ['placeholder', 'aria-label', 'title'].forEach(attribute => {
       const value = node.getAttribute(attribute);
       if (!value) return;
@@ -490,6 +494,9 @@
       button.textContent = lang === 'hi' ? 'EN' : 'हिं';
       button.setAttribute('aria-label', lang === 'hi' ? 'Switch to English' : 'हिन्दी में बदलें');
       button.addEventListener('click', () => {
+        // Preserve unsaved form entries before the language reload.
+        if (typeof window.saveRailFormForLanguageChange === 'function'
+          && !window.saveRailFormForLanguageChange()) return;
         try { localStorage.setItem(KEY, lang === 'hi' ? 'en' : 'hi'); } catch (e) { /* optional */ }
         window.location.reload();
       });
@@ -498,6 +505,8 @@
     if (lang !== 'hi') return;
     document.documentElement.lang = 'hi';
     run(document.body);
+    // Screen-only controls inside the otherwise untranslated printed sheet.
+    document.querySelectorAll('[data-i18n-ui]').forEach(run);
     let pending = [];
     let queued = false;
     new MutationObserver(records => {

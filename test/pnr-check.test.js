@@ -31,6 +31,21 @@ function openPage(fetch) {
 }
 const reply = (body, ok = true) => ({ ok, json: async () => body });
 
+test('an invalid submission cancels an older lookup and clears its loading state', async () => {
+  let answer;
+  const page = openPage(() => new Promise(resolve => { answer = resolve; }));
+  const pending = page.check('1111111111');
+  await page.check('123');
+  assert.equal(page.$('go').disabled, false);
+  assert.equal(page.$('skeleton').hidden, true);
+  answer(reply({ pnr: '1111111111' }));
+  await pending;
+  assert.equal(page.shown(), null);
+  assert.equal(page.$('result').hidden, true);
+  assert.deepEqual(page.saved, []);
+  assert.match(page.messages.at(-1), /exactly 10 digits/);
+});
+
 test('a slow first lookup cannot replace the result of a newer one', async () => {
   const answers = {};
   const page = openPage(url => new Promise(resolve => { answers[url.slice(-10)] = resolve; }));

@@ -698,7 +698,8 @@ body {
 .tabbar { display: none; }
 @media (max-width: 720px) {
   body.has-tabbar { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
-  .topnav .site-menu { display: none; }
+  /* Keep Pages available if the tab bar could not be initialized. */
+  body.has-tabbar .topnav .site-menu { display: none; }
   .tabbar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;

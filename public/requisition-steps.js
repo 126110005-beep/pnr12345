@@ -96,7 +96,9 @@
       ['originFrom', 'originDate'].forEach(id => { fetched[id] = valueOf(id); });
       refreshCues();
     }
-    if (current === 0 && /^Filled/.test(text)) setTimeout(() => go(1), 500);
+    if (current === 0 && /^Filled/.test(text)) {
+      setTimeout(() => { if (current === 0 && fetched && valueOf('pnr')) go(1); }, 500);
+    }
   };
   // A failed full validation (e.g. Share image) shows the step that holds the problem.
   const originalValidateAll = validateAll;
@@ -295,7 +297,14 @@
   setInterval(() => { if (!document.hidden) renderPreview(); }, 700);
   const goWithPreview = go;
   go = index => { goWithPreview(index); renderPreview(); refreshCues(); };
+  window.addEventListener('requisition-cleared', () => {
+    fetched = null;
+    ticket = null;
+    document.querySelectorAll('#rows > .row').forEach(row => row.classList.remove('good', 'bad'));
+    go(0);
+  });
   renderPreview();
 
-  go(0);
+  const restored = STEPS.findIndex(step => step.key === window.railRestoredStep);
+  go(restored < 0 ? 0 : restored);
 })();

@@ -28,7 +28,8 @@ const PushAlerts = (() => {
     if (serverKey === undefined) {
       try {
         const response = await fetch('/api/alerts/key');
-        serverKey = response.ok ? (await response.json()).key : null;
+        if (!response.ok) return false; // a temporary outage should be retried
+        serverKey = (await response.json()).key || null;
       } catch { return false; } // offline: ask again next time
     }
     return Boolean(serverKey);

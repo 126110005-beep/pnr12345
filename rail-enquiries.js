@@ -26,6 +26,7 @@ function getStationMetadata(code) {
 const SERVICE_URL = (process.env.NTES_SERVICE_URL
   || (process.env.VERCEL ? '' : 'http://127.0.0.1:5001')).replace(/\/$/, '');
 const SERVICE_TOKEN = process.env.NTES_SERVICE_TOKEN || '';
+const USE_MOCK = String(process.env.USE_MOCK || '').toLowerCase() === 'true';
 const CACHE_TIMES = {
   schedule: 24 * 60 * 60 * 1000,
   live: 2 * 60 * 1000,
@@ -66,6 +67,12 @@ function providerDate(value) {
 
 // Calls the local NTES service. Returns the raw `data` plus fetch metadata.
 async function callService(path, { cacheKey, ttl, timeoutMs = 90000 } = {}) {
+  if (USE_MOCK) {
+    const { mockRailResponse } = require('./rail-mock');
+    const data = mockRailResponse(path);
+    if (!data) throw new RailApiError('No local sample is available for this train or station.', 404);
+    return { data, mock: true, fetchedAt: new Date().toISOString(), cached: false };
+  }
   if (!SERVICE_URL) {
     throw unavailable('NTES_SERVICE_URL is not configured for this deployment.');
   }

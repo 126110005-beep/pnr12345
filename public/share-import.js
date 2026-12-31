@@ -359,10 +359,12 @@
     let offset = view.getUint32(eocd + 16, true);
     const decoder = new TextDecoder();
     const entries = [];
+    let expanded = 0;
     for (let i = 0; i < count && entries.length < MAX_ZIP_ENTRIES; i += 1) {
       if (view.getUint32(offset, true) !== 0x02014b50) break;
       const method = view.getUint16(offset + 10, true);
       const compressedSize = view.getUint32(offset + 20, true);
+      const size = view.getUint32(offset + 24, true);
       const nameLength = view.getUint16(offset + 28, true);
       const extraLength = view.getUint16(offset + 30, true);
       const commentLength = view.getUint16(offset + 32, true);
@@ -370,6 +372,7 @@
       const name = decoder.decode(new Uint8Array(buffer, offset + 46, nameLength));
       offset += 46 + nameLength + extraLength + commentLength;
       if (name.endsWith('/') || !/\.(txt|pdf|jpe?g|png|webp)$/i.test(name)) continue;
+      if (size > MAX_FILE_BYTES - expanded) throw new Error('This ZIP expands beyond the allowed size.');
 
       const localNameLength = view.getUint16(localOffset + 26, true);
       const localExtraLength = view.getUint16(localOffset + 28, true);
@@ -379,8 +382,25 @@
       if (method === 0) bytes = raw;
       else if (method === 8 && 'DecompressionStream' in window) {
         const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+        const reader = stream.getReader();
+        const chunks = [];
+        let length = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          length += value.byteLength;
+          if (length > size) {
+            await reader.cancel();
+            throw new Error('This ZIP entry exceeds its declared size.');
+          }
+          chunks.push(value);
+        }
+        bytes = new Uint8Array(length);
+        let at = 0;
+        for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.byteLength; }
       } else continue;
+      if (bytes.byteLength !== size) throw new Error('This ZIP entry has an invalid size.');
+      expanded += size;
       entries.push(new File([bytes], name.split('/').pop()));
     }
     return entries;

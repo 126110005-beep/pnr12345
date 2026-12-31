@@ -188,6 +188,17 @@ function buildRows() {
 
     const lab = document.createElement('label');
     lab.htmlFor = r.id; lab.textContent = r.label;
+    if (r.id === 'pnr') {
+      // The screen label can be translated while the printed sheet stays English.
+      const screen = document.createElement('span');
+      screen.className = 'form-screen-label';
+      screen.dataset.i18nUi = '';
+      screen.textContent = r.label;
+      const print = document.createElement('span');
+      print.className = 'form-print-label';
+      print.textContent = r.label;
+      lab.replaceChildren(screen, print);
+    }
     const cell = document.createElement('div');
     cell.className = 'cell';
 
@@ -222,6 +233,7 @@ function buildRows() {
       const b = document.createElement('button');
       b.type = 'button'; b.id = 'fetchPnr'; b.className = 'fetch';
       AppIcons.setButton(b, 'search', 'Fetch details');
+      b.querySelector('.ui-icon-label').dataset.i18nUi = '';
       wrap.append(el, b);
       cell.append(wrap, hint);
     } else {
@@ -351,6 +363,38 @@ function validateAll() {
   return !first;
 }
 
+// A language change reloads the page. Keep this one-use copy in the tab so
+// partially filled forms survive the reload.
+const LANGUAGE_DRAFT_KEY = 'ns871a-language-draft';
+window.saveRailFormForLanguageChange = () => {
+  try {
+    const values = Object.fromEntries(FIELDS.map(id => [id, $(id).value]));
+    sessionStorage.setItem(LANGUAGE_DRAFT_KEY, JSON.stringify({
+      values, step: document.body.dataset.step || '', pnr: formPnr,
+    }));
+    return true;
+  } catch (error) {
+    say('Could not preserve this form for the language change. Your form is still open.', true);
+    return false;
+  }
+};
+
+function restoreLanguageDraft() {
+  try {
+    const text = sessionStorage.getItem(LANGUAGE_DRAFT_KEY);
+    if (!text) return;
+    sessionStorage.removeItem(LANGUAGE_DRAFT_KEY);
+    const draft = JSON.parse(text);
+    FIELDS.forEach(id => {
+      if (typeof draft.values?.[id] === 'string') $(id).value = draft.values[id];
+    });
+    formPnr = typeof draft.pnr === 'string' ? draft.pnr : '';
+    window.railRestoredStep = draft.step;
+  } catch (error) {
+    say('Could not restore the form after changing language.', true);
+  }
+}
+
 function initializeForm() {
   let signerName = SIGNER.signName;
   try {
@@ -366,6 +410,7 @@ function initializeForm() {
   FIELDS.forEach(id => {
     $(id).value = id === 'signName' ? signerName : SIGNER[id] !== undefined ? SIGNER[id] : '';
   });
+  restoreLanguageDraft();
   refreshPairedFields();
   try {
     localStorage.removeItem(LEGACY_DRAFT_KEY);
@@ -450,6 +495,11 @@ function applyApi(d) {
 // Each fill (lookup, saved PNR, typing another PNR, clearing) gets a number. An answer that
 // arrives after a newer one started is dropped, so one PNR's details never land on another's form.
 let fillRun = 0;
+function resetFetchButton() {
+  const btn = $('fetchPnr');
+  btn.disabled = false;
+  AppIcons.setLabel(btn, 'Fetch details');
+}
 
 // The form holds one ticket at a time. When another PNR is entered, the last ticket's details go,
 // the passenger's name and mobile number too: they must never be sent with someone else's PNR.
@@ -584,7 +634,7 @@ async function fetchPnr() {
     rowOf('pnr').classList.add('bad');
     return false;
   } finally {
-    btn.disabled = false; AppIcons.setLabel(btn, 'Fetch details');
+    if (isCurrent()) resetFetchButton();
   }
 }
 
@@ -616,6 +666,7 @@ function restoreEdits(entry, ids = PER_PNR) {
 // Bring back everything saved for a PNR
 async function loadPnr(pnr) {
   const run = ++fillRun;
+  resetFetchButton();
   const isCurrent = () => run === fillRun;
   const e = PnrHistory.get(pnr);
   const requestOf = $('requestOf').value;
@@ -1039,16 +1090,20 @@ $('reset').addEventListener('click', () => {
   const filledIn = FIELDS.some(id => SIGNER[id] === undefined && $(id).value.trim());
   if (filledIn && !confirm('Clear this form? PNRs already saved in this browser stay saved.')) return;
   fillRun += 1; // a lookup still running must not refill the cleared form
+  resetFetchButton();
   showMoved(null);
   FIELDS.forEach(id => {
     if (SIGNER[id] === undefined) $(id).value = '';
     $(id).removeAttribute('aria-invalid');
+    const hint = $(id + 'Hint');
+    if (hint) { hint.textContent = ''; hint.classList.remove('ok', 'warn'); }
   });
-  form.querySelectorAll('.row').forEach(r => { r.classList.remove('bad'); const h = r.querySelector('.hint'); if (h) { h.textContent = ''; h.classList.remove('ok'); } });
+  form.querySelectorAll('.row').forEach(r => r.classList.remove('bad', 'good'));
   refreshPairedFields();
   fitAllInputText();
   lastPnr = '';
   formPnr = '';
+  window.dispatchEvent(new Event('requisition-cleared'));
   say('Form cleared. Signer settings and signature kept.');
 });
 
@@ -1105,6 +1160,7 @@ $('pnr').addEventListener('input', e => {
   const v = e.target.value = e.target.value.replace(/\D/g, '');
   if (v !== lastPnr) {
     fillRun += 1; // a lookup still running belongs to the previous PNR
+    resetFetchButton();
     showMoved(null);
   }
   if (v.length < 10) { lastPnr = ''; return; }

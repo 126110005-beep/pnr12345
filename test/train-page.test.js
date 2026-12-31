@@ -95,7 +95,7 @@ test('distance covered is unavailable when NTES gives no usable distances', () =
 const stateStart = source.indexOf('  function runState(');
 const stateEnd = source.indexOf('  function buildRunHero(', stateStart);
 assert.ok(stateStart >= 0 && stateEnd > stateStart, 'runState must be present');
-const stateSource = source.slice(stateStart, source.lastIndexOf('\n  }\n', stateEnd) + 5);
+const stateSource = source.slice(stateStart, stateEnd);
 const { runState } = new Function(`${helperSource}\n${stateSource}\nreturn { runState };`)();
 const headline = data => runState(data).headline;
 

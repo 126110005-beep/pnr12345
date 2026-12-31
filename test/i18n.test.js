@@ -47,6 +47,13 @@ test('station names, train names and unknown text are left untouched', () => {
 
 test('the official requisition sheet is never translated', () => {
   assert.match(source, /\.sheet, #rows/);
+  assert.match(source, /\[data-i18n-ui\]/);
+});
+
+test('requisition controls and empty saved PNR message have Hindi translations', () => {
+  for (const label of ['PNR (Passenger Name Record)', 'Fetch details', 'No saved PNRs yet. You can import a backup here.']) {
+    assert.match(translateText(label) || '', /[\u0900-\u097f]/, label);
+  }
 });
 
 test('every message on the deadline and coach cards has a Hindi entry', () => {

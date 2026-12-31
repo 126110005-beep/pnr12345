@@ -46,6 +46,20 @@ test('looking up a PNR never stores it in the offline cache', async () => {
   assert.deepEqual([...stored.keys()].filter(key => String(key).includes('2101234567')), []);
 });
 
+test('a full offline cache does not turn successful network requests into failures', async () => {
+  const handlers = {};
+  const response = { ok: true, redirected: false, clone: () => ({}) };
+  const self = { addEventListener: (type, handler) => { handlers[type] = handler; }, location: { origin } };
+  const caches = { open: async () => { throw new Error('QuotaExceededError'); }, match: async () => null };
+  new Function('self', 'caches', 'fetch', 'Response', worker)(self, caches, async () => response, Response);
+  for (const mode of ['navigate', 'cors']) {
+    let answer;
+    handlers.fetch({ request: { method: 'GET', mode, url: origin + '/index.html' },
+      respondWith: value => { answer = value; } });
+    assert.equal(await answer, response);
+  }
+});
+
 test('search engines get a description, an address and a sitemap entry for every page', () => {
   const read = name => fs.readFileSync(path.join(root, 'public', name), 'utf8');
   const sitemap = read('sitemap.xml');

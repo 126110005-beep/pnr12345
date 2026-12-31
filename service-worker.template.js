@@ -124,6 +124,15 @@ self.addEventListener('notificationclick', event => {
   }));
 });
 
+// Storage can be full or unavailable. A cache failure must not discard a
+// successful network response.
+async function rememberResponse(key, response) {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(key, response.clone());
+  } catch (error) { /* the network response is still usable */ }
+}
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
@@ -140,8 +149,7 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       fetch(request).then(async response => {
         if (response.ok && !response.redirected) {
-          const cache = await caches.open(CACHE_NAME);
-          await cache.put(page, response.clone());
+          await rememberResponse(page, response);
         }
         return response;
       }).catch(async () => {
@@ -160,8 +168,7 @@ self.addEventListener('fetch', event => {
   event.respondWith(
     fetch(request).then(async response => {
       if (response.ok) {
-        const cache = await caches.open(CACHE_NAME);
-        await cache.put(request, response.clone());
+        await rememberResponse(request, response);
       }
       return response;
     }).catch(async () => {

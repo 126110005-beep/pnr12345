@@ -144,6 +144,7 @@
   }
 
   async function getData(url, resultId, label, view) {
+    $('trainMockNote').hidden = true;
     const failed = `${label.charAt(0).toUpperCase()}${label.slice(1)} could not be loaded. Try again later.`;
     const result = $(resultId);
     liveRun = null;
@@ -162,6 +163,7 @@
       const payload = await response.json().catch(() => null);
       if (!response.ok || !payload) throw new Error((payload && payload.error) || `Could not load ${label}. The service may be busy, so please try again.`);
       if (sequence !== requestCounters[resultId]) return; // a newer lookup replaced this one
+      $('trainMockNote').hidden = !payload.mock;
       const selectedDate = requestedDate || startDateFromRun(payload.data) || JourneyRules.indiaDate();
       if (!dateChosen) fields.runningDate.value = selectedDate;
       renderData(result, payload.data, view, selectedDate);
@@ -950,11 +952,14 @@
   }
 
   function closeSuggestions() {
+    suggestSequence += 1; // ignore any search still in flight
+    clearTimeout(suggestTimer);
     suggestBox.hidden = true;
     suggestBox.replaceChildren();
     suggestItems = [];
     suggestActive = -1;
     fields.runningTrain.setAttribute('aria-expanded', 'false');
+    fields.runningTrain.removeAttribute('aria-activedescendant');
   }
 
   function chooseTrain(item) {
@@ -995,7 +1000,10 @@
 
   // Typing a full five-digit number tracks the train straight away; names and partial numbers show suggestions.
   let lastAutoNumber = '';
+  let nameSearch = 0;
   fields.runningTrain.addEventListener('input', () => {
+    suggestSequence += 1;
+    nameSearch += 1;
     clearTimeout(suggestTimer);
     const text = fields.runningTrain.value.trim();
     const query = text.split(/\s+-\s*/)[0];
@@ -1014,7 +1022,7 @@
       try {
         const items = await fetchTrainSuggestions(query);
         if (sequence === suggestSequence && document.activeElement === fields.runningTrain) renderSuggestions(items);
-      } catch (error) { closeSuggestions(); }
+      } catch (error) { if (sequence === suggestSequence) closeSuggestions(); }
     }, 250);
   });
   fields.runningTrain.addEventListener('keydown', event => {
@@ -1024,7 +1032,9 @@
     else if (event.key === 'Enter' && suggestActive >= 0) { event.preventDefault(); chooseTrain(suggestItems[suggestActive]); }
     else if (event.key === 'Escape') closeSuggestions();
   });
-  fields.runningTrain.addEventListener('blur', () => setTimeout(closeSuggestions, 150));
+  fields.runningTrain.addEventListener('blur', () => setTimeout(() => {
+    if (document.activeElement !== fields.runningTrain) closeSuggestions();
+  }, 150));
 
   // Pressing Track with a name (no number) picks the best match first.
   $('runningForm').addEventListener('submit', async event => {
@@ -1032,10 +1042,13 @@
     if (trainNumber(text) || text.length < 3) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    const search = ++nameSearch;
     try {
       const matches = await fetchTrainSuggestions(text);
+      if (search !== nameSearch || fields.runningTrain.value.trim() !== text) return;
       if (matches.length) { chooseTrain(matches[0]); return; }
     } catch (error) { /* falls through to the message below */ }
+    if (search !== nameSearch || fields.runningTrain.value.trim() !== text) return;
     showMessage('No train matched that search. Check the number or name and try again.', true);
   }, true);
   $('copyTrainResults').addEventListener('click', copyTrainResults);
