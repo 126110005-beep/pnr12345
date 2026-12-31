@@ -217,6 +217,7 @@
       const edited = valueOf(id) !== fetched[id];
       const chip = document.createElement('span');
       chip.className = 'src-chip' + (edited ? ' edited' : '');
+      chip.dataset.i18nUi = '';
       chip.textContent = edited ? 'Edited' : 'From PNR';
       if (edited) {
         const reset = document.createElement('button');
@@ -236,6 +237,25 @@
       hint.after(chip);
     });
   }
+
+  // Language changes reload the page. Keep only the data needed for source cues
+  // and the preview, and never attach it to a different PNR.
+  function cleanTicketMetadata(metadata) {
+    const pnr = valueOf('pnr');
+    if (!/^\d{10}$/.test(pnr) || metadata?.ticket?.pnr !== pnr
+      || metadata?.fetched?.pnr !== pnr || !Array.isArray(metadata.ticket.passengers)) return null;
+    const source = metadata.fetched;
+    const fetchedValues = Object.fromEntries(TICKET_FIELDS
+      .filter(id => typeof source[id] === 'string').map(id => [id, source[id]]));
+    const passengers = metadata.ticket.passengers.filter(p => p && typeof p === 'object').map(p => ({
+      number: String(p.number || ''), bookingStatus: String(p.bookingStatus || ''),
+      currentStatus: String(p.currentStatus || ''),
+    }));
+    const newPnrs = Array.isArray(metadata.ticket.newPnrs)
+      ? metadata.ticket.newPnrs.filter(p => typeof p === 'string' && /^\d{10}$/.test(p)) : [];
+    return { fetched: fetchedValues, ticket: { pnr, passengers, newPnrs } };
+  }
+  window.captureRailTicketMetadata = () => cleanTicketMetadata({ fetched, ticket });
 
   /* ---------- Signature library ---------- */
   const SIGS_KEY = 'ns871a-signature-library';
@@ -291,7 +311,14 @@
     });
   }
 
-  document.getElementById('form').addEventListener('input', () => { renderPreview(); refreshCues(); });
+  document.getElementById('form').addEventListener('input', event => {
+    if (event.target?.id === 'pnr' && fetched && valueOf('pnr') !== fetched.pnr) {
+      fetched = null;
+      ticket = null;
+    }
+    renderPreview();
+    refreshCues();
+  });
   document.getElementById('form').addEventListener('change', () => { renderPreview(); refreshCues(); });
   // Programmatic fills (PNR fetch, saved entries) do not fire events, so keep the preview in sync.
   setInterval(() => { if (!document.hidden) renderPreview(); }, 700);
@@ -303,6 +330,13 @@
     document.querySelectorAll('#rows > .row').forEach(row => row.classList.remove('good', 'bad'));
     go(0);
   });
+  const restoredMetadata = cleanTicketMetadata(window.railRestoredTicketMetadata);
+  delete window.railRestoredTicketMetadata;
+  if (restoredMetadata) {
+    fetched = restoredMetadata.fetched;
+    ticket = restoredMetadata.ticket;
+    showMoved(ticket, false);
+  }
   renderPreview();
 
   const restored = STEPS.findIndex(step => step.key === window.railRestoredStep);

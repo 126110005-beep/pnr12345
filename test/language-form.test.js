@@ -7,13 +7,14 @@ const start = source.indexOf('const LANGUAGE_DRAFT_KEY');
 const end = source.indexOf('function initializeForm(', start);
 assert.ok(start >= 0 && end > start);
 
-function form(storage, values, step) {
+function form(storage, values, step, pairs = [], separated = new Set()) {
   const window = {};
   const messages = [];
-  const api = new Function('window', 'document', 'sessionStorage', '$', 'FIELDS', 'say',
+  const api = new Function('window', 'document', 'sessionStorage', '$', 'FIELDS', 'say', 'PAIRED_FIELDS', 'rowOf',
     `let formPnr = '2101234567'; ${source.slice(start, end)}
     return { restoreLanguageDraft, pnr: () => formPnr };`)(window, { body: { dataset: { step } } }, storage,
-    id => values[id], Object.keys(values), message => messages.push(message));
+    id => values[id], Object.keys(values), message => messages.push(message), pairs,
+    id => ({ classList: { contains: () => separated.has(id), add: () => separated.add(id) } }));
   return { ...api, window, messages };
 }
 
@@ -29,6 +30,17 @@ test('changing language preserves a partially filled form and consumes the tempo
   assert.equal(restored.mobile.value, '');
   assert.equal(page.window.railRestoredStep, 'passenger');
   assert.equal(data.size, 0);
+});
+
+test('separately edited journey fields remain expanded after a language change', () => {
+  const data = new Map();
+  const storage = { setItem: (k, v) => data.set(k, v), getItem: k => data.get(k), removeItem: k => data.delete(k) };
+  const pairs = [{ first: 'originDate', second: 'boardingDate' }];
+  const values = { originDate: { value: '05-12-2026' }, boardingDate: { value: '05-12-2026' } };
+  form(storage, values, 'journey', pairs, new Set(['originDate'])).window.saveRailFormForLanguageChange();
+  const restored = new Set();
+  form(storage, values, '', pairs, restored).restoreLanguageDraft();
+  assert.ok(restored.has('originDate'));
 });
 
 test('a storage failure keeps the language switch from discarding the form', () => {

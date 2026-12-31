@@ -4,6 +4,46 @@
   const KEY = 'rail-lang';
   const lang = (() => { try { return localStorage.getItem(KEY) || 'en'; } catch (e) { return 'en'; } })();
   const DICT = {
+  "Request of": "अनुरोधकर्ता",
+  "Train number / full name": "ट्रेन नंबर / पूरा नाम",
+  "Journey dates": "यात्रा की तारीखें",
+  "Edit separately": "अलग-अलग संपादित करें",
+  "Use same value": "एक ही मान इस्तेमाल करें",
+  "Originating date": "ट्रेन के प्रस्थान की तारीख",
+  "Boarding date": "चढ़ने की तारीख",
+  "Originating & boarding date": "प्रस्थान और चढ़ने की तारीख",
+  "From station": "प्रस्थान स्टेशन",
+  "Originating station": "ट्रेन का प्रारंभिक स्टेशन",
+  "Boarding station": "चढ़ने का स्टेशन",
+  "Originating & boarding station": "प्रारंभिक और चढ़ने का स्टेशन",
+  "To station (code / full name)": "गंतव्य स्टेशन (कोड / पूरा नाम)",
+  "No. of berths": "बर्थ की संख्या",
+  "Travel class (code / full name)": "यात्रा श्रेणी (कोड / पूरा नाम)",
+  "Name of passenger": "यात्री का नाम",
+  "Mobile number of passenger": "यात्री का मोबाइल नंबर",
+  "Signature": "हस्ताक्षर",
+  "Name": "नाम",
+  "Designation": "पदनाम",
+  "Contact number (auto-off)": "संपर्क नंबर (स्वतः बंद)",
+  "Mobile number": "मोबाइल नंबर",
+  "Office address": "कार्यालय का पता",
+  "This journey date has already passed.": "इस यात्रा की तारीख बीत चुकी है।",
+  "The originating date has already passed.": "ट्रेन के प्रस्थान की तारीख बीत चुकी है।",
+  "The boarding date cannot be before the originating date.": "चढ़ने की तारीख ट्रेन के प्रस्थान की तारीख से पहले नहीं हो सकती।",
+  "Enter the date as DD-MM-YYYY.": "तारीख DD-MM-YYYY के रूप में लिखें।",
+  "Enter a valid date.": "सही तारीख लिखें।",
+  "This field is required.": "यह जानकारी भरना ज़रूरी है।",
+  "PNR must be exactly 10 digits.": "PNR में ठीक 10 अंक होने चाहिए।",
+  "Enter a valid 10-digit mobile number.": "सही 10 अंकों का मोबाइल नंबर लिखें।",
+  "Enter a whole number from 1 to 99.": "1 से 99 तक की पूर्ण संख्या लिखें।",
+  "Enter a valid train number, optionally followed by its name.": "सही ट्रेन नंबर लिखें। चाहें तो उसके बाद नाम भी लिखें।",
+  "Use the station code or code and full name.": "स्टेशन का कोड या कोड और पूरा नाम लिखें।",
+  "@Restore the value fetched from the PNR": "PNR से प्राप्त मान वापस लाएँ",
+  "Filled with sample data because the server is in mock mode (USE_MOCK=true).": "सर्वर नमूना मोड में है, इसलिए नमूना जानकारी भरी गई है।",
+  "Filled from PNR status. Add the passenger name and mobile number, then check everything.": "PNR की जानकारी भर दी गई है। यात्री का नाम और मोबाइल नंबर जोड़कर सभी जानकारी जाँचें।",
+  "Loaded the details you saved for this PNR.": "इस PNR के लिए सहेजी गई जानकारी भर दी गई है।",
+  "Filled from your earlier PNR status check. Add the passenger name and mobile number.": "पिछली PNR जाँच से जानकारी भर दी गई है। यात्री का नाम और मोबाइल नंबर जोड़ें।",
+  "Could not determine the originating date from the train schedule.": "ट्रेन की समय-सारणी से प्रस्थान की तारीख पता नहीं चल सकी।",
   "Sample train data for local testing. This is not a live railway position.": "स्थानीय परीक्षण के लिए नमूना ट्रेन डेटा। यह वास्तविक लाइव स्थिति नहीं है।",
   "PNR (Passenger Name Record)": "PNR (यात्री नाम रिकॉर्ड)",
   "No saved PNRs yet. You can import a backup here.": "अभी कोई PNR सहेजा नहीं गया है। यहाँ बैकअप आयात कर सकते हैं।",
@@ -375,6 +415,17 @@
     if (!key) return null;
     if (DICT[key]) return DICT[key];
     let m;
+    for (const prefix of [
+      'Filled with sample data because the server is in mock mode (USE_MOCK=true).',
+      'Filled from PNR status. Add the passenger name and mobile number, then check everything.',
+      'Loaded the details you saved for this PNR.',
+      'Filled from your earlier PNR status check. Add the passenger name and mobile number.',
+    ]) {
+      if (key.startsWith(prefix + ' ')) {
+        const suffix = key.slice(prefix.length).trim();
+        return DICT[prefix] + ' ' + (DICT[suffix] || suffix);
+      }
+    }
     if ((m = /^Step (\d) of 5: (.+)$/.exec(key))) return `चरण ${m[1]}/5: ${STEPS[m[2]] || m[2]}`;
     const SUMMARY = [
       [/^Your ticket is confirmed\.$/, () => 'आपका टिकट कन्फ़र्म है।'],

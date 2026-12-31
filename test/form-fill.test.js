@@ -173,9 +173,13 @@ test('a journey date that has passed warns but does not block the form', () => {
   assert.equal(dateProblem('boardingDate', '03-01-2027', '04-01-2027'), ''); // not an error
   assert.match(warning('boardingDate', '03-01-2027', '04-01-2027'), /already passed/);
   assert.match(warning('originDate', '04-01-2027', '04-01-2027'), /already passed/);
-  assert.equal(warning('originDate', '03-01-2027', '04-01-2027'), '');
+  assert.match(warning('originDate', '03-01-2027', '04-01-2027'), /originating date has already passed/);
   assert.equal(warning('boardingDate', '05-01-2027', '05-01-2027'), ''); // today is fine
   assert.equal(warning('boardingDate', '03-01-2027', '06-01-2027'), ''); // started earlier, boarding later
+  assert.equal(warning('originDate', '03-01-2027', '06-01-2027'), ''); // future boarding
+  assert.equal(warning('originDate', '', '04-01-2027'), ''); // incomplete origin
+  assert.equal(warning('originDate', '06-01-2027', '04-01-2027'), ''); // invalid order
+  assert.equal(warning('originDate', '04-01-2027', '03-01-2027'), ''); // invalid order even when both dates are past
   assert.equal(warning('train', '01-01-2020', '01-01-2020'), '');
 });
 

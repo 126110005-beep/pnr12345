@@ -6,8 +6,9 @@ const vm = require('node:vm');
 const read = name => fs.readFileSync(path.join(__dirname, '../public', name), 'utf8');
 
 // Minimal DOM for running the actual stepper and clear handler together.
-function page() {
+function page({ values = {}, metadata = null, step = '' } = {}) {
   const chips = [];
+  const created = [];
   class Element {
     constructor(id = '') {
       this.id = id; this.value = ''; this.dataset = {}; this.children = []; this.events = {};
@@ -31,21 +32,28 @@ function page() {
     scrollIntoView() {}
     querySelectorAll() { return []; }
     querySelector() { return null; }
+    createCaption() { const el = new Element(); this.appendChild(el); return el; }
+    createTHead() { const el = new Element(); this.appendChild(el); return el; }
+    createTBody() { const el = new Element(); this.appendChild(el); return el; }
+    insertRow() { const el = new Element(); this.appendChild(el); return el; }
+    insertCell() { const el = new Element(); this.appendChild(el); created.push(el); return el; }
   }
   const fields = ['pnr', 'train', 'passenger', 'signName'];
   const elements = Object.fromEntries([...fields, ...fields.map(id => id + 'Hint'), 'rows', 'form', 'reset']
     .map(id => [id, new Element(id)]));
+  Object.entries(values).forEach(([id, value]) => { elements[id].value = value; });
   const rows = fields.map(id => {
     const row = new Element(); row.dataset.f = id; return row;
   });
   const document = {
     body: { dataset: {} }, getElementById: id => elements[id] || null,
-    createElement: () => new Element(),
+    createElement: tag => { const el = new Element(); el.tag = tag; created.push(el); return el; },
     querySelector: () => null,
     querySelectorAll: selector => selector === '#rows > .row' ? rows : selector === '.src-chip' ? [...chips] : [],
   };
   const events = {};
   const window = {
+    railRestoredTicketMetadata: metadata, railRestoredStep: step,
     addEventListener: (name, fn) => { events[name] = fn; },
     dispatchEvent: event => events[event.type]?.(event),
   };
@@ -64,7 +72,7 @@ function page() {
   const end = source.indexOf("$('downloadForm').addEventListener", start);
   assert.ok(start >= 0 && end > start);
   vm.runInContext("const $ = id => document.getElementById(id);\n" + source.slice(start, end), context);
-  return { context, document, elements, rows, chips };
+  return { context, document, elements, rows, chips, window, created };
 }
 
 test('clearing from Review removes fetched cues and validation and returns to the first step', () => {
@@ -95,4 +103,30 @@ test('clearing from Review removes fetched cues and validation and returns to th
   assert.equal(elements.trainHint.textContent, '');
   assert.equal(chips.length, 0);
   assert.ok(rows.every(row => !row.classList.contains('good') && !row.classList.contains('bad')));
+});
+
+test('language reload restores the original source values, edits and waiting status', () => {
+  const values = { pnr: '2101234567', train: '12046', passenger: 'Sample' };
+  const first = page({ values });
+  vm.runInContext("applyApi({ passengers: [{ number: 1, bookingStatus: 'WL/12', currentStatus: 'WL/4' }], newPnrs: [] })", first.context);
+  first.elements.train.value = '12951';
+  const metadata = JSON.parse(JSON.stringify(first.window.captureRailTicketMetadata()));
+  const restored = page({ values: { ...values, train: '12951' }, metadata, step: 'journey' });
+  assert.equal(restored.document.body.dataset.step, 'journey');
+  assert.ok(restored.chips.some(chip => chip.textContent === 'From PNR'));
+  assert.ok(restored.chips.some(chip => chip.textContent === 'Edited'));
+  assert.ok(restored.created.some(el => el.tag === 'table'));
+  assert.ok(restored.created.some(el => el.textContent === 'WL/4'));
+  assert.equal(restored.window.railRestoredTicketMetadata, undefined);
+});
+
+test('a draft cannot restore ticket metadata onto another PNR', () => {
+  const metadata = {
+    fetched: { pnr: '2101234567', train: '12046' },
+    ticket: { pnr: '2101234567', passengers: [{ currentStatus: 'WL/4' }] },
+  };
+  const restored = page({ values: { pnr: '2101234568', train: '12046' }, metadata });
+  assert.equal(restored.chips.length, 0);
+  assert.ok(!restored.created.some(el => el.tag === 'table'));
+  assert.equal(restored.window.captureRailTicketMetadata(), null);
 });

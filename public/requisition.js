@@ -101,12 +101,33 @@ function dateProblem(id, originDate, boardingDate) {
   if (id !== 'boardingDate' || dateRule(boardingDate) !== true || dateRule(originDate) !== true) return '';
   return dayOf(boardingDate) < dayOf(originDate) ? 'The boarding date cannot be before the originating date.' : '';
 }
-// `today` is a Date. A train may have started days ago, so only the boarding date counts.
+// A train may have started days ago. Warn about past dates only once boarding
+// has also passed, and show the warning beside each past date.
 function dateWarning(id, originDate, boardingDate, today = new Date()) {
   if ((id !== 'originDate' && id !== 'boardingDate') || dateRule(boardingDate) !== true) return '';
-  if (dayOf(boardingDate) >= new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) return '';
-  // Equal dates share one visible box (the originating date), so the message has to show there.
-  return id === 'boardingDate' || originDate === boardingDate ? 'This journey date has already passed.' : '';
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  if (dayOf(boardingDate) >= startOfToday) return '';
+  if (id === 'boardingDate' || originDate === boardingDate) return 'This journey date has already passed.';
+  return dateRule(originDate) === true && dayOf(originDate) <= dayOf(boardingDate) && dayOf(originDate) < startOfToday
+    ? 'The originating date has already passed.' : '';
+}
+
+// The screen labels can be translated while the official printed sheet stays English.
+function setFormLabel(element, text) {
+  if (element.dataset.formLabel === text) return;
+  element.dataset.formLabel = text;
+  let screen = element.querySelector('.form-screen-label');
+  let print = element.querySelector('.form-print-label');
+  if (!screen || !print) {
+    screen = document.createElement('span');
+    screen.className = 'form-screen-label';
+    screen.dataset.i18nUi = '';
+    print = document.createElement('span');
+    print.className = 'form-print-label';
+    element.replaceChildren(screen, print);
+  }
+  screen.textContent = text;
+  print.textContent = text;
 }
 
 /* ---------- Build the rows ---------- */
@@ -139,6 +160,7 @@ function buildRows() {
         </div>`;
       const signatureButtons = row.querySelectorAll('[data-icon]');
       signatureButtons.forEach(button => AppIcons.setButton(button, button.dataset.icon, button.textContent.trim()));
+      setFormLabel(row.querySelector('.lab'), r.label);
       host.appendChild(row);
       return;
     }
@@ -146,7 +168,7 @@ function buildRows() {
     if (pairedGroup) {
       const lab = document.createElement('div');
       lab.className = 'lab';
-      lab.textContent = dateGroup ? 'Journey dates' : 'From station';
+      setFormLabel(lab, dateGroup ? 'Journey dates' : 'From station');
       const cell = document.createElement('div');
       cell.className = 'cell field-pair' + (stationGroup ? ' station-pair' : '');
       const fields = dateGroup
@@ -161,7 +183,7 @@ function buildRows() {
           : 'Originating & boarding station';
         const label = document.createElement('label');
         label.htmlFor = field.id;
-        label.textContent = field.label;
+        setFormLabel(label, field.label);
         const input = document.createElement('input');
         input.type = field.type || 'text';
         input.id = field.id;
@@ -173,6 +195,7 @@ function buildRows() {
         input.placeholder = field.placeholder || '';
         const hint = document.createElement('p');
         hint.className = 'hint';
+        hint.dataset.i18nUi = '';
         hint.id = `${field.id}Hint`;
         input.setAttribute('aria-describedby', hint.id);
         input.addEventListener('input', () => refreshPairedField(
@@ -181,24 +204,30 @@ function buildRows() {
         group.appendChild(hint);
         cell.appendChild(group);
       });
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'pair-toggle no-print';
+      toggle.dataset.i18nUi = '';
+      const pair = dateGroup ? PAIRED_FIELDS[0] : PAIRED_FIELDS[1];
+      toggle.addEventListener('click', () => {
+        if (row.classList.contains('paired-equal')) {
+          row.classList.add('paired-separate');
+        } else {
+          $(pair.second).value = $(pair.first).value;
+          row.classList.remove('paired-separate');
+        }
+        refreshPairedField(pair);
+        $(pair.second).dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      cell.appendChild(toggle);
       row.append(lab, cell);
       host.appendChild(row);
       return;
     }
 
     const lab = document.createElement('label');
-    lab.htmlFor = r.id; lab.textContent = r.label;
-    if (r.id === 'pnr') {
-      // The screen label can be translated while the printed sheet stays English.
-      const screen = document.createElement('span');
-      screen.className = 'form-screen-label';
-      screen.dataset.i18nUi = '';
-      screen.textContent = r.label;
-      const print = document.createElement('span');
-      print.className = 'form-print-label';
-      print.textContent = r.label;
-      lab.replaceChildren(screen, print);
-    }
+    lab.htmlFor = r.id;
+    setFormLabel(lab, r.label);
     const cell = document.createElement('div');
     cell.className = 'cell';
 
@@ -224,6 +253,7 @@ function buildRows() {
     }
     const hint = document.createElement('p');
     hint.className = 'hint';
+    hint.dataset.i18nUi = '';
     hint.id = `${r.id}Hint`;
     el.setAttribute('aria-describedby', hint.id);
 
@@ -246,18 +276,22 @@ function buildRows() {
   });
 }
 
+let stationSearchRun = 0, trainSearchRun = 0;
 async function loadStations(query) {
+  const run = ++stationSearchRun;
   if (!navigator.onLine) {
     say('Station suggestions need internet. Enter the station manually.', true);
     return;
   }
   try {
     const res = await fetch('/api/stations?q=' + encodeURIComponent(query || ''));
+    if (run !== stationSearchRun) return;
     if (!res.ok) {
       say('Station suggestions could not be loaded. Enter the station manually.', true);
       return;
     }
     const stations = await res.json();
+    if (run !== stationSearchRun) return;
     const list = $('stationList');
     list.innerHTML = '';
     stations.forEach(({ code, name }) => {
@@ -266,7 +300,7 @@ async function loadStations(query) {
       list.appendChild(option);
     });
   } catch (e) {
-    say('Station suggestions could not be loaded. Enter the station manually.', true);
+    if (run === stationSearchRun) say('Station suggestions could not be loaded. Enter the station manually.', true);
   }
 }
 
@@ -276,6 +310,7 @@ function loadStationSuggestionsIfPresent(id) {
 }
 
 async function loadTrains(query) {
+  const run = ++trainSearchRun;
   const list = $('trainList');
   if (!query || query.trim().length < 2) {
     list.innerHTML = '';
@@ -287,11 +322,13 @@ async function loadTrains(query) {
   }
   try {
     const res = await fetch('/api/trains?q=' + encodeURIComponent(query.trim()));
+    if (run !== trainSearchRun) return;
     if (!res.ok) {
       say('Train suggestions could not be loaded. Enter the train manually.', true);
       return;
     }
     const trains = await res.json();
+    if (run !== trainSearchRun) return;
     list.innerHTML = '';
     trains.forEach(({ number, name }) => {
       const option = document.createElement('option');
@@ -299,7 +336,7 @@ async function loadTrains(query) {
       list.appendChild(option);
     });
   } catch (e) {
-    say('Train suggestions could not be loaded. Enter the train manually.', true);
+    if (run === trainSearchRun) say('Train suggestions could not be loaded. Enter the train manually.', true);
   }
 }
 
@@ -313,13 +350,21 @@ function refreshPairedField(pair, sourceId) {
   }
   const firstValue = $(pair.first).value.trim();
   const secondValue = $(pair.second).value.trim();
-  const isEqual = !!firstValue && firstValue.toUpperCase() === secondValue.toUpperCase();
+  const isEqual = !!firstValue && firstValue.toUpperCase() === secondValue.toUpperCase()
+    && !row.classList.contains('paired-separate');
   const fields = row.querySelectorAll('.paired-field');
   row.classList.toggle('paired-equal', isEqual);
-  fields[0].querySelector('label').textContent = isEqual
+  setFormLabel(fields[0].querySelector('label'), isEqual
     ? fields[0].dataset.sharedLabel
-    : fields[0].dataset.label;
+    : fields[0].dataset.label);
   fields[1].hidden = isEqual;
+  const toggle = row.querySelector('.pair-toggle');
+  if (toggle) {
+    toggle.hidden = !firstValue && !secondValue;
+    toggle.setAttribute('aria-expanded', String(!isEqual));
+    const label = isEqual ? 'Edit separately' : 'Use same value';
+    if (toggle.dataset.label !== label) { toggle.dataset.label = label; toggle.textContent = label; }
+  }
   fields.forEach(field => fitInputText(field.querySelector('input')));
 }
 
@@ -371,6 +416,8 @@ window.saveRailFormForLanguageChange = () => {
     const values = Object.fromEntries(FIELDS.map(id => [id, $(id).value]));
     sessionStorage.setItem(LANGUAGE_DRAFT_KEY, JSON.stringify({
       values, step: document.body.dataset.step || '', pnr: formPnr,
+      separatePairs: PAIRED_FIELDS.filter(pair => rowOf(pair.first).classList.contains('paired-separate')).map(pair => pair.first),
+      ticketMetadata: window.captureRailTicketMetadata ? window.captureRailTicketMetadata() : null,
     }));
     return true;
   } catch (error) {
@@ -388,8 +435,14 @@ function restoreLanguageDraft() {
     FIELDS.forEach(id => {
       if (typeof draft.values?.[id] === 'string') $(id).value = draft.values[id];
     });
+    PAIRED_FIELDS.forEach(pair => {
+      if (Array.isArray(draft.separatePairs) && draft.separatePairs.includes(pair.first)) {
+        rowOf(pair.first).classList.add('paired-separate');
+      }
+    });
     formPnr = typeof draft.pnr === 'string' ? draft.pnr : '';
     window.railRestoredStep = draft.step;
+    window.railRestoredTicketMetadata = draft.ticketMetadata || null;
   } catch (error) {
     say('Could not restore the form after changing language.', true);
   }
@@ -557,7 +610,7 @@ function pnrHint(text, ok) {
 
 // Shown on every step of the form when passengers were moved to a new PNR: where they are now,
 // and a way to use that PNR instead. `d` is null when the form is cleared.
-function showMoved(d) {
+function showMoved(d, loadDetails = true) {
   const box = $('movedNote');
   const moved = ((d && d.passengers) || []).filter(SavedRules.isReleased).length;
   const pnrs = (d && d.newPnrs) || [];
@@ -580,6 +633,7 @@ function showMoved(d) {
     button.type = 'button';
     button.className = 'share-choice';
     button.addEventListener('click', () => { $('pnr').value = pnr; $('pnr').dispatchEvent(new Event('input', { bubbles: true })); fetchPnr(); });
+    if (!loadDetails) return; // restoring a language draft should not trigger another lookup
     try {
       const response = await fetch('/api/pnr/' + pnr);
       if (!response.ok) return;
@@ -1098,7 +1152,7 @@ $('reset').addEventListener('click', () => {
     const hint = $(id + 'Hint');
     if (hint) { hint.textContent = ''; hint.classList.remove('ok', 'warn'); }
   });
-  form.querySelectorAll('.row').forEach(r => r.classList.remove('bad', 'good'));
+  form.querySelectorAll('.row').forEach(r => r.classList.remove('bad', 'good', 'paired-separate'));
   refreshPairedFields();
   fitAllInputText();
   lastPnr = '';
@@ -1195,6 +1249,7 @@ FIELDS.forEach(id => {
     if (!REQUIRED.includes(id) || !el.value.trim()) return;
     check(id);
     if (id === 'originDate' && $('boardingDate').value.trim()) check('boardingDate');
+    if (id === 'boardingDate' && $('originDate').value.trim()) check('originDate');
   });
 });
 $('fetchPnr').addEventListener('click', fetchPnr);

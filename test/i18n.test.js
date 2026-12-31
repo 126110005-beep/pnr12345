@@ -56,6 +56,17 @@ test('requisition controls and empty saved PNR message have Hindi translations',
   }
 });
 
+test('requisition screen labels and date validation messages have Hindi', () => {
+  for (const label of ['Train number / full name', 'Journey dates', 'Originating date', 'Boarding date',
+    'Originating & boarding date', 'From station', 'Originating station', 'Boarding station',
+    'Originating & boarding station', 'To station (code / full name)', 'No. of berths',
+    'Travel class (code / full name)', 'This journey date has already passed.', 'The originating date has already passed.',
+    'The boarding date cannot be before the originating date.', 'Enter the date as DD-MM-YYYY.',
+    'Enter a valid date.', 'From PNR', 'Edited', 'Undo']) {
+    assert.match(translateText(label) || '', /[\u0900-\u097f]/, label);
+  }
+});
+
 test('every message on the deadline and coach cards has a Hindi entry', () => {
   const cards = ['journey-cards.js', 'platform-guide.js', 'pickup.js', 'share-arrival.js']
     .map(name => fs.readFileSync(path.join(__dirname, '..', 'public', name), 'utf8')).join('\n');
