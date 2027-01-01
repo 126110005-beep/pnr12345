@@ -1,7 +1,26 @@
 # Rail Journey
 
-Rail Journey is an open-source railway enquiry utility, live at
-[railjourney.app](https://railjourney.app). It works in English and Hindi.
+**Check a PNR, track a train and fill the emergency quota form, in English or Hindi.**
+
+[Open railjourney.app](https://railjourney.app) or [get the Android app](https://github.com/126110005-beep/pnr12345/releases/latest)
+
+[![Tests](https://github.com/126110005-beep/pnr12345/actions/workflows/test.yml/badge.svg)](https://github.com/126110005-beep/pnr12345/actions/workflows/test.yml)
+[![Live site check](https://github.com/126110005-beep/pnr12345/actions/workflows/live-check.yml/badge.svg)](https://github.com/126110005-beep/pnr12345/actions/workflows/live-check.yml)
+
+![Three phone screens: PNR search, PNR result and live train position, showing sample data](docs/images/phone.png)
+
+An independent, open-source railway enquiry app. It is not an official Indian Railways or IRCTC app.
+
+## Highlights
+
+- **Reads tickets on the phone:** share a WhatsApp message, screenshot or PDF and it finds the PNR, using
+  OCR that runs in the browser. An online reader is used only when that fails.
+- **Alerts with the app closed:** a scheduled job watches upcoming PNRs and sends a push message when one
+  changes. Stored PNRs are encrypted.
+- **Installable and quick:** a PWA in plain HTML, CSS and JavaScript, with no framework or build step.
+- **Looked after:** more than 320 automatic tests run on every push, and the live site is checked every 3 hours.
+
+**Built with** Node.js, Express, Python (Flask), Turso (SQLite), Tesseract, pdf.js and Web Push, hosted on Vercel.
 
 ## What it does
 
@@ -97,7 +116,7 @@ PNR box). Images, PDFs and exported chats still use the share sheet.
 ## Install
 
 The website can be installed from a supported browser as a PWA (Chrome menu, Install app).
-There is no Play Store app.
+There is no Play Store app. An Android APK is on the [releases page](https://github.com/126110005-beep/pnr12345/releases/latest).
 
 ## Tests
 
